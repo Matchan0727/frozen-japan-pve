@@ -1,5 +1,6 @@
 package jp.contest.winter.combat
 
+import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.EnemyType
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.PlayerScalingConfig
@@ -161,6 +162,23 @@ class CombatAndMochiLogicTest {
         val risshun = CombatLogic.computeStageSpawnPlan(SeasonStage.RISSHUN, 5, 0, 90, defaultScaling)
         assertEquals(0, risshun.maxConcurrentBandits)
         assertEquals(0, risshun.maxConcurrentMinions)
+    }
+
+    @Test
+    fun `snow oni uses giant scale and untouched template anchor detection works`() {
+        assertEquals(6.0, CombatBalance.SNOW_ONI_SCALE, 1.0e-6)
+
+        val defaultHearth = AnchorPoint(0.5, 65.0, 0.5)
+        val templateBandit = AnchorPoint(10.5, 65.0, 60.5)
+        val templateOni = AnchorPoint(0.5, 65.0, 50.5)
+        val movedHearth = AnchorPoint(200.5, 72.0, -100.5)
+        val flatHearth = AnchorPoint(0.5, -60.0, 0.5)
+        val customBandit = AnchorPoint(210.5, 72.0, -80.5)
+
+        assertFalse(CombatLogic.isUntouchedTemplateEnemyAnchor(templateBandit, defaultHearth))
+        assertTrue(CombatLogic.isUntouchedTemplateEnemyAnchor(templateBandit, movedHearth))
+        assertTrue(CombatLogic.isUntouchedTemplateEnemyAnchor(templateOni, flatHearth))
+        assertFalse(CombatLogic.isUntouchedTemplateEnemyAnchor(customBandit, movedHearth))
     }
 
     @Test

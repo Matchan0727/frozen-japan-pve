@@ -35,6 +35,8 @@ import jp.contest.winter.ui.hud.HudServiceImpl
 import jp.contest.winter.world.BaseDefenseServiceImpl
 import jp.contest.winter.world.MapStageServiceImpl
 import net.kyori.adventure.text.minimessage.MiniMessage
+import org.bukkit.Bukkit
+import org.bukkit.World
 import org.bukkit.plugin.java.JavaPlugin
 
 class DefaultWinterServices(
@@ -186,9 +188,11 @@ class WinterPlugin : JavaPlugin() {
             setupValidator = { mapConfigManager.validate() }
         )
         dialogStationController = DialogStationController(
+            plugin = this,
             configProvider = configProvider,
             dashboardAnchorProvider = { mapConfigManager.dashboardAnchor },
             sessionProvider = { sessionImpl },
+            baseDefenseProvider = { baseDefenseService },
             mapStageService = mapStageService,
             temperatureService = temperatureService,
             skillService = skillService,
@@ -225,6 +229,14 @@ class WinterPlugin : JavaPlugin() {
         )
         val weaponUseListener = WeaponUseListener(weaponRegistry, skillService)
 
+        fun spawnAllBaseStations(world: World, sid: String) {
+            baseDefenseService.bindSessionContext(sid) { mapStageService.getWorld(sessionImpl.currentStage) }
+            nabeStationService.syncAnchorsAndRespawn(world, sid)
+            dialogStationController.spawnAll(world, sid)
+            baseDefenseService.spawnRepairDepotInteraction(world)
+            sleepController.spawnFutonInteractions(world, sid)
+        }
+
         sessionImpl.onSessionStarted = { startWorld, sid ->
             lobbyItemController.removeFromAllOnline()
             nabeStationService.syncAnchorsAndRespawn(startWorld, sid)
@@ -236,6 +248,9 @@ class WinterPlugin : JavaPlugin() {
             nabeStationService.despawnAll()
             dialogStationController.despawnAll()
             lobbyItemController.giveToAllOnline()
+        }
+        sessionImpl.onLobbyStationsRespawn = { lobbyWorld, sid ->
+            spawnAllBaseStations(lobbyWorld, sid)
         }
 
         baseDefenseImpl.onBarricadeBroken = { brokenCount ->
@@ -305,6 +320,19 @@ class WinterPlugin : JavaPlugin() {
                 combatService
             )
         }
+
+        // 起動直後に残留エンティティを掃除し、ロビー状態でも拠点ステーションと TextDisplay を即表示
+        Bukkit.getScheduler().runTask(
+            this,
+            Runnable {
+                displayFacade.cleanupSessionEntities()
+                combatService.despawnAllEnemies()
+                val initialWorld = mapStageService.getWorld(sessionImpl.currentStage)
+                if (initialWorld != null) {
+                    spawnAllBaseStations(initialWorld, sessionImpl.sessionId)
+                }
+            }
+        )
 
         logger.info("FrozenJapanPvE enabled. (preset=${mapConfigManager.currentConfig.presets.defaultPreset})")
     }

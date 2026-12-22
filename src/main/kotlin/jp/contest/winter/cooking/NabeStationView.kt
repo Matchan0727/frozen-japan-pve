@@ -42,6 +42,7 @@ class NabeStationView(
     private var campfireId: UUID? = null
     private var interactionId: UUID? = null
     private var textDisplayId: UUID? = null
+    private var textDisplayRef: TextDisplay? = null
     private val ingredientDisplayIds: MutableList<UUID> = mutableListOf()
 
     private var lastRenderedKey: String = ""
@@ -50,6 +51,7 @@ class NabeStationView(
     fun spawn(world: World, sessionId: String, state: NabeState) {
         despawn()
         val baseLoc = anchor.toLocation(world)
+        baseLoc.chunk.load(true)
 
         // 鍋本体（BDEngineモデル未配置時のフォールバック: 焚き火 + 大釜）
         val campfire = world.spawn(baseLoc, BlockDisplay::class.java) { display ->
@@ -90,7 +92,9 @@ class NabeStationView(
         interactionId = interaction.uniqueId
 
         val textLoc = baseLoc.clone().add(0.0, NabeLayout.TEXT_OFFSET_Y, 0.0)
+        val initialComponent = buildPlateComponent(state)
         val textDisplay = world.spawn(textLoc, TextDisplay::class.java) { display ->
+            display.text(initialComponent)
             display.backgroundColor = Color.fromARGB(0, 0, 0, 0)
             display.billboard = Display.Billboard.VERTICAL
             display.viewRange = NabeLayout.TEXT_VIEW_RANGE
@@ -99,11 +103,11 @@ class NabeStationView(
             display.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
         }
         textDisplayId = textDisplay.uniqueId
+        textDisplayRef = textDisplay
 
-        lastRenderedKey = ""
+        lastRenderedKey = state.renderDirtyKey()
         lastIngredientSignature = ""
         syncIngredientDisplays(world, sessionId, state.ingredients)
-        updateStatusIfDirty(state)
     }
 
     fun syncIngredientDisplays(world: World, sessionId: String, ingredients: List<ItemId>) {
@@ -158,7 +162,10 @@ class NabeStationView(
     fun updateStatusIfDirty(state: NabeState) {
         val key = state.renderDirtyKey()
         if (key == lastRenderedKey) return
-        val display = textDisplayId?.let { Bukkit.getEntity(it) as? TextDisplay } ?: return
+        val display = textDisplayRef?.takeIf { it.isValid }
+            ?: textDisplayId?.let { Bukkit.getEntity(it) as? TextDisplay }
+            ?: return
+        textDisplayRef = display
         lastRenderedKey = key
         display.text(buildPlateComponent(state))
     }
@@ -197,6 +204,7 @@ class NabeStationView(
         }
 
         return Component.empty()
+            .append(mm.deserialize("<gold><bold>【調理大鍋】</bold></gold>\n"))
             .append(headerLine)
             .append(mm.deserialize("<gray>具材:</gray> $slotText\n"))
             .append(statusLine)
@@ -206,16 +214,19 @@ class NabeStationView(
         potBodyId?.let { Bukkit.getEntity(it)?.remove() }
         campfireId?.let { Bukkit.getEntity(it)?.remove() }
         interactionId?.let { Bukkit.getEntity(it)?.remove() }
+        textDisplayRef?.remove()
         textDisplayId?.let { Bukkit.getEntity(it)?.remove() }
         ingredientDisplayIds.forEach { Bukkit.getEntity(it)?.remove() }
         potBodyId = null
         campfireId = null
         interactionId = null
+        textDisplayRef = null
         textDisplayId = null
         ingredientDisplayIds.clear()
         lastRenderedKey = ""
         lastIngredientSignature = ""
     }
 
-    fun isSpawned(): Boolean = interactionId?.let { Bukkit.getEntity(it) != null } == true
+    fun isSpawned(): Boolean =
+        textDisplayRef?.isValid == true || interactionId?.let { Bukkit.getEntity(it) != null } == true
 }

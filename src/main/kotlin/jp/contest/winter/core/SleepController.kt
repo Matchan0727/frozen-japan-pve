@@ -6,12 +6,16 @@ import jp.contest.winter.api.PdcKeys
 import jp.contest.winter.api.SessionService
 import jp.contest.winter.api.StationType
 import jp.contest.winter.api.TemperatureService
+import jp.contest.winter.ui.hud.UiGlyphs
+import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
+import org.bukkit.Color
 import org.bukkit.Location
 import org.bukkit.Sound
 import org.bukkit.Tag
 import org.bukkit.World
+import org.bukkit.entity.Display
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Interaction
 import org.bukkit.entity.Player
@@ -44,16 +48,22 @@ class SleepController(
 
     private val mm = MiniMessage.miniMessage()
     private val futonInteractionIds = mutableListOf<UUID>()
+    private val futonTextDisplays = mutableListOf<Pair<UUID, TextDisplay>>()
+    private var lastFutonKey: String = ""
     private val seatEntities = mutableMapOf<UUID, UUID>() // playerId -> seatEntityId
 
     fun spawnFutonInteractions(world: World, sessionId: String) {
         despawnFutonInteractions()
+        val (initialComp, key) = buildFutonComponent()
+        lastFutonKey = key
         for (futon in config.mapAnchors.futons) {
             val loc = futon.point.toLocation(world)
+            loc.chunk.load(true)
             val entity = world.spawn(loc, Interaction::class.java) { interaction ->
                 interaction.interactionWidth = 1.3f
                 interaction.interactionHeight = 0.6f
                 interaction.isResponsive = true
+                interaction.isPersistent = false
                 interaction.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
                 interaction.persistentDataContainer.set(
                     PdcKeys.STATION_TYPE,
@@ -63,7 +73,45 @@ class SleepController(
                 interaction.persistentDataContainer.set(PdcKeys.STATION_ID, PersistentDataType.STRING, futon.id)
             }
             futonInteractionIds.add(entity.uniqueId)
+
+            val td = world.spawn(loc.clone().add(0.0, 1.2, 0.0), TextDisplay::class.java) { display ->
+                display.text(initialComp)
+                display.backgroundColor = Color.fromARGB(0, 0, 0, 0)
+                display.billboard = Display.Billboard.VERTICAL
+                display.viewRange = 0.95f
+                display.isShadowed = true
+                display.isPersistent = false
+                display.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
+            }
+            futonTextDisplays.add(td.uniqueId to td)
         }
+    }
+
+    fun updateFutonDisplaysIfDirty() {
+        if (futonTextDisplays.isEmpty()) return
+        val (comp, key) = buildFutonComponent()
+        if (key == lastFutonKey) return
+        lastFutonKey = key
+        for ((id, ref) in futonTextDisplays) {
+            val td = ref.takeIf { it.isValid } ?: (Bukkit.getEntity(id) as? TextDisplay) ?: continue
+            td.text(comp)
+        }
+    }
+
+    private fun buildFutonComponent(): Pair<Component, String> {
+        val sleep = sessionService.getSleepStatus()
+        val canSleep = sessionService.currentStage.hasTimeLimit
+        val key = "${sleep.sleepingCount}/${sleep.requiredCount}|$canSleep|${sessionService.phase}"
+        val subLine = when {
+            sessionService.phase != GamePhase.ACTIVE -> "<gray>試合中に右クリックで就寝</gray>"
+            canSleep -> "<yellow>右クリックで就寝</yellow>"
+            else -> "<dark_gray>この節は就寝不可</dark_gray>"
+        }
+        val comp = Component.empty()
+            .append(UiGlyphs.glyph(UiGlyphs.ICON_FUTON))
+            .append(mm.deserialize(" <light_purple><bold>【布団】</bold></light_purple> <white>(${sleep.sleepingCount}/${sleep.requiredCount})</white>\n"))
+            .append(mm.deserialize(subLine))
+        return comp to key
     }
 
     fun despawnFutonInteractions() {
@@ -71,6 +119,12 @@ class SleepController(
             Bukkit.getEntity(id)?.remove()
         }
         futonInteractionIds.clear()
+        for ((id, ref) in futonTextDisplays) {
+            ref.remove()
+            Bukkit.getEntity(id)?.remove()
+        }
+        futonTextDisplays.clear()
+        lastFutonKey = ""
     }
 
     fun toggleSleep(player: Player, anchorLocation: Location? = null): Boolean {
@@ -114,6 +168,7 @@ class SleepController(
         seatEntities[player.uniqueId] = seat.uniqueId
         seat.addPassenger(player)
         sessionService.setSleeping(player.uniqueId, true)
+        updateFutonDisplaysIfDirty()
 
         val status = sessionService.getSleepStatus()
         player.playSound(player.location, Sound.BLOCK_WOOD_PLACE, 0.6f, 0.85f)
@@ -129,6 +184,7 @@ class SleepController(
     fun wakePlayer(playerId: UUID, notify: Boolean = false) {
         val wasSleeping = sessionService.isSleeping(playerId)
         sessionService.setSleeping(playerId, false)
+        updateFutonDisplaysIfDirty()
 
         val seatId = seatEntities.remove(playerId)
         if (seatId != null) {

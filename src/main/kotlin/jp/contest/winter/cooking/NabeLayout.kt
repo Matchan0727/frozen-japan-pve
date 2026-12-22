@@ -6,7 +6,7 @@ package jp.contest.winter.cooking
 object NabeLayout {
     const val TICK_INTERVAL: Long = 5L
     const val TEXT_OFFSET_Y: Double = 2.05
-    const val TEXT_VIEW_RANGE: Float = 0.65f
+    const val TEXT_VIEW_RANGE: Float = 1.25f
     const val INTERACTION_WIDTH: Float = 1.4f
     const val INTERACTION_HEIGHT: Float = 1.3f
 

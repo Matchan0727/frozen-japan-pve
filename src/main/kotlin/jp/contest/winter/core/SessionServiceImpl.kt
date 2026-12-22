@@ -45,6 +45,7 @@ class SessionServiceImpl(
     var sleepController: SleepController? = null
     var onSessionStarted: ((World, String) -> Unit)? = null
     var onSessionStopped: (() -> Unit)? = null
+    var onLobbyStationsRespawn: ((World, String) -> Unit)? = null
 
     private var runtimeSettings: CoreRuntimeSettings = CoreRuntimeSettings()
     private var tickTask: BukkitTask? = null
@@ -192,6 +193,9 @@ class SessionServiceImpl(
         currentStage = SeasonStage.SHIWASU
         phase = GamePhase.LOBBY
         sessionId = newSessionId()
+        mapStageService.getWorld(SeasonStage.SHIWASU)?.let { lobbyWorld ->
+            onLobbyStationsRespawn?.invoke(lobbyWorld, sessionId)
+        }
     }
 
     override fun endSession(resultPhase: GamePhase) {
@@ -293,6 +297,7 @@ class SessionServiceImpl(
                 } else {
                     phase = GamePhase.ACTIVE
                     combatService.startStageSpawning(targetStage, participants.size.coerceAtLeast(1))
+                    sleepController?.updateFutonDisplaysIfDirty()
                     when (targetStage) {
                         SeasonStage.SHOGATSU -> hudService.pushToast(
                             mm.deserialize("<yellow>第2節【正月】開始！敵の拠点襲撃に備えよ！</yellow>"),

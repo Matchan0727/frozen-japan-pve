@@ -10,6 +10,7 @@ import io.papermc.paper.command.brigadier.Commands
 import io.papermc.paper.dialog.Dialog
 import jp.contest.winter.api.EnemyType
 import jp.contest.winter.api.FadeStyle
+import jp.contest.winter.api.GamePhase
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.SeasonStage
 import jp.contest.winter.api.SkillId
@@ -606,6 +607,15 @@ object WinterCommand {
         stage: SeasonStage,
         fadeStyle: FadeStyle
     ): Int {
+        if (sessionImpl.phase != GamePhase.ACTIVE && sessionImpl.phase != GamePhase.TRANSITIONING) {
+            sessionImpl.startSession(ctx.source.sender as? Player)
+            if (stage == SeasonStage.SHIWASU) {
+                ctx.source.sender.sendMessage(
+                    miniMessage.deserialize("<aqua>セッションを開始しました:</aqua> <yellow>${stage.displayName}</yellow>")
+                )
+                return Command.SINGLE_SUCCESS
+            }
+        }
         sessionImpl.transitionToStage(stage, fadeStyle, isTimeoutForced = false)
         ctx.source.sender.sendMessage(
             miniMessage.deserialize("<aqua>ステージ遷移を開始:</aqua> <yellow>${stage.displayName}</yellow> ($fadeStyle)")

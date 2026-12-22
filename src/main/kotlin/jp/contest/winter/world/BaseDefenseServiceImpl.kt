@@ -10,13 +10,18 @@ import jp.contest.winter.api.SeasonStage
 import jp.contest.winter.api.SkillService
 import jp.contest.winter.api.StationType
 import jp.contest.winter.api.TimePreset
+import jp.contest.winter.ui.hud.UiGlyphs
+import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
+import org.bukkit.Color
 import org.bukkit.Material
 import org.bukkit.Particle
 import org.bukkit.Sound
 import org.bukkit.World
+import org.bukkit.entity.Display
 import org.bukkit.entity.Interaction
+import org.bukkit.entity.TextDisplay
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
@@ -53,6 +58,9 @@ class BaseDefenseServiceImpl(
     private lateinit var destructiblesConfig: DestructiblesConfig
     private var autoRepairTask: BukkitTask? = null
     private var repairDepotEntityId: UUID? = null
+    private var repairDepotTextId: UUID? = null
+    private var repairDepotTextRef: TextDisplay? = null
+    private var lastRepairDepotKey: String = ""
     private var activeSessionId: String = "lobby"
     private var activeWorldProvider: () -> World? = { mapStageService.getWorld(SeasonStage.SHIWASU) }
 
@@ -207,6 +215,7 @@ class BaseDefenseServiceImpl(
             lastBarricadeToastMillis = now
             onBarricadeBroken?.invoke(repairQueue.getBrokenBlocks().size)
         }
+        updateRepairDepotDisplayIfDirty()
         return true
     }
 
@@ -238,7 +247,11 @@ class BaseDefenseServiceImpl(
         syncBrokenBlocksToActiveWorld(world)
     }
 
-    fun addRepairMaterial(amount: Int): Int = repairQueue.addMaterial(amount)
+    fun addRepairMaterial(amount: Int): Int {
+        val total = repairQueue.addMaterial(amount)
+        updateRepairDepotDisplayIfDirty()
+        return total
+    }
 
     override fun depositRepairMaterials(amount: Int): Int = addRepairMaterial(amount)
 
@@ -256,16 +269,19 @@ class BaseDefenseServiceImpl(
                 world.playSound(center, Sound.BLOCK_ANVIL_USE, 0.4f, 1.35f)
             }
         }
+        updateRepairDepotDisplayIfDirty()
         return 1
     }
 
     fun spawnRepairDepotInteraction(world: World) {
         despawnRepairDepot()
         val loc = config.mapAnchors.repairDepot.toLocation(world)
+        loc.chunk.load(true)
         val interaction = world.spawn(loc, Interaction::class.java) { entity ->
             entity.interactionWidth = 1.4f
             entity.interactionHeight = 1.5f
             entity.isResponsive = true
+            entity.isPersistent = false
             entity.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, activeSessionId)
             entity.persistentDataContainer.set(
                 PdcKeys.STATION_TYPE,
@@ -275,13 +291,55 @@ class BaseDefenseServiceImpl(
             entity.persistentDataContainer.set(PdcKeys.STATION_ID, PersistentDataType.STRING, "repair_depot")
         }
         repairDepotEntityId = interaction.uniqueId
+
+        val (comp, key) = buildRepairDepotComponent()
+        val textDisplay = world.spawn(loc.clone().add(0.0, 1.95, 0.0), TextDisplay::class.java) { td ->
+            td.text(comp)
+            td.backgroundColor = Color.fromARGB(0, 0, 0, 0)
+            td.billboard = Display.Billboard.VERTICAL
+            td.viewRange = 1.25f
+            td.isShadowed = true
+            td.isPersistent = false
+            td.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, activeSessionId)
+        }
+        repairDepotTextId = textDisplay.uniqueId
+        repairDepotTextRef = textDisplay
+        lastRepairDepotKey = key
+    }
+
+    fun updateRepairDepotDisplayIfDirty() {
+        val td = repairDepotTextRef?.takeIf { it.isValid }
+            ?: repairDepotTextId?.let { Bukkit.getEntity(it) as? TextDisplay }
+            ?: return
+        repairDepotTextRef = td
+        val (comp, key) = buildRepairDepotComponent()
+        if (key != lastRepairDepotKey) {
+            lastRepairDepotKey = key
+            td.text(comp)
+        }
+    }
+
+    private fun buildRepairDepotComponent(): Pair<Component, String> {
+        val pool = repairQueue.repairMaterialPool
+        val broken = repairQueue.getBrokenBlocks().size
+        val key = "$pool|$broken"
+        val brokenColor = if (broken > 0) "<red>$broken</red>" else "<gray>0</gray>"
+        val comp = Component.empty()
+            .append(UiGlyphs.glyph(UiGlyphs.ICON_SHIELD))
+            .append(mm.deserialize(" <yellow><bold>【修復資材置き場】</bold></yellow>\n"))
+            .append(mm.deserialize("<white>資材: <green>$pool</green> / 破損柵: $brokenColor</white>\n"))
+            .append(mm.deserialize("<gray>木材・スクラップ右クリックで納品</gray>"))
+        return comp to key
     }
 
     fun despawnRepairDepot() {
-        val id = repairDepotEntityId ?: return
+        repairDepotEntityId?.let { Bukkit.getEntity(it)?.remove() }
         repairDepotEntityId = null
-        val entity = Bukkit.getEntity(id)
-        entity?.remove()
+        repairDepotTextRef?.remove()
+        repairDepotTextId?.let { Bukkit.getEntity(it)?.remove() }
+        repairDepotTextRef = null
+        repairDepotTextId = null
+        lastRepairDepotKey = ""
     }
 
     @EventHandler
@@ -338,6 +396,7 @@ class BaseDefenseServiceImpl(
         val pos = BlockPos.from(event.block.location)
         if (!repairQueue.isRegistered(pos)) return
         repairQueue.breakBlock(pos)
+        updateRepairDepotDisplayIfDirty()
     }
 
     fun restoreAllDestructiblesAcrossWorlds(): Int {
@@ -377,5 +436,6 @@ class BaseDefenseServiceImpl(
         hearthUpgradeLevel = 0
         hearthRadiusBonus = 0.0
         hearthModel.reset(maxHp)
+        updateRepairDepotDisplayIfDirty()
     }
 }

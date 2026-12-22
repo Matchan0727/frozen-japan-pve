@@ -9,6 +9,7 @@ import jp.contest.winter.api.StationType
 import jp.contest.winter.api.StationView
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
+import org.bukkit.Color
 import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.NamespacedKey
@@ -17,9 +18,11 @@ import org.bukkit.Sound
 import org.bukkit.World
 import org.bukkit.block.data.BlockData
 import org.bukkit.entity.BlockDisplay
+import org.bukkit.entity.Display
 import org.bukkit.entity.Entity
 import org.bukkit.entity.LivingEntity
 import org.bukkit.entity.Player
+import org.bukkit.entity.TextDisplay
 import org.bukkit.persistence.PersistentDataType
 import org.bukkit.plugin.java.JavaPlugin
 import org.bukkit.potion.PotionEffect
@@ -44,24 +47,62 @@ class DefaultDisplayFacade(
         val KEY_COMBAT_DISPLAY: NamespacedKey = NamespacedKey(PdcKeys.NAMESPACE, KEY_COMBAT_DISPLAY_RAW)
     }
 
-    private class StubStationView(
+    private class RealStationView(
         override val stationId: String,
         override val type: StationType
     ) : StationView {
         var lastAnchor: AnchorPoint? = null
         var lastState: StationStateSnapshot? = null
+        private var textDisplayId: UUID? = null
+        private var textDisplayRef: TextDisplay? = null
 
         override fun spawn(world: World, anchor: AnchorPoint, sessionId: String, state: StationStateSnapshot) {
+            despawn()
             lastAnchor = anchor
             lastState = state
+            val loc = anchor.toLocation(world)
+            loc.chunk.load(true)
+            val textLoc = loc.clone().add(0.0, 2.05, 0.0)
+            val comp = buildComponent(state)
+            val display = world.spawn(textLoc, TextDisplay::class.java) { td ->
+                td.text(comp)
+                td.backgroundColor = Color.fromARGB(0, 0, 0, 0)
+                td.billboard = Display.Billboard.VERTICAL
+                td.viewRange = if (type == StationType.HEARTH) 1.8f else 1.25f
+                td.isShadowed = true
+                td.isPersistent = false
+                td.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
+            }
+            textDisplayId = display.uniqueId
+            textDisplayRef = display
         }
 
         override fun updateStatus(state: StationStateSnapshot) {
+            if (state == lastState) return
             lastState = state
+            val td = textDisplayRef?.takeIf { it.isValid }
+                ?: textDisplayId?.let { Bukkit.getEntity(it) as? TextDisplay }
+                ?: return
+            textDisplayRef = td
+            td.text(buildComponent(state))
         }
 
         override fun despawn() {
-            // 設置物の実体は各専用コントローラ（NabeStationView 等）で管理
+            textDisplayRef?.remove()
+            textDisplayId?.let { Bukkit.getEntity(it)?.remove() }
+            textDisplayRef = null
+            textDisplayId = null
+        }
+
+        private fun buildComponent(state: StationStateSnapshot): Component {
+            var comp = Component.empty()
+                .append(state.title)
+                .append(Component.newline())
+                .append(state.statusLine)
+            if (state.warningBadge != null) {
+                comp = comp.append(Component.newline()).append(state.warningBadge)
+            }
+            return comp
         }
     }
 
@@ -81,7 +122,7 @@ class DefaultDisplayFacade(
         val trailSnow: Boolean
     )
 
-    private val stations = linkedMapOf<String, StubStationView>()
+    private val stations = linkedMapOf<String, RealStationView>()
     private val overheadPlates = linkedMapOf<UUID, Component>()
     private val activeMochis = linkedMapOf<UUID, ActiveMochiTether>()
     private val bossLastTetherMillis = mutableMapOf<UUID, Long>()
@@ -121,10 +162,13 @@ class DefaultDisplayFacade(
         state: StationStateSnapshot
     ): StationView {
         val view = stations.getOrPut(state.stationId) {
-            StubStationView(state.stationId, state.type)
+            RealStationView(state.stationId, state.type)
         }
-        view.lastAnchor = anchor
-        view.lastState = state
+        if (view.lastAnchor != anchor) {
+            view.spawn(world, anchor, "station", state)
+        } else {
+            view.updateStatus(state)
+        }
         return view
     }
 
@@ -175,8 +219,9 @@ class DefaultDisplayFacade(
             EnemyType.SNOW_ONI.name
 
         val anchorLoc = Location(world, origin.x, origin.y, origin.z, 0f, 0f)
+        val attachOffsetY = (targetEntity.height * 0.45).coerceAtMost(2.4)
         val dx = targetEntity.location.x - anchorLoc.x
-        val dy = (targetEntity.location.y + targetEntity.height * 0.5) - anchorLoc.y
+        val dy = (targetEntity.location.y + attachOffsetY) - anchorLoc.y
         val dz = targetEntity.location.z - anchorLoc.z
         val initialTf = MochiStretchMath.computeStretchTransform(dx, dy, dz)
 
@@ -277,8 +322,9 @@ class DefaultDisplayFacade(
                 continue
             }
 
+            val attachOffsetY = (target.height * 0.45).coerceAtMost(2.4)
             val tx = target.location.x
-            val ty = target.location.y + target.height * 0.5
+            val ty = target.location.y + attachOffsetY
             val tz = target.location.z
             val tf = MochiStretchMath.computeStretchTransform(
                 dx = tx - entry.anchor.x,
