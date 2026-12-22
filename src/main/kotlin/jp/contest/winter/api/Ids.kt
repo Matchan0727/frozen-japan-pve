@@ -1,0 +1,186 @@
+package jp.contest.winter.api
+
+import org.bukkit.Material
+import org.bukkit.NamespacedKey
+
+/**
+ * 4ワールド構成の季節進行ステージ。
+ * 第1〜3節は常に夜、立春のみ明るい朝。
+ */
+enum class SeasonStage(
+    val worldName: String,
+    val displayName: String,
+    val isNight: Boolean,
+    val hasTimeLimit: Boolean
+) {
+    SHIWASU("world_shiwasu", "第1節・師走", isNight = true, hasTimeLimit = true),
+    SHOGATSU("world_shogatsu", "第2節・正月", isNight = true, hasTimeLimit = true),
+    SETSUBUN("world_setsubun", "第3節・節分", isNight = true, hasTimeLimit = false),
+    RISSHUN("world_risshun", "立春", isNight = false, hasTimeLimit = false);
+
+    fun nextStage(): SeasonStage? = when (this) {
+        SHIWASU -> SHOGATSU
+        SHOGATSU -> SETSUBUN
+        SETSUBUN -> RISSHUN
+        RISSHUN -> null
+    }
+}
+
+/**
+ * ゲームセッションの進行フェーズ。
+ */
+enum class GamePhase {
+    LOBBY,
+    ACTIVE,
+    TRANSITIONING,
+    CLEAR,
+    FAILED
+}
+
+/**
+ * マップ内のエリア区分（気温補正・敵棲み分けに使用）。
+ */
+enum class ZoneId(val displayName: String) {
+    MOUNTAIN("裏山"),
+    BASE_TOWN("拠点町"),
+    BRIDGE_RIVER("橋・川辺"),
+    CITY("市街地")
+}
+
+/**
+ * プレイヤーの成長スキル区分。
+ */
+enum class SkillId(val displayName: String) {
+    COOKING("料理"),
+    TECH("技術")
+}
+
+/**
+ * 敵種別（MVP: 野盗・雪鬼・雪鬼の子分。熊は廃止）。
+ */
+enum class EnemyType(
+    val displayName: String,
+    val isBoss: Boolean
+) {
+    BANDIT("野盗", isBoss = false),
+    SNOW_ONI("雪鬼", isBoss = true),
+    ONI_MINION("雪鬼の子分", isBoss = false)
+}
+
+/**
+ * アイテムの大分類。
+ */
+enum class ItemCategory {
+    MATERIAL,
+    FOOD,
+    AMMO,
+    WEAPON,
+    ARMOR,
+    TOOL
+}
+
+/**
+ * MVP必須のカスタムアイテムID定義。
+ * 実体生成は SkillService#createItem 経由で DataComponentTypes + PDC を付与する。
+ */
+enum class ItemId(
+    val key: String,
+    val displayName: String,
+    val baseMaterial: Material,
+    val category: ItemCategory
+) {
+    FIREWOOD("firewood", "薪", Material.OAK_LOG, ItemCategory.MATERIAL),
+    SCRAP("scrap", "スクラップ", Material.IRON_NUGGET, ItemCategory.MATERIAL),
+    SNOW_VEGETABLE("snow_vegetable", "雪中野菜", Material.CARROT, ItemCategory.MATERIAL),
+    ROASTED_SWEET_POTATO("roasted_sweet_potato", "焼き芋", Material.BAKED_POTATO, ItemCategory.FOOD),
+    TONJIRU("tonjiru", "豚汁", Material.MUSHROOM_STEW, ItemCategory.FOOD),
+    ODEN("oden", "おでん", Material.RABBIT_STEW, ItemCategory.FOOD),
+    AMAZAKE("amazake", "甘酒", Material.HONEY_BOTTLE, ItemCategory.FOOD),
+    SUPREME_NABE("supreme_nabe", "極上鍋", Material.BEETROOT_SOUP, ItemCategory.FOOD),
+    FRESH_MOCHI("fresh_mochi", "つきたて餅", Material.SNOWBALL, ItemCategory.AMMO),
+    MOCHI_LAUNCHER("mochi_launcher", "お餅ランチャー", Material.CROSSBOW, ItemCategory.WEAPON),
+    WINTER_COAT_T1("winter_coat_t1", "防寒着 T1", Material.LEATHER_CHESTPLATE, ItemCategory.ARMOR),
+    WINTER_COAT_T2("winter_coat_t2", "防寒着 T2", Material.CHAINMAIL_CHESTPLATE, ItemCategory.ARMOR),
+    REPAIR_KIT("repair_kit", "応急修復材", Material.IRON_INGOT, ItemCategory.TOOL);
+
+    companion object {
+        private val byKey: Map<String, ItemId> = entries.associateBy { it.key }
+
+        fun fromKey(key: String?): ItemId? = key?.let(byKey::get)
+    }
+}
+
+/**
+ * ワールド切替時の画面フェード演出種別。
+ */
+enum class FadeStyle {
+    BLACKOUT,
+    WHITEOUT,
+    INSTANT
+}
+
+/**
+ * 体温・寒さ危険度レベル。
+ */
+enum class DangerLevel {
+    SAFE,
+    CAUTION,
+    WARNING,
+    CRITICAL,
+    FROZEN
+}
+
+/**
+ * 氷漬けダウン状態からの解凍要因。
+ */
+enum class ThawSource {
+    HEARTH_HEAT,
+    ALLY_INTERACT,
+    HOT_FOOD_SHARE,
+    TOWN_ASSOCIATION_RESCUE,
+    ADMIN_FORCE
+}
+
+/**
+ * BossBar #2 警告トーストキューの優先度。
+ */
+enum class ToastPriority(val weight: Int) {
+    CRITICAL(3),
+    EVENT(2),
+    INFO(1)
+}
+
+/**
+ * 拠点に配置する DisplayEntity ベース設置物種別。
+ */
+enum class StationType(val displayName: String) {
+    HEARTH("大囲炉裏"),
+    NABE_POT("大鍋"),
+    REPAIR_DEPOT("修復資材置き場"),
+    GATE_THERMOMETER("ゲート温度計"),
+    FUTON("布団")
+}
+
+/**
+ * プラグイン全体で共通利用する PersistentDataContainer キー定数。
+ * すべての生成 DisplayEntity / InteractionEntity / 敵Mob に SESSION_ID を付与すること。
+ */
+object PdcKeys {
+    const val NAMESPACE = "winter"
+
+    const val KEY_SESSION_ID = "winter_session_id"
+    const val KEY_ITEM_ID = "winter_item_id"
+    const val KEY_STATION_ID = "winter_station_id"
+    const val KEY_STATION_TYPE = "winter_station_type"
+    const val KEY_ENEMY_TYPE = "winter_enemy_type"
+    const val KEY_WEAPON_ID = "winter_weapon_id"
+    const val KEY_PROJECTILE_ID = "winter_projectile_id"
+
+    val SESSION_ID: NamespacedKey = NamespacedKey(NAMESPACE, KEY_SESSION_ID)
+    val ITEM_ID: NamespacedKey = NamespacedKey(NAMESPACE, KEY_ITEM_ID)
+    val STATION_ID: NamespacedKey = NamespacedKey(NAMESPACE, KEY_STATION_ID)
+    val STATION_TYPE: NamespacedKey = NamespacedKey(NAMESPACE, KEY_STATION_TYPE)
+    val ENEMY_TYPE: NamespacedKey = NamespacedKey(NAMESPACE, KEY_ENEMY_TYPE)
+    val WEAPON_ID: NamespacedKey = NamespacedKey(NAMESPACE, KEY_WEAPON_ID)
+    val PROJECTILE_ID: NamespacedKey = NamespacedKey(NAMESPACE, KEY_PROJECTILE_ID)
+}

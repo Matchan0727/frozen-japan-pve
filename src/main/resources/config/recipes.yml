@@ -1,0 +1,105 @@
+# 『極寒ニッポン防衛記』料理（鍋）・技術クラフト レシピ定義
+# 鍋調理（cooking-recipes）は投入順不同のマルチセット一致で判定されます。
+# 定義にない組み合わせは「温かい闇鍋」として完成します。
+
+cooking-recipes:
+  - id: roasted_sweet_potato
+    result-item: ROASTED_SWEET_POTATO
+    result-amount: 2
+    required-level: 1
+    exp-reward: 25
+    description: "オフハンド所持で耐寒+5℃。食すと体温小回復"
+    ingredients:
+      SNOW_VEGETABLE: 1
+
+  - id: amazake
+    result-item: AMAZAKE
+    result-amount: 1
+    required-level: 1
+    exp-reward: 30
+    description: "くしゃみ即時治癒・短時間移動速度UP・耐寒+6℃"
+    ingredients:
+      SNOW_VEGETABLE: 2
+
+  - id: fresh_mochi
+    result-item: FRESH_MOCHI
+    result-amount: 8
+    required-level: 1
+    exp-reward: 35
+    description: "お餅ランチャーの弾薬（8個）"
+    ingredients:
+      SNOW_VEGETABLE: 1
+      FIREWOOD: 1
+
+  - id: tonjiru
+    result-item: TONJIRU
+    result-amount: 1
+    required-level: 1
+    exp-reward: 45
+    description: "耐寒+10℃バフ。氷漬け仲間への右クリックで即時解凍"
+    ingredients:
+      SNOW_VEGETABLE: 2
+      FIREWOOD: 1
+
+  - id: oden
+    result-item: ODEN
+    result-amount: 1
+    required-level: 2
+    exp-reward: 60
+    description: "HPと体温を大きく回復・耐寒+12℃・即時解凍"
+    ingredients:
+      SNOW_VEGETABLE: 3
+      FIREWOOD: 1
+
+  - id: supreme_nabe
+    result-item: SUPREME_NABE
+    result-amount: 1
+    required-level: 3
+    exp-reward: 90
+    description: "耐寒+18℃・体温全快・HP回復・即時解凍"
+    ingredients:
+      SNOW_VEGETABLE: 2
+      FIREWOOD: 1
+      SCRAP: 1
+
+tech-recipes:
+  - id: repair_kit
+    result-item: REPAIR_KIT
+    result-amount: 1
+    required-level: 1
+    exp-reward: 25
+    description: "修復資材置き場に納品すると +5 ポイント"
+    ingredients:
+      FIREWOOD: 1
+      SCRAP: 1
+
+  - id: winter_coat_t1
+    result-item: WINTER_COAT_T1
+    result-amount: 1
+    required-level: 1
+    exp-reward: 45
+    description: "はんてん/マフラー相当（装備で耐寒+8℃）"
+    ingredients:
+      FIREWOOD: 2
+      SCRAP: 2
+
+  - id: mochi_launcher
+    result-item: MOCHI_LAUNCHER
+    result-amount: 1
+    required-level: 2
+    exp-reward: 70
+    description: "つきたて餅を射出する対雪鬼・野盗兵器"
+    ingredients:
+      FIREWOOD: 2
+      SCRAP: 4
+
+  - id: winter_coat_t2
+    result-item: WINTER_COAT_T2
+    result-amount: 1
+    required-level: 3
+    exp-reward: 95
+    description: "厚手ダウン相当（装備で耐寒+16℃）"
+    ingredients:
+      FIREWOOD: 2
+      SCRAP: 5
+      WINTER_COAT_T1: 1

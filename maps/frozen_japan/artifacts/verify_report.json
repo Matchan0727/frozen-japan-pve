@@ -1,0 +1,34 @@
+{
+  "passed": true,
+  "errors": [],
+  "warnings": [],
+  "dimensions": [
+    271,
+    140,
+    361
+  ],
+  "total_volume": 13696340,
+  "non_air_blocks": 1525946,
+  "palette_size": 100,
+  "schem_size_bytes": 229964,
+  "base_town_lights": 669,
+  "bridge_lights": 16,
+  "walkable_tiles_reached": 65538,
+  "walk_results": {
+    "hearth_plaza": true,
+    "main_hall_futons": true,
+    "cooking_stall": true,
+    "repair_depot": true,
+    "inner_gate": true,
+    "townhouse_avenue": true,
+    "east_stone_bridge": true,
+    "east_wood_bridge": true,
+    "mountain_torii_1": true,
+    "mountain_torii_2_waterfall": true,
+    "mountain_shrine_terrace": true,
+    "bridge_gate": true,
+    "long_bridge_center": true,
+    "city_viaduct_tunnel": true,
+    "city_shopping_street": true
+  }
+}

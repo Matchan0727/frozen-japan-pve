@@ -1,0 +1,256 @@
+package jp.contest.winter.skill
+
+import io.papermc.paper.datacomponent.DataComponentTypes
+import io.papermc.paper.datacomponent.item.Consumable
+import io.papermc.paper.datacomponent.item.DyedItemColor
+import io.papermc.paper.datacomponent.item.FoodProperties
+import io.papermc.paper.datacomponent.item.ItemLore
+import io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation
+import jp.contest.winter.api.ItemId
+import jp.contest.winter.api.PdcKeys
+import net.kyori.adventure.text.minimessage.MiniMessage
+import org.bukkit.Color
+import org.bukkit.Material
+import org.bukkit.NamespacedKey
+import org.bukkit.inventory.ItemStack
+import org.bukkit.persistence.PersistentDataType
+
+/**
+ * Paper DataComponentTypes + PDC を用いたカスタムアイテム生成・識別ファクトリ。
+ * 旧 ItemMeta 多用を避け、DataComponentTypes で表示名・Lore・飲食効果・装備色を設定する。
+ */
+object ItemFactory {
+
+    private val mm = MiniMessage.miniMessage()
+
+    val KEY_QUALITY_TIER: NamespacedKey = NamespacedKey(PdcKeys.NAMESPACE, "winter_quality_tier")
+    val KEY_YAMINABE: NamespacedKey = NamespacedKey(PdcKeys.NAMESPACE, "winter_yaminabe")
+
+    fun createItem(itemId: ItemId, amount: Int = 1, qualityTier: Int = 1): ItemStack {
+        val safeTier = qualityTier.coerceIn(1, 3)
+        val stack = ItemStack.of(itemId.baseMaterial)
+        stack.amount = amount.coerceIn(1, 64)
+
+        val qualityPrefix = when (safeTier) {
+            3 -> "<gold>極上・</gold>"
+            2 -> "<yellow>特製・</yellow>"
+            else -> ""
+        }
+        val nameColor = when (itemId) {
+            ItemId.FIREWOOD -> "<gold>"
+            ItemId.SCRAP -> "<gray>"
+            ItemId.SNOW_VEGETABLE -> "<green>"
+            ItemId.ROASTED_SWEET_POTATO -> "<gold>"
+            ItemId.TONJIRU -> "<yellow>"
+            ItemId.ODEN -> "<gold>"
+            ItemId.AMAZAKE -> "<light_purple>"
+            ItemId.SUPREME_NABE -> "<red><bold>"
+            ItemId.FRESH_MOCHI -> "<white>"
+            ItemId.MOCHI_LAUNCHER -> "<aqua><bold>"
+            ItemId.WINTER_COAT_T1 -> "<aqua>"
+            ItemId.WINTER_COAT_T2 -> "<blue><bold>"
+            ItemId.REPAIR_KIT -> "<green>"
+        }
+
+        val closeTag = if (nameColor.contains("<bold>")) "</bold></${nameColor.substringAfter('<').substringBefore('>')}>" else "</${nameColor.substringAfter('<').substringBefore('>')}>"
+        stack.setData(
+            DataComponentTypes.CUSTOM_NAME,
+            mm.deserialize("<!italic>$qualityPrefix$nameColor${itemId.displayName}$closeTag")
+        )
+
+        val loreLines = buildLore(itemId, safeTier).map { mm.deserialize("<!italic>$it") }
+        stack.setData(DataComponentTypes.LORE, ItemLore.lore(loreLines))
+
+        when (itemId) {
+            ItemId.ROASTED_SWEET_POTATO -> {
+                stack.setData(
+                    DataComponentTypes.FOOD,
+                    FoodProperties.food().nutrition(5).saturation(0.6f).canAlwaysEat(true).build()
+                )
+                stack.setData(
+                    DataComponentTypes.CONSUMABLE,
+                    Consumable.consumable().consumeSeconds(1.2f).animation(ItemUseAnimation.EAT).build()
+                )
+            }
+            ItemId.TONJIRU -> {
+                stack.setData(
+                    DataComponentTypes.FOOD,
+                    FoodProperties.food().nutrition(7).saturation(0.8f).canAlwaysEat(true).build()
+                )
+                stack.setData(
+                    DataComponentTypes.CONSUMABLE,
+                    Consumable.consumable().consumeSeconds(1.5f).animation(ItemUseAnimation.DRINK).build()
+                )
+            }
+            ItemId.ODEN -> {
+                stack.setData(
+                    DataComponentTypes.FOOD,
+                    FoodProperties.food().nutrition(8).saturation(0.9f).canAlwaysEat(true).build()
+                )
+                stack.setData(
+                    DataComponentTypes.CONSUMABLE,
+                    Consumable.consumable().consumeSeconds(1.5f).animation(ItemUseAnimation.EAT).build()
+                )
+            }
+            ItemId.AMAZAKE -> {
+                stack.setData(
+                    DataComponentTypes.FOOD,
+                    FoodProperties.food().nutrition(4).saturation(0.5f).canAlwaysEat(true).build()
+                )
+                stack.setData(
+                    DataComponentTypes.CONSUMABLE,
+                    Consumable.consumable().consumeSeconds(1.0f).animation(ItemUseAnimation.DRINK).build()
+                )
+            }
+            ItemId.SUPREME_NABE -> {
+                stack.setData(
+                    DataComponentTypes.FOOD,
+                    FoodProperties.food().nutrition(12).saturation(1.2f).canAlwaysEat(true).build()
+                )
+                stack.setData(
+                    DataComponentTypes.CONSUMABLE,
+                    Consumable.consumable().consumeSeconds(1.6f).animation(ItemUseAnimation.EAT).build()
+                )
+                stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
+            }
+            ItemId.WINTER_COAT_T1 -> {
+                stack.setData(DataComponentTypes.DYED_COLOR, DyedItemColor.dyedItemColor(Color.fromRGB(0x2B4C7E)))
+                stack.setData(DataComponentTypes.UNBREAKABLE)
+            }
+            ItemId.WINTER_COAT_T2 -> {
+                stack.setData(DataComponentTypes.UNBREAKABLE)
+                stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
+            }
+            ItemId.MOCHI_LAUNCHER -> {
+                stack.setData(DataComponentTypes.UNBREAKABLE)
+                stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
+            }
+            else -> Unit
+        }
+
+        if (safeTier >= 2 && itemId.category == jp.contest.winter.api.ItemCategory.FOOD) {
+            stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
+        }
+
+        stack.editPersistentDataContainer { pdc ->
+            pdc.set(PdcKeys.ITEM_ID, PersistentDataType.STRING, itemId.key)
+            pdc.set(KEY_QUALITY_TIER, PersistentDataType.INTEGER, safeTier)
+            if (itemId == ItemId.MOCHI_LAUNCHER) {
+                pdc.set(PdcKeys.WEAPON_ID, PersistentDataType.STRING, itemId.key)
+            }
+        }
+        return stack
+    }
+
+    /**
+     * 未定義の食材組み合わせ時に生成する「温かい闇鍋」フォールバック。
+     */
+    fun createYaminabe(amount: Int = 1, qualityTier: Int = 1): ItemStack {
+        val safeTier = qualityTier.coerceIn(1, 3)
+        val stack = ItemStack.of(Material.SUSPICIOUS_STEW)
+        stack.amount = amount.coerceIn(1, 64)
+        stack.setData(
+            DataComponentTypes.CUSTOM_NAME,
+            mm.deserialize("<!italic><dark_purple>温かい闇鍋</dark_purple>")
+        )
+        stack.setData(
+            DataComponentTypes.LORE,
+            ItemLore.lore(
+                listOf(
+                    mm.deserialize("<!italic><gray>何が溶けているか分からないが、不思議と温かい…</gray>"),
+                    mm.deserialize("<!italic><aqua>体温 +15 / 耐寒 +4℃ (60秒)</aqua>")
+                )
+            )
+        )
+        stack.setData(
+            DataComponentTypes.FOOD,
+            FoodProperties.food().nutrition(4).saturation(0.4f).canAlwaysEat(true).build()
+        )
+        stack.setData(
+            DataComponentTypes.CONSUMABLE,
+            Consumable.consumable().consumeSeconds(1.5f).animation(ItemUseAnimation.DRINK).build()
+        )
+        stack.editPersistentDataContainer { pdc ->
+            pdc.set(KEY_YAMINABE, PersistentDataType.BYTE, 1.toByte())
+            pdc.set(KEY_QUALITY_TIER, PersistentDataType.INTEGER, safeTier)
+        }
+        return stack
+    }
+
+    fun identifyItem(itemStack: ItemStack?): ItemId? {
+        if (itemStack == null || itemStack.type.isAir) return null
+        val key = itemStack.persistentDataContainer.get(PdcKeys.ITEM_ID, PersistentDataType.STRING)
+        return ItemId.fromKey(key)
+    }
+
+    fun isYaminabe(itemStack: ItemStack?): Boolean {
+        if (itemStack == null || itemStack.type.isAir) return false
+        return itemStack.persistentDataContainer.get(KEY_YAMINABE, PersistentDataType.BYTE) == 1.toByte()
+    }
+
+    fun getQualityTier(itemStack: ItemStack?): Int {
+        if (itemStack == null || itemStack.type.isAir) return 1
+        return (itemStack.persistentDataContainer.get(KEY_QUALITY_TIER, PersistentDataType.INTEGER) ?: 1)
+            .coerceIn(1, 3)
+    }
+
+    private fun buildLore(itemId: ItemId, qualityTier: Int): List<String> {
+        val base = when (itemId) {
+            ItemId.FIREWOOD -> listOf(
+                "<gray>大囲炉裏で右クリック: HP・燃料を回復</gray>",
+                "<gray>修復資材置き場に納品: +2 ポイント</gray>"
+            )
+            ItemId.SCRAP -> listOf(
+                "<gray>技術クラフトや装備強化の資源</gray>",
+                "<gray>修復資材置き場に納品: +2 ポイント</gray>"
+            )
+            ItemId.SNOW_VEGETABLE -> listOf(
+                "<gray>雪の下で育った甘い冬野菜</gray>",
+                "<gray>大鍋に入れて料理に使える</gray>"
+            )
+            ItemId.ROASTED_SWEET_POTATO -> listOf(
+                "<gray>オフハンド所持: 耐寒 +5℃</gray>",
+                "<aqua>食すと体温 +15 / 体力小回復</aqua>"
+            )
+            ItemId.TONJIRU -> listOf(
+                "<aqua>耐寒 +10℃ (120秒) / 体温 +30</aqua>",
+                "<yellow>氷漬けの仲間へ右クリックで即時解凍</yellow>"
+            )
+            ItemId.ODEN -> listOf(
+                "<aqua>耐寒 +12℃ (150秒) / 体温 +45 / HP回復</aqua>",
+                "<yellow>氷漬けの仲間へ右クリックで即時解凍</yellow>"
+            )
+            ItemId.AMAZAKE -> listOf(
+                "<green>くしゃみデバフ即時治癒 / 移動速度UP</green>",
+                "<aqua>耐寒 +6℃ (90秒) / 体温 +25</aqua>"
+            )
+            ItemId.SUPREME_NABE -> listOf(
+                "<gold>最高級の温かい鍋料理</gold>",
+                "<aqua>耐寒 +18℃ (240秒) / 体温全快 / HP大幅回復</aqua>"
+            )
+            ItemId.FRESH_MOCHI -> listOf(
+                "<gray>お餅ランチャーの弾薬</gray>"
+            )
+            ItemId.MOCHI_LAUNCHER -> listOf(
+                "<aqua>つきたて餅を射出する防衛兵器</aqua>",
+                "<gray>弾薬: つきたて餅</gray>"
+            )
+            ItemId.WINTER_COAT_T1 -> listOf(
+                "<aqua>胴体装備時: 耐寒 +8℃</aqua>",
+                "<gray>はんてん・マフラー相当</gray>"
+            )
+            ItemId.WINTER_COAT_T2 -> listOf(
+                "<aqua>胴体装備時: 耐寒 +16℃</aqua>",
+                "<gray>厚手ダウン相当</gray>"
+            )
+            ItemId.REPAIR_KIT -> listOf(
+                "<green>修復資材置き場に納品: +5 ポイント</green>"
+            )
+        }
+        return if (qualityTier > 1 && itemId.category == jp.contest.winter.api.ItemCategory.FOOD) {
+            base + "<gold>★ 品質ランク ${qualityTier}（効果時間・回復量UP）</gold>"
+        } else {
+            base
+        }
+    }
+}

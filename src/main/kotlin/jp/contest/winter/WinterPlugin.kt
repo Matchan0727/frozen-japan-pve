@@ -1,0 +1,322 @@
+package jp.contest.winter
+
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
+import jp.contest.winter.api.BaseDefenseService
+import jp.contest.winter.api.CombatService
+import jp.contest.winter.api.DisplayFacade
+import jp.contest.winter.api.GameConfig
+import jp.contest.winter.api.HudService
+import jp.contest.winter.api.MapStageService
+import jp.contest.winter.api.SessionService
+import jp.contest.winter.api.SkillService
+import jp.contest.winter.api.TemperatureService
+import jp.contest.winter.api.WeaponRegistry
+import jp.contest.winter.api.WinterService
+import jp.contest.winter.api.WinterServices
+import jp.contest.winter.combat.CombatServiceImpl
+import jp.contest.winter.combat.DefaultWeaponRegistry
+import jp.contest.winter.combat.MochiLauncherHandler
+import jp.contest.winter.combat.WeaponUseListener
+import jp.contest.winter.cooking.NabeStationService
+import jp.contest.winter.core.SessionServiceImpl
+import jp.contest.winter.core.SleepController
+import jp.contest.winter.core.WinterCommand
+import jp.contest.winter.display.DefaultDisplayFacade
+import jp.contest.winter.setup.LobbyItemController
+import jp.contest.winter.setup.MapConfigManager
+import jp.contest.winter.setup.SetupDialog
+import jp.contest.winter.setup.SetupWandController
+import jp.contest.winter.skill.ItemUseListener
+import jp.contest.winter.skill.SkillServiceImpl
+import jp.contest.winter.temp.TemperatureServiceImpl
+import jp.contest.winter.ui.dialog.DialogService
+import jp.contest.winter.ui.dialog.DialogStationController
+import jp.contest.winter.ui.hud.HudServiceImpl
+import jp.contest.winter.world.BaseDefenseServiceImpl
+import jp.contest.winter.world.MapStageServiceImpl
+import net.kyori.adventure.text.minimessage.MiniMessage
+import org.bukkit.plugin.java.JavaPlugin
+
+class DefaultWinterServices(
+    private val configProvider: () -> GameConfig,
+    override val session: SessionService,
+    override val mapStage: MapStageService,
+    override val baseDefense: BaseDefenseService,
+    override val temperature: TemperatureService,
+    override val skill: SkillService,
+    override val weaponRegistry: WeaponRegistry,
+    override val combat: CombatService,
+    override val hud: HudService,
+    override val display: DisplayFacade
+) : WinterServices {
+    override val config: GameConfig
+        get() = configProvider()
+    fun orderedServices(): List<WinterService> = listOf(
+        hud,
+        display,
+        skill,
+        weaponRegistry,
+        mapStage,
+        baseDefense,
+        temperature,
+        combat,
+        session
+    )
+}
+
+class WinterPlugin : JavaPlugin() {
+
+    lateinit var services: WinterServices
+        private set
+
+    private lateinit var serviceContainer: DefaultWinterServices
+    private lateinit var sessionImpl: SessionServiceImpl
+    private lateinit var baseDefenseImpl: BaseDefenseServiceImpl
+    private lateinit var temperatureImpl: TemperatureServiceImpl
+    private lateinit var hudImpl: HudServiceImpl
+    private lateinit var skillImpl: SkillServiceImpl
+    private lateinit var nabeStationService: NabeStationService
+    private lateinit var dialogService: DialogService
+    private lateinit var dialogStationController: DialogStationController
+    private lateinit var sleepController: SleepController
+    private lateinit var mapConfigManager: MapConfigManager
+    private lateinit var setupWandController: SetupWandController
+    private lateinit var setupDialog: SetupDialog
+    private lateinit var lobbyItemController: LobbyItemController
+
+    override fun onEnable() {
+        val mm = MiniMessage.miniMessage()
+        mapConfigManager = MapConfigManager(this)
+        val configProvider: () -> GameConfig = { mapConfigManager.currentConfig }
+
+        lateinit var sessionRef: SessionServiceImpl
+        lateinit var temperatureRef: TemperatureServiceImpl
+        val sessionProxy = object : SessionService {
+            override val sessionId: String get() = sessionRef.sessionId
+            override val phase get() = sessionRef.phase
+            override val currentStage get() = sessionRef.currentStage
+            override val selectedPreset get() = sessionRef.selectedPreset
+            override val activePresetEntry get() = sessionRef.activePresetEntry
+            override val remainingSeconds get() = sessionRef.remainingSeconds
+            override fun selectPreset(preset: jp.contest.winter.api.TimePreset) = sessionRef.selectPreset(preset)
+            override fun applyCustomSettings(entry: jp.contest.winter.api.PresetEntry) = sessionRef.applyCustomSettings(entry)
+            override fun startSession(initiator: org.bukkit.entity.Player?) = sessionRef.startSession(initiator)
+            override fun endSession(resultPhase: jp.contest.winter.api.GamePhase) = sessionRef.endSession(resultPhase)
+            override fun resetToLobby() = sessionRef.resetToLobby()
+            override fun getParticipants() = sessionRef.getParticipants()
+            override fun setSleeping(playerId: java.util.UUID, sleeping: Boolean) = sessionRef.setSleeping(playerId, sleeping)
+            override fun isSleeping(playerId: java.util.UUID) = sessionRef.isSleeping(playerId)
+            override fun getSleepStatus() = sessionRef.getSleepStatus()
+            override fun forceAdvanceStage() = sessionRef.forceAdvanceStage()
+        }
+
+        val displayFacade = DefaultDisplayFacade(this)
+        lateinit var hudRef: HudServiceImpl
+        val skillService = SkillServiceImpl(this) { hudRef }
+        skillImpl = skillService
+        val weaponRegistry = DefaultWeaponRegistry(skillService)
+        lateinit var baseDefenseRef: BaseDefenseServiceImpl
+        val hudService = HudServiceImpl(
+            plugin = this,
+            configProvider = configProvider,
+            sessionProvider = { sessionRef },
+            baseDefenseProvider = { baseDefenseRef },
+            temperatureProvider = { temperatureRef },
+            weaponRegistry = weaponRegistry,
+            skillService = skillService
+        )
+        hudRef = hudService
+        val mapStageService = MapStageServiceImpl(this, configProvider, hudService)
+        val baseDefenseService = BaseDefenseServiceImpl(this, configProvider, mapStageService, skillService)
+        baseDefenseRef = baseDefenseService
+
+        val temperatureService = TemperatureServiceImpl(
+            plugin = this,
+            configProvider = configProvider,
+            sessionService = sessionProxy,
+            mapStageService = mapStageService,
+            baseDefenseService = baseDefenseService,
+            skillService = skillService,
+            hudService = hudService
+        )
+        temperatureRef = temperatureService
+        val combatService = CombatServiceImpl(
+            plugin = this,
+            configProvider = configProvider,
+            sessionService = sessionProxy,
+            mapStageService = mapStageService,
+            baseDefenseService = baseDefenseService,
+            temperatureService = temperatureService,
+            skillService = skillService,
+            hudService = hudService,
+            displayFacade = displayFacade,
+            onSnowOniDefeated = { sessionRef.onSnowOniDefeated() }
+        )
+
+        sessionImpl = SessionServiceImpl(
+            plugin = this,
+            configProvider = configProvider,
+            mapStageService = mapStageService,
+            baseDefenseService = baseDefenseService,
+            temperatureService = temperatureService,
+            combatService = combatService,
+            hudService = hudService,
+            displayFacade = displayFacade
+        )
+        sessionRef = sessionImpl
+        baseDefenseImpl = baseDefenseService
+        temperatureImpl = temperatureService
+        hudImpl = hudService
+        sleepController = SleepController(configProvider, sessionImpl, temperatureService)
+        sessionImpl.sleepController = sleepController
+
+        nabeStationService = NabeStationService(
+            plugin = this,
+            configProvider = configProvider,
+            sessionProvider = { sessionImpl },
+            mapStageService = mapStageService,
+            baseDefenseService = baseDefenseService,
+            skillService = skillService
+        )
+        dialogService = DialogService(
+            sessionProvider = { sessionImpl },
+            baseDefenseProvider = { baseDefenseService },
+            temperatureProvider = { temperatureService },
+            skillProvider = { skillService },
+            setupValidator = { mapConfigManager.validate() }
+        )
+        dialogStationController = DialogStationController(
+            configProvider = configProvider,
+            dashboardAnchorProvider = { mapConfigManager.dashboardAnchor },
+            sessionProvider = { sessionImpl },
+            mapStageService = mapStageService,
+            temperatureService = temperatureService,
+            skillService = skillService,
+            dialogService = dialogService
+        )
+        setupWandController = SetupWandController(this, mapConfigManager)
+        setupDialog = SetupDialog(mapConfigManager, setupWandController)
+        lobbyItemController = LobbyItemController({ sessionImpl }, dialogService)
+
+        mapConfigManager.onConfigChanged = { targetWorld ->
+            mapStageService.onConfigReloaded()
+            baseDefenseService.reloadDestructibles()
+            val world = targetWorld ?: mapStageService.getWorld(sessionImpl.currentStage)
+            if (world != null) {
+                nabeStationService.syncAnchorsAndRespawn(world, sessionImpl.sessionId)
+                dialogStationController.spawnAll(world, sessionImpl.sessionId)
+                baseDefenseService.spawnRepairDepotInteraction(world)
+                sleepController.spawnFutonInteractions(world, sessionImpl.sessionId)
+            }
+        }
+
+        val itemUseListener = ItemUseListener(
+            skillService = skillService,
+            temperatureService = temperatureService,
+            baseDefenseService = baseDefenseService
+        )
+
+        val mochiLauncherHandler = MochiLauncherHandler(
+            sessionService = sessionProxy,
+            skillService = skillService,
+            temperatureService = temperatureService,
+            hudService = hudService,
+            displayFacade = displayFacade
+        )
+        val weaponUseListener = WeaponUseListener(weaponRegistry, skillService)
+
+        sessionImpl.onSessionStarted = { startWorld, sid ->
+            lobbyItemController.removeFromAllOnline()
+            nabeStationService.syncAnchorsAndRespawn(startWorld, sid)
+            dialogStationController.spawnAll(startWorld, sid)
+        }
+        sessionImpl.onSessionStopped = {
+            mochiLauncherHandler.resetAll()
+            combatService.clearAllCombatEntities()
+            nabeStationService.despawnAll()
+            dialogStationController.despawnAll()
+            lobbyItemController.giveToAllOnline()
+        }
+
+        baseDefenseImpl.onBarricadeBroken = { brokenCount ->
+            hudImpl.pushToast(
+                mm.deserialize("<yellow>柵が破壊された！（破損箇所: ${brokenCount}）</yellow>"),
+                jp.contest.winter.api.ToastPriority.EVENT,
+                60L
+            )
+        }
+        baseDefenseImpl.onHearthDanger = { hp, maxHp ->
+            hudImpl.pushToast(
+                mm.deserialize("<red><bold>大囲炉裏が危険！（残り ${hp.toInt()}/${maxHp.toInt()}）</bold></red>"),
+                jp.contest.winter.api.ToastPriority.CRITICAL,
+                80L
+            )
+        }
+
+        // 第1号武器: お餅ランチャーをデフォルト登録
+        weaponRegistry.register(mochiLauncherHandler)
+
+        serviceContainer = DefaultWinterServices(
+            configProvider = configProvider,
+            session = sessionImpl,
+            mapStage = mapStageService,
+            baseDefense = baseDefenseService,
+            temperature = temperatureService,
+            skill = skillService,
+            weaponRegistry = weaponRegistry,
+            combat = combatService,
+            hud = hudService,
+            display = displayFacade
+        )
+        services = serviceContainer
+
+        serviceContainer.orderedServices().forEach { it.onEnable() }
+        nabeStationService.onEnable()
+        dialogStationController.onEnable()
+        setupWandController.onEnable()
+
+        server.pluginManager.registerEvents(baseDefenseImpl, this)
+        server.pluginManager.registerEvents(sleepController, this)
+        server.pluginManager.registerEvents(temperatureImpl, this)
+        server.pluginManager.registerEvents(hudImpl, this)
+        server.pluginManager.registerEvents(itemUseListener, this)
+        server.pluginManager.registerEvents(weaponUseListener, this)
+        server.pluginManager.registerEvents(combatService, this)
+        server.pluginManager.registerEvents(nabeStationService, this)
+        server.pluginManager.registerEvents(dialogStationController, this)
+        server.pluginManager.registerEvents(setupWandController, this)
+        server.pluginManager.registerEvents(lobbyItemController, this)
+
+        lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->
+            WinterCommand.register(
+                event.registrar(),
+                services,
+                sessionImpl,
+                baseDefenseImpl,
+                temperatureImpl,
+                hudImpl,
+                sleepController,
+                skillImpl,
+                nabeStationService,
+                dialogService,
+                mapConfigManager,
+                setupWandController,
+                setupDialog,
+                combatService
+            )
+        }
+
+        logger.info("FrozenJapanPvE enabled. (preset=${mapConfigManager.currentConfig.presets.defaultPreset})")
+    }
+
+    override fun onDisable() {
+        if (!::serviceContainer.isInitialized) return
+        if (::setupWandController.isInitialized) setupWandController.onDisable()
+        if (::nabeStationService.isInitialized) nabeStationService.onDisable()
+        if (::dialogStationController.isInitialized) dialogStationController.onDisable()
+        serviceContainer.display.cleanupSessionEntities()
+        serviceContainer.combat.despawnAllEnemies()
+        serviceContainer.orderedServices().asReversed().forEach { it.onDisable() }
+        logger.info("FrozenJapanPvE disabled.")
+    }
+}

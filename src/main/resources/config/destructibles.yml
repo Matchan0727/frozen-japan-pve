@@ -1,0 +1,43 @@
+# 『極寒ニッポン防衛記』破壊可能ブロック・自動修復設定
+
+# 自動修復スケジューラの間隔（tick。35tick = 約1.75秒）
+repair-interval-ticks: 35
+
+# 1ブロック修復あたりの資材消費量
+material-cost-per-block: 1
+
+# map-anchors.yml の barricade-regions もスキャン対象に含めるか
+include-map-anchor-barricades: true
+
+# 追加の破壊可能領域（大門・バリケード等）
+regions:
+  - min-x: -8
+    min-y: 65
+    min-z: 17
+    max-x: 8
+    max-y: 67
+    max-z: 19
+
+# 破壊・修復を許可するブロックマテリアル（ホワイトリスト）
+# 末尾ワイルドカード（*_FENCE など）にも対応
+allowed-materials:
+  - "*_FENCE"
+  - "*_FENCE_GATE"
+  - "*_LOG"
+  - "*_WOOD"
+  - "*_PLANKS"
+  - "*_WALL"
+
+# 修復資材置き場へ右クリック納品できるバニラアイテムと加算ポイント
+repair-items:
+  OAK_LOG: 2
+  SPRUCE_LOG: 2
+  DARK_OAK_LOG: 2
+  BIRCH_LOG: 2
+  OAK_PLANKS: 1
+  SPRUCE_PLANKS: 1
+  DARK_OAK_PLANKS: 1
+  BIRCH_PLANKS: 1
+  STICK: 1
+  IRON_NUGGET: 2
+  IRON_INGOT: 4

@@ -1,0 +1,305 @@
+package jp.contest.winter.world
+
+import jp.contest.winter.api.AnchorPoint
+import jp.contest.winter.api.FadeStyle
+import jp.contest.winter.api.GameConfig
+import jp.contest.winter.api.HudService
+import jp.contest.winter.api.MapStageService
+import jp.contest.winter.api.SeasonStage
+import jp.contest.winter.api.ZoneId
+import org.bukkit.Bukkit
+import org.bukkit.Difficulty
+import org.bukkit.GameRules
+import org.bukkit.Location
+import org.bukkit.Particle
+import org.bukkit.World
+import org.bukkit.configuration.file.YamlConfiguration
+import org.bukkit.entity.Player
+import org.bukkit.plugin.java.JavaPlugin
+import org.bukkit.scheduler.BukkitTask
+import java.io.File
+import kotlin.math.floor
+
+/**
+ * 4ワールドシームレス切替・チャンク常時ロード・暗転/白転フェード演出・環境制御。
+ */
+class MapStageServiceImpl(
+    private val plugin: JavaPlugin,
+    private val configProvider: () -> GameConfig,
+    private val hudService: HudService
+) : MapStageService {
+
+    private val config: GameConfig get() = configProvider()
+
+    private data class HookEntry(
+        val id: String,
+        val priority: Int,
+        val hook: (from: SeasonStage, to: SeasonStage, targetWorld: World) -> Unit
+    )
+
+    private val blackoutHooks = mutableListOf<HookEntry>()
+    private val warnedMissingWorlds = mutableSetOf<String>()
+    private val forceLoadedChunks = linkedMapOf<String, MutableSet<Pair<Int, Int>>>()
+
+    private var forceLoadChunkRadius: Int = 2
+    private var cherryParticleTask: BukkitTask? = null
+    private var pendingBlackoutTask: BukkitTask? = null
+
+    var activeStage: SeasonStage = SeasonStage.SHIWASU
+        private set
+
+    var isTransitioning: Boolean = false
+        private set
+
+    /**
+     * 暗転完了直後・テレポート直前に呼ばれる内部フック（例: 就寝騎乗解除）。
+     */
+    var preTeleportHook: (() -> Unit)? = null
+
+    /**
+     * 強制移行時の未就寝者送還などで特定プレイヤーの移動先を上書きする一時コールバック。
+     */
+    var participantTeleportOverride: ((Player, World) -> Location?)? = null
+
+    override fun onEnable() {
+        val anchorsFile = File(plugin.dataFolder, GameConfig.MAP_ANCHORS_RESOURCE_PATH)
+        if (anchorsFile.exists()) {
+            val yaml = YamlConfiguration.loadConfiguration(anchorsFile)
+            forceLoadChunkRadius = yaml.getInt("force-load-chunk-radius", 2).coerceIn(0, 6)
+        }
+    }
+
+    override fun onDisable() {
+        pendingBlackoutTask?.cancel()
+        pendingBlackoutTask = null
+        stopCherryParticles()
+        releaseAllForceLoadedChunks()
+        isTransitioning = false
+    }
+
+    fun onConfigReloaded() {
+        warnedMissingWorlds.clear()
+    }
+
+    fun getDedicatedWorld(stage: SeasonStage): World? {
+        val worldName = config.mapAnchors.worlds[stage] ?: stage.worldName
+        return Bukkit.getWorld(worldName)
+    }
+
+    private fun resolveFallbackWorld(): World? {
+        val activeOnlineWorld = Bukkit.getOnlinePlayers().firstOrNull()?.world
+        return activeOnlineWorld ?: Bukkit.getWorlds().firstOrNull()
+    }
+
+    override fun getWorld(stage: SeasonStage): World? {
+        val dedicated = getDedicatedWorld(stage)
+        if (dedicated != null) return dedicated
+
+        val worldName = config.mapAnchors.worlds[stage] ?: stage.worldName
+        val fallback = resolveFallbackWorld()
+        if (fallback != null && warnedMissingWorlds.add(worldName)) {
+            plugin.logger.warning(
+                "[MapStageService] ワールド '$worldName' が未ロードのため、" +
+                    "フォールバックワールド '${fallback.name}' で安全モード実行します。"
+            )
+        }
+        return fallback
+    }
+
+    override fun resolveSameCoordinates(location: Location, targetStage: SeasonStage): Location? {
+        val targetWorld = getWorld(targetStage) ?: return null
+        return Location(targetWorld, location.x, location.y, location.z, location.yaw, location.pitch)
+    }
+
+    override fun resolveAnchor(anchor: AnchorPoint, stage: SeasonStage): Location? {
+        val targetWorld = getWorld(stage) ?: return null
+        return anchor.toLocation(targetWorld)
+    }
+
+    override fun resolveZone(location: Location): ZoneId {
+        for ((zoneId, box) in config.mapAnchors.zones) {
+            if (box.contains(location)) {
+                return zoneId
+            }
+        }
+        return ZoneId.BASE_TOWN
+    }
+
+    override fun registerBlackoutHook(
+        id: String,
+        priority: Int,
+        hook: (from: SeasonStage, to: SeasonStage, targetWorld: World) -> Unit
+    ) {
+        blackoutHooks.removeAll { it.id == id }
+        blackoutHooks.add(HookEntry(id, priority, hook))
+        blackoutHooks.sortByDescending { it.priority }
+    }
+
+    override fun unregisterBlackoutHook(id: String) {
+        blackoutHooks.removeAll { it.id == id }
+    }
+
+    fun updateForceLoadedChunks(targetWorld: World) {
+        val hearth = config.mapAnchors.hearth
+        val centerChunkX = floor(hearth.x).toInt() shr 4
+        val centerChunkZ = floor(hearth.z).toInt() shr 4
+
+        // 旧ワールド側のフォースロードを解除（同一ワールドなら維持）
+        val iterator = forceLoadedChunks.entries.iterator()
+        while (iterator.hasNext()) {
+            val (worldName, chunks) = iterator.next()
+            if (worldName != targetWorld.name) {
+                val oldWorld = Bukkit.getWorld(worldName)
+                if (oldWorld != null) {
+                    chunks.forEach { (cx, cz) -> oldWorld.setChunkForceLoaded(cx, cz, false) }
+                }
+                iterator.remove()
+            }
+        }
+
+        val owned = forceLoadedChunks.getOrPut(targetWorld.name) { linkedSetOf() }
+        for (cx in (centerChunkX - forceLoadChunkRadius)..(centerChunkX + forceLoadChunkRadius)) {
+            for (cz in (centerChunkZ - forceLoadChunkRadius)..(centerChunkZ + forceLoadChunkRadius)) {
+                if (owned.add(cx to cz)) {
+                    targetWorld.setChunkForceLoaded(cx, cz, true)
+                }
+            }
+        }
+
+        val anchors = config.mapAnchors
+        val extraPoints = buildList {
+            anchors.nabePots.forEach { add(it.point) }
+            add(anchors.repairDepot)
+            anchors.gateThermometers.forEach { add(it.point) }
+            anchors.futons.forEach { add(it.point) }
+            anchors.enemySpawns.cityBandits.forEach { add(it) }
+            anchors.enemySpawns.raidBandits.forEach { add(it) }
+            add(anchors.enemySpawns.snowOniBoss)
+            anchors.enemySpawns.oniMinions.forEach { add(it) }
+        }
+        for (pt in extraPoints) {
+            val dx = pt.x - hearth.x
+            val dz = pt.z - hearth.z
+            if (dx * dx + dz * dz > 200.0 * 200.0) continue
+            val cx = floor(pt.x).toInt() shr 4
+            val cz = floor(pt.z).toInt() shr 4
+            if (owned.add(cx to cz)) {
+                targetWorld.setChunkForceLoaded(cx, cz, true)
+            }
+        }
+    }
+
+    fun releaseAllForceLoadedChunks() {
+        for ((worldName, chunks) in forceLoadedChunks) {
+            val world = Bukkit.getWorld(worldName) ?: continue
+            chunks.forEach { (cx, cz) -> world.setChunkForceLoaded(cx, cz, false) }
+        }
+        forceLoadedChunks.clear()
+    }
+
+    fun applyWorldEnvironment(world: World, stage: SeasonStage) {
+        world.setGameRule(GameRules.ADVANCE_TIME, false)
+        world.setGameRule(GameRules.ADVANCE_WEATHER, false)
+        if (stage != SeasonStage.RISSHUN && world.difficulty == Difficulty.PEACEFUL) {
+            world.difficulty = Difficulty.NORMAL
+            plugin.logger.info("[MapStageService] 敵スポーン保護のためワールド '${world.name}' の難易度を NORMAL に変更しました。")
+        }
+        if (stage.isNight) {
+            world.time = 18000L
+            world.setStorm(true)
+            stopCherryParticles()
+        } else {
+            world.time = 1000L
+            world.setStorm(false)
+            world.clearWeatherDuration = 20 * 600
+            startCherryParticles(world)
+        }
+    }
+
+    private fun startCherryParticles(world: World) {
+        stopCherryParticles()
+        val hearth = config.mapAnchors.hearth
+        cherryParticleTask = Bukkit.getScheduler().runTaskTimer(
+            plugin,
+            Runnable {
+                val hearthLoc = hearth.toLocation(world).add(0.0, 5.0, 0.0)
+                world.spawnParticle(Particle.CHERRY_LEAVES, hearthLoc, 10, 8.0, 3.0, 8.0, 0.02)
+                for (player in world.players) {
+                    val pLoc = player.location.add(0.0, 4.0, 0.0)
+                    world.spawnParticle(Particle.CHERRY_LEAVES, pLoc, 6, 5.0, 2.0, 5.0, 0.02)
+                }
+            },
+            10L,
+            10L
+        )
+    }
+
+    fun stopCherryParticles() {
+        cherryParticleTask?.cancel()
+        cherryParticleTask = null
+    }
+
+    override fun transitionTo(
+        targetStage: SeasonStage,
+        fadeStyle: FadeStyle,
+        onBlackout: ((World) -> Unit)?,
+        onComplete: (() -> Unit)?
+    ) {
+        if (isTransitioning) {
+            plugin.logger.warning("[MapStageService] 遷移中のため重複呼び出し（-> $targetStage）をスキップしました。")
+            return
+        }
+        isTransitioning = true
+
+        val executeBlackout = Runnable {
+            pendingBlackoutTask = null
+            try {
+                preTeleportHook?.invoke()
+
+                val targetWorld = getWorld(targetStage)
+                if (targetWorld != null) {
+                    val fromStage = activeStage
+                    updateForceLoadedChunks(targetWorld)
+                    applyWorldEnvironment(targetWorld, targetStage)
+
+                    val override = participantTeleportOverride
+                    for (player in Bukkit.getOnlinePlayers()) {
+                        val savedVelocity = player.velocity.clone()
+                        val customDest = override?.invoke(player, targetWorld)
+                        val destination = customDest ?: Location(
+                            targetWorld,
+                            player.location.x,
+                            player.location.y,
+                            player.location.z,
+                            player.location.yaw,
+                            player.location.pitch
+                        )
+                        if (player.world != destination.world || destination.distanceSquared(player.location) > 0.01) {
+                            player.teleport(destination)
+                            player.velocity = savedVelocity
+                        }
+                    }
+
+                    blackoutHooks.forEach { it.hook(fromStage, targetStage, targetWorld) }
+                    onBlackout?.invoke(targetWorld)
+                    activeStage = targetStage
+                }
+            } finally {
+                participantTeleportOverride = null
+                isTransitioning = false
+                onComplete?.invoke()
+            }
+        }
+
+        if (fadeStyle == FadeStyle.INSTANT) {
+            executeBlackout.run()
+            return
+        }
+
+        val fadeInTicks = 10
+        val stayTicks = 20
+        val fadeOutTicks = 10
+        hudService.playScreenFade(Bukkit.getOnlinePlayers(), fadeStyle, fadeInTicks, stayTicks, fadeOutTicks)
+        pendingBlackoutTask = Bukkit.getScheduler().runTaskLater(plugin, executeBlackout, fadeInTicks.toLong())
+    }
+}

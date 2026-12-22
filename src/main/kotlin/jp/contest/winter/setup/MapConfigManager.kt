@@ -1,0 +1,217 @@
+package jp.contest.winter.setup
+
+import jp.contest.winter.api.AnchorPoint
+import jp.contest.winter.api.BoundingBox3i
+import jp.contest.winter.api.GameConfig
+import jp.contest.winter.api.MapAnchorsConfig
+import jp.contest.winter.api.SeasonStage
+import jp.contest.winter.api.StationAnchor
+import jp.contest.winter.api.StationType
+import jp.contest.winter.api.ZoneId
+import org.bukkit.Bukkit
+import org.bukkit.World
+import org.bukkit.configuration.file.YamlConfiguration
+import org.bukkit.plugin.java.JavaPlugin
+import java.io.File
+
+/**
+ * ゲーム内セットアップからの設定変更をメモリへ即時反映し、
+ * YAML ファイル（`map-anchors.yml` / `destructibles.yml` / `presets.yml`）へ永続化するマネージャ。
+ */
+class MapConfigManager(private val plugin: JavaPlugin) {
+
+    var currentConfig: GameConfig = GameConfig.load(plugin)
+        private set
+
+    var dashboardAnchor: AnchorPoint? = null
+        private set
+
+    var namedDestructibles: MutableList<NamedDestructibleRegion> = mutableListOf()
+        private set
+
+    var forceLoadChunkRadius: Int = 2
+        private set
+
+    var onConfigChanged: ((World?) -> Unit)? = null
+
+    init {
+        loadExtras()
+    }
+
+    private fun anchorsFile(): File = File(plugin.dataFolder, GameConfig.MAP_ANCHORS_RESOURCE_PATH)
+    private fun destructiblesFile(): File = File(plugin.dataFolder, "config/destructibles.yml")
+    private fun presetsFile(): File = File(plugin.dataFolder, GameConfig.PRESETS_RESOURCE_PATH)
+
+    private fun loadExtras() {
+        val af = anchorsFile()
+        if (af.exists()) {
+            val yaml = YamlConfiguration.loadConfiguration(af)
+            dashboardAnchor = MapConfigCodec.readDashboardAnchor(yaml)
+            forceLoadChunkRadius = yaml.getInt("force-load-chunk-radius", 2).coerceIn(0, 6)
+        }
+        val df = destructiblesFile()
+        if (!df.exists() && plugin.getResource("config/destructibles.yml") != null) {
+            df.parentFile?.mkdirs()
+            plugin.saveResource("config/destructibles.yml", false)
+        }
+        if (df.exists()) {
+            val yaml = YamlConfiguration.loadConfiguration(df)
+            namedDestructibles = MapConfigCodec.readNamedDestructibles(yaml)
+        }
+    }
+
+    private fun updateAnchors(targetWorld: World? = null, transform: (MapAnchorsConfig) -> MapAnchorsConfig) {
+        val next = transform(currentConfig.mapAnchors)
+        currentConfig = currentConfig.copy(mapAnchors = next)
+        saveAnchors()
+        onConfigChanged?.invoke(targetWorld)
+    }
+
+    fun saveAnchors() {
+        val file = anchorsFile()
+        file.parentFile?.mkdirs()
+        val yaml = if (file.exists()) YamlConfiguration.loadConfiguration(file) else YamlConfiguration()
+        MapConfigCodec.writeMapAnchors(yaml, currentConfig.mapAnchors, dashboardAnchor, forceLoadChunkRadius)
+        yaml.save(file)
+    }
+
+    fun saveDestructibles() {
+        val file = destructiblesFile()
+        file.parentFile?.mkdirs()
+        val yaml = if (file.exists()) YamlConfiguration.loadConfiguration(file) else YamlConfiguration()
+        MapConfigCodec.writeNamedDestructibles(yaml, namedDestructibles)
+        yaml.save(file)
+    }
+
+    fun savePresets() {
+        val file = presetsFile()
+        file.parentFile?.mkdirs()
+        val yaml = if (file.exists()) YamlConfiguration.loadConfiguration(file) else YamlConfiguration()
+        MapConfigCodec.writePresets(yaml, currentConfig.presets)
+        yaml.save(file)
+    }
+
+    fun setHearth(anchor: AnchorPoint, world: World) =
+        updateAnchors(world) { it.copy(hearth = anchor) }
+
+    fun setNabe(anchor: AnchorPoint, world: World) =
+        updateAnchors(world) { anchors ->
+            val list = anchors.nabePots.toMutableList()
+            val idx = list.indexOfFirst { it.id == "nabe_main" }
+            val updated = StationAnchor("nabe_main", StationType.NABE_POT, anchor)
+            if (idx >= 0) list[idx] = updated else list.add(0, updated)
+            anchors.copy(nabePots = list)
+        }
+
+    fun setRepairDepot(anchor: AnchorPoint, world: World) =
+        updateAnchors(world) { it.copy(repairDepot = anchor) }
+
+    fun setDashboard(anchor: AnchorPoint, world: World) {
+        dashboardAnchor = anchor
+        saveAnchors()
+        onConfigChanged?.invoke(world)
+    }
+
+    fun setThermometer(anchor: AnchorPoint, world: World) =
+        updateAnchors(world) { anchors ->
+            val list = anchors.gateThermometers.toMutableList()
+            val idx = list.indexOfFirst { it.id == "gate_north" }
+            val updated = StationAnchor("gate_north", StationType.GATE_THERMOMETER, anchor)
+            if (idx >= 0) list[idx] = updated else list.add(0, updated)
+            anchors.copy(gateThermometers = list)
+        }
+
+    fun setLobbySpawn(anchor: AnchorPoint) =
+        updateAnchors(null) { it.copy(lobbySpawn = anchor) }
+
+    fun setBaseSpawn(anchor: AnchorPoint) =
+        updateAnchors(null) { anchors ->
+            val list = anchors.playerSpawns.toMutableList()
+            if (list.isEmpty()) list.add(anchor) else list[0] = anchor
+            anchors.copy(playerSpawns = list)
+        }
+
+    fun addFuton(anchor: AnchorPoint, world: World) =
+        updateAnchors(world) { anchors ->
+            val list = anchors.futons.toMutableList()
+            val nextId = "futon_${list.size + 1}"
+            list.add(StationAnchor(nextId, StationType.FUTON, anchor))
+            anchors.copy(futons = list)
+        }
+
+    fun addBanditSpawn(anchor: AnchorPoint) =
+        updateAnchors(null) { anchors ->
+            val spawns = anchors.enemySpawns
+            val filteredCity = spawns.cityBandits.filterNot {
+                jp.contest.winter.combat.CombatLogic.isUntouchedTemplateEnemyAnchor(it, anchors.hearth)
+            }
+            val filteredRaid = spawns.raidBandits.filterNot {
+                jp.contest.winter.combat.CombatLogic.isUntouchedTemplateEnemyAnchor(it, anchors.hearth)
+            }
+            anchors.copy(
+                enemySpawns = spawns.copy(
+                    cityBandits = filteredCity + anchor,
+                    raidBandits = filteredRaid + anchor
+                )
+            )
+        }
+
+    fun addOniSpawn(anchor: AnchorPoint) =
+        updateAnchors(null) { anchors ->
+            val spawns = anchors.enemySpawns
+            anchors.copy(
+                enemySpawns = spawns.copy(
+                    snowOniBoss = anchor,
+                    oniMinions = if (spawns.oniMinions.isEmpty()) {
+                        listOf(anchor.copy(x = anchor.x + 3.0), anchor.copy(x = anchor.x - 3.0))
+                    } else {
+                        spawns.oniMinions
+                    }
+                )
+            )
+        }
+
+    fun setZone(zoneId: ZoneId, box: BoundingBox3i) =
+        updateAnchors(null) { anchors ->
+            val map = anchors.zones.toMutableMap()
+            map[zoneId] = box
+            anchors.copy(zones = map)
+        }
+
+    fun addDestructibleRegion(name: String, box: BoundingBox3i): Boolean {
+        val clean = name.trim()
+        if (clean.isEmpty()) return false
+        namedDestructibles.removeAll { it.name.equals(clean, ignoreCase = true) }
+        namedDestructibles.add(NamedDestructibleRegion(clean, box))
+        saveDestructibles()
+        onConfigChanged?.invoke(null)
+        return true
+    }
+
+    fun removeDestructibleRegion(name: String): Boolean {
+        val removed = namedDestructibles.removeAll { it.name.equals(name.trim(), ignoreCase = true) }
+        if (removed) {
+            saveDestructibles()
+            onConfigChanged?.invoke(null)
+        }
+        return removed
+    }
+
+    fun setWorld(stage: SeasonStage, worldName: String) =
+        updateAnchors(null) { anchors ->
+            val map = anchors.worlds.toMutableMap()
+            map[stage] = worldName
+            anchors.copy(worlds = map)
+        }
+
+    fun setAllWorlds(worldName: String) =
+        updateAnchors(null) { anchors ->
+            val map = SeasonStage.entries.associateWith { worldName }
+            anchors.copy(worlds = map)
+        }
+
+    fun validate(): SetupValidationReport =
+        MapConfigCodec.validateSetup(currentConfig.mapAnchors) { worldName ->
+            Bukkit.getWorld(worldName) != null
+        }
+}

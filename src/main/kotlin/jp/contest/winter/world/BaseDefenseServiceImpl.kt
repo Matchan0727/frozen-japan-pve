@@ -1,0 +1,381 @@
+package jp.contest.winter.world
+
+import jp.contest.winter.api.BaseDefenseService
+import jp.contest.winter.api.BlockPos
+import jp.contest.winter.api.GameConfig
+import jp.contest.winter.api.ItemId
+import jp.contest.winter.api.MapStageService
+import jp.contest.winter.api.PdcKeys
+import jp.contest.winter.api.SeasonStage
+import jp.contest.winter.api.SkillService
+import jp.contest.winter.api.StationType
+import jp.contest.winter.api.TimePreset
+import net.kyori.adventure.text.minimessage.MiniMessage
+import org.bukkit.Bukkit
+import org.bukkit.Material
+import org.bukkit.Particle
+import org.bukkit.Sound
+import org.bukkit.World
+import org.bukkit.entity.Interaction
+import org.bukkit.event.EventHandler
+import org.bukkit.event.EventPriority
+import org.bukkit.event.Listener
+import org.bukkit.event.block.BlockBreakEvent
+import org.bukkit.event.player.PlayerInteractEntityEvent
+import org.bukkit.inventory.EquipmentSlot
+import org.bukkit.persistence.PersistentDataType
+import org.bukkit.plugin.java.JavaPlugin
+import org.bukkit.scheduler.BukkitTask
+import java.util.UUID
+
+/**
+ * 大囲炉裏HP管理・破壊可能ブロック4ワールド同期・修復資材納品＆自動修復サービス。
+ */
+class BaseDefenseServiceImpl(
+    private val plugin: JavaPlugin,
+    private val configProvider: () -> GameConfig,
+    private val mapStageService: MapStageService,
+    private val skillService: SkillService
+) : BaseDefenseService, Listener {
+
+    private val config: GameConfig get() = configProvider()
+
+    private val mm = MiniMessage.miniMessage()
+
+    private val defaultMaxHp: Double =
+        config.presets.presets[config.presets.defaultPreset]?.hearthMaxHp
+            ?: config.presets.presets[TimePreset.STANDARD]?.hearthMaxHp
+            ?: 120.0
+
+    private val hearthModel = HearthModel(defaultMaxHp)
+    private val repairQueue = RepairQueueModel<String>()
+
+    private lateinit var destructiblesConfig: DestructiblesConfig
+    private var autoRepairTask: BukkitTask? = null
+    private var repairDepotEntityId: UUID? = null
+    private var activeSessionId: String = "lobby"
+    private var activeWorldProvider: () -> World? = { mapStageService.getWorld(SeasonStage.SHIWASU) }
+
+    var onHearthDefeated: (() -> Unit)? = null
+    var onBarricadeBroken: ((brokenCount: Int) -> Unit)? = null
+    var onHearthDanger: ((hp: Double, maxHp: Double) -> Unit)? = null
+
+    var hearthUpgradeLevel: Int = 0
+        private set
+
+    var hearthRadiusBonus: Double = 0.0
+        private set
+
+    private var hearthDangerAlertSent: Boolean = false
+    private var lastBarricadeToastMillis: Long = 0L
+
+    override val hearthHp: Double
+        get() = hearthModel.hp
+
+    override val hearthMaxHp: Double
+        get() = hearthModel.maxHp
+
+    override val hearthFuelSeconds: Int
+        get() = hearthModel.fuelSeconds
+
+    override val repairMaterialPool: Int
+        get() = repairQueue.repairMaterialPool
+
+    override fun onEnable() {
+        reloadDestructibles()
+    }
+
+    fun reloadDestructibles() {
+        destructiblesConfig = DestructiblesConfig.load(plugin, config.mapAnchors.barricadeRegions)
+        repairQueue.materialCostPerBlock = destructiblesConfig.materialCostPerBlock
+    }
+
+    override fun onDisable() {
+        stopAutoRepairTask()
+        despawnRepairDepot()
+        restoreAllDestructiblesAcrossWorlds()
+    }
+
+    fun bindSessionContext(sessionId: String, worldProvider: () -> World?) {
+        activeSessionId = sessionId
+        activeWorldProvider = worldProvider
+    }
+
+    fun startAutoRepairTask() {
+        stopAutoRepairTask()
+        val interval = if (::destructiblesConfig.isInitialized) destructiblesConfig.repairIntervalTicks else 35L
+        autoRepairTask = Bukkit.getScheduler().runTaskTimer(
+            plugin,
+            Runnable { tryAutoRepairTick() },
+            interval,
+            interval
+        )
+    }
+
+    fun stopAutoRepairTask() {
+        autoRepairTask?.cancel()
+        autoRepairTask = null
+    }
+
+    override fun damageHearth(amount: Double, cause: String?) {
+        hearthModel.damage(amount) {
+            onHearthDefeated?.invoke()
+        }
+        checkHearthDangerAlert()
+    }
+
+    fun setHearthHp(value: Double) {
+        hearthModel.setHp(value) {
+            onHearthDefeated?.invoke()
+        }
+        checkHearthDangerAlert()
+    }
+
+    override fun healHearth(amount: Double) {
+        hearthModel.heal(amount)
+        if (hearthMaxHp > 0.0 && hearthHp / hearthMaxHp >= 0.40) {
+            hearthDangerAlertSent = false
+        }
+    }
+
+    fun upgradeHearth(bonusMaxHp: Double = 30.0, bonusRadius: Double = 2.0): Int {
+        hearthModel.upgradeMaxHp(bonusMaxHp)
+        hearthUpgradeLevel += 1
+        hearthRadiusBonus += bonusRadius.coerceAtLeast(0.0)
+        if (hearthMaxHp > 0.0 && hearthHp / hearthMaxHp >= 0.40) {
+            hearthDangerAlertSent = false
+        }
+        return hearthUpgradeLevel
+    }
+
+    private fun checkHearthDangerAlert() {
+        val ratio = if (hearthMaxHp > 0.0) hearthHp / hearthMaxHp else 0.0
+        if (hearthHp > 0.0 && ratio < 0.30) {
+            if (!hearthDangerAlertSent) {
+                hearthDangerAlertSent = true
+                onHearthDanger?.invoke(hearthHp, hearthMaxHp)
+            }
+        } else if (ratio >= 0.40) {
+            hearthDangerAlertSent = false
+        }
+    }
+
+    override fun addHearthFuel(seconds: Int): Int = hearthModel.addFuel(seconds)
+
+    override fun registerDestructibleBlock(pos: BlockPos, originalBlockData: String) {
+        repairQueue.register(pos, originalBlockData)
+    }
+
+    override fun isDestructibleBlock(pos: BlockPos): Boolean = repairQueue.isRegistered(pos)
+
+    fun registeredBlockCount(): Int = repairQueue.registeredCount
+
+    /**
+     * ベースワールドの destructibles.yml 対象領域をスキャンし、ホワイトリストに一致するブロックを記録する。
+     */
+    fun scanDestructiblesFromWorld(world: World): Int {
+        reloadDestructibles()
+        repairQueue.clearRegistrations()
+        var count = 0
+        for (region in destructiblesConfig.regions) {
+            for (x in region.minX..region.maxX) {
+                for (y in region.minY..region.maxY) {
+                    for (z in region.minZ..region.maxZ) {
+                        val block = world.getBlockAt(x, y, z)
+                        if (destructiblesConfig.isAllowedMaterial(block.type)) {
+                            repairQueue.register(BlockPos(x, y, z), block.blockData.asString)
+                            count++
+                        }
+                    }
+                }
+            }
+        }
+        return count
+    }
+
+    fun breakBlock(pos: BlockPos): Boolean {
+        val originalDataString = repairQueue.breakBlock(pos) ?: return false
+        val world = activeWorldProvider() ?: return true
+        val block = world.getBlockAt(pos.x, pos.y, pos.z)
+        val particleData = runCatching { Bukkit.createBlockData(originalDataString) }.getOrElse { block.blockData }
+        block.setType(Material.AIR, false)
+        val center = pos.toLocation(world).add(0.5, 0.5, 0.5)
+        world.spawnParticle(Particle.BLOCK, center, 14, 0.25, 0.25, 0.25, 0.05, particleData)
+        world.playSound(center, Sound.BLOCK_WOOD_BREAK, 1.0f, 0.9f)
+        val now = System.currentTimeMillis()
+        if (now - lastBarricadeToastMillis >= 5_000L) {
+            lastBarricadeToastMillis = now
+            onBarricadeBroken?.invoke(repairQueue.getBrokenBlocks().size)
+        }
+        return true
+    }
+
+    override fun markBlockBroken(pos: BlockPos): Boolean = breakBlock(pos)
+
+    fun breakRandomBlocks(count: Int): Int {
+        if (count <= 0) return 0
+        val candidates = repairQueue.getIntactBlocks().shuffled().take(count)
+        var broken = 0
+        for (pos in candidates) {
+            if (breakBlock(pos)) broken++
+        }
+        return broken
+    }
+
+    override fun getBrokenBlocks(): Set<BlockPos> = repairQueue.getBrokenBlocks()
+
+    fun syncBrokenBlocksToActiveWorld(targetWorld: World) {
+        for (pos in repairQueue.getBrokenBlocks()) {
+            val block = targetWorld.getBlockAt(pos.x, pos.y, pos.z)
+            if (!block.type.isAir) {
+                block.setType(Material.AIR, false)
+            }
+        }
+    }
+
+    override fun syncBrokenBlocksToWorld(stage: SeasonStage) {
+        val world = mapStageService.getWorld(stage) ?: return
+        syncBrokenBlocksToActiveWorld(world)
+    }
+
+    fun addRepairMaterial(amount: Int): Int = repairQueue.addMaterial(amount)
+
+    override fun depositRepairMaterials(amount: Int): Int = addRepairMaterial(amount)
+
+    override fun tryAutoRepairTick(): Int {
+        val repaired = repairQueue.tryRepairOne() ?: return 0
+        val (pos, dataString) = repaired
+        val world = activeWorldProvider()
+        if (world != null) {
+            val blockData = runCatching { Bukkit.createBlockData(dataString) }.getOrNull()
+            if (blockData != null) {
+                world.getBlockAt(pos.x, pos.y, pos.z).setBlockData(blockData, false)
+                val center = pos.toLocation(world).add(0.5, 0.5, 0.5)
+                world.spawnParticle(Particle.BLOCK, center, 12, 0.25, 0.25, 0.25, 0.04, blockData)
+                world.playSound(center, Sound.BLOCK_WOOD_PLACE, 0.9f, 1.0f)
+                world.playSound(center, Sound.BLOCK_ANVIL_USE, 0.4f, 1.35f)
+            }
+        }
+        return 1
+    }
+
+    fun spawnRepairDepotInteraction(world: World) {
+        despawnRepairDepot()
+        val loc = config.mapAnchors.repairDepot.toLocation(world)
+        val interaction = world.spawn(loc, Interaction::class.java) { entity ->
+            entity.interactionWidth = 1.4f
+            entity.interactionHeight = 1.5f
+            entity.isResponsive = true
+            entity.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, activeSessionId)
+            entity.persistentDataContainer.set(
+                PdcKeys.STATION_TYPE,
+                PersistentDataType.STRING,
+                StationType.REPAIR_DEPOT.name
+            )
+            entity.persistentDataContainer.set(PdcKeys.STATION_ID, PersistentDataType.STRING, "repair_depot")
+        }
+        repairDepotEntityId = interaction.uniqueId
+    }
+
+    fun despawnRepairDepot() {
+        val id = repairDepotEntityId ?: return
+        repairDepotEntityId = null
+        val entity = Bukkit.getEntity(id)
+        entity?.remove()
+    }
+
+    @EventHandler
+    fun onRepairDepotInteract(event: PlayerInteractEntityEvent) {
+        if (event.hand != EquipmentSlot.HAND) return
+        val entity = event.rightClicked
+        if (entity !is Interaction) return
+        val stationType = entity.persistentDataContainer.get(PdcKeys.STATION_TYPE, PersistentDataType.STRING)
+        if (stationType != StationType.REPAIR_DEPOT.name) return
+
+        val player = event.player
+        val item = player.inventory.itemInMainHand
+        if (item.type.isAir) {
+            player.sendActionBar(mm.deserialize("<yellow>木材・スクラップを持って右クリックで納品できます</yellow>"))
+            return
+        }
+
+        val unitPoints = resolveRepairPoints(item.type, skillService.identifyItem(item))
+        if (unitPoints <= 0) {
+            player.sendActionBar(mm.deserialize("<gray>このアイテムは修復資材として納品できません</gray>"))
+            return
+        }
+
+        val consumeCount = if (player.isSneaking) item.amount else 1
+        val addedPoints = unitPoints * consumeCount
+        if (item.amount <= consumeCount) {
+            player.inventory.setItemInMainHand(null)
+        } else {
+            item.amount -= consumeCount
+        }
+
+        val totalPool = addRepairMaterial(addedPoints)
+        player.playSound(entity.location, Sound.BLOCK_WOOD_PLACE, 0.9f, 1.15f)
+        player.sendActionBar(
+            mm.deserialize("<green>修復資材 +$addedPoints</green> <gray>(合計: <white>$totalPool</white>)</gray>")
+        )
+    }
+
+    private fun resolveRepairPoints(material: Material, customItemId: ItemId?): Int {
+        when (customItemId) {
+            ItemId.REPAIR_KIT -> return 5
+            ItemId.FIREWOOD, ItemId.SCRAP -> return 2
+            else -> Unit
+        }
+        return if (::destructiblesConfig.isInitialized) {
+            destructiblesConfig.repairItems[material] ?: 0
+        } else {
+            0
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onDestructibleBlockBreak(event: BlockBreakEvent) {
+        val pos = BlockPos.from(event.block.location)
+        if (!repairQueue.isRegistered(pos)) return
+        repairQueue.breakBlock(pos)
+    }
+
+    fun restoreAllDestructiblesAcrossWorlds(): Int {
+        val toRestore = repairQueue.collectAllOriginalAndReset()
+        if (toRestore.isEmpty()) return 0
+        val worlds = (SeasonStage.entries.mapNotNull { mapStageService.getWorld(it) } +
+            listOfNotNull(activeWorldProvider()))
+            .distinctBy { it.name }
+        var restoredCount = 0
+        for (world in worlds) {
+            for ((pos, dataString) in toRestore) {
+                val block = world.getBlockAt(pos.x, pos.y, pos.z)
+                if (block.blockData.asString == dataString) continue
+                val data = runCatching { Bukkit.createBlockData(dataString) }.getOrNull() ?: continue
+                block.setBlockData(data, false)
+                restoredCount++
+            }
+        }
+        return restoredCount
+    }
+
+    fun reset() {
+        stopAutoRepairTask()
+        despawnRepairDepot()
+        restoreAllDestructiblesAcrossWorlds()
+        hearthDangerAlertSent = false
+        lastBarricadeToastMillis = 0L
+        hearthUpgradeLevel = 0
+        hearthRadiusBonus = 0.0
+        hearthModel.reset(hearthMaxHp)
+    }
+
+    override fun resetForNewSession(maxHp: Double) {
+        restoreAllDestructiblesAcrossWorlds()
+        hearthDangerAlertSent = false
+        lastBarricadeToastMillis = 0L
+        hearthUpgradeLevel = 0
+        hearthRadiusBonus = 0.0
+        hearthModel.reset(maxHp)
+    }
+}

@@ -1,0 +1,11 @@
+{
+  "_comment": "resourcepack/assets/winter/textures/ui/ からの相対パス（/区切り）をキーに height / ascent を個別上書きします。Minecraft仕様上 ascent <= height が必須です。",
+  "fade/black.png": {
+    "height": 256,
+    "ascent": 128
+  },
+  "fade/white.png": {
+    "height": 256,
+    "ascent": 128
+  }
+}

@@ -1,0 +1,459 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        "\ue000": -256,
+        "\ue001": -128,
+        "\ue002": -64,
+        "\ue003": -32,
+        "\ue004": -16,
+        "\ue005": -8,
+        "\ue006": -4,
+        "\ue007": -2,
+        "\ue008": -1,
+        "\ue009": 1,
+        "\ue00a": 2,
+        "\ue00b": 4,
+        "\ue00c": 8,
+        "\ue00d": 16,
+        "\ue00e": 32,
+        "\ue00f": 64,
+        "\ue010": 128,
+        "\ue011": 256
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/hearth_00.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue100"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/hearth_01.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue101"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/hearth_02.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue102"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/hearth_03.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue103"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/hearth_04.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue104"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/hearth_05.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue105"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/hearth_06.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue106"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/hearth_07.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue107"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/hearth_08.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue108"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/hearth_09.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue109"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/hearth_10.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue10a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/nabe_00.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue10b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/nabe_01.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue10c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/nabe_02.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue10d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/nabe_03.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue10e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/nabe_04.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue10f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/nabe_05.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue110"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/nabe_06.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue111"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/nabe_07.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue112"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/nabe_08.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue113"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/nabe_09.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue114"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/nabe_10.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue115"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/temp_00.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue116"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/temp_01.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue117"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/temp_02.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue118"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/temp_03.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue119"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/temp_04.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue11a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/temp_05.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue11b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/temp_06.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue11c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/temp_07.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue11d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/temp_08.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue11e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/temp_09.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue11f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/bars/temp_10.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue120"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/fade/black.png",
+      "ascent": 128,
+      "height": 256,
+      "chars": [
+        "\ue121"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/fade/white.png",
+      "ascent": 128,
+      "height": 256,
+      "chars": [
+        "\ue122"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/icons/flame.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue123"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/icons/futon.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue124"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/icons/mochi.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue125"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/icons/shield.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue126"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/icons/thermometer.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue127"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/icons/warning.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": [
+        "\ue128"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/plates/nabe_bg.png",
+      "ascent": 12,
+      "height": 16,
+      "chars": [
+        "\ue129"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/plates/toast_bg.png",
+      "ascent": 12,
+      "height": 16,
+      "chars": [
+        "\ue12a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/plates/toast_left.png",
+      "ascent": 12,
+      "height": 16,
+      "chars": [
+        "\ue12b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/plates/toast_right.png",
+      "ascent": 12,
+      "height": 16,
+      "chars": [
+        "\ue12c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/plates/topbar_bg.png",
+      "ascent": 12,
+      "height": 16,
+      "chars": [
+        "\ue12d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/plates/topbar_left.png",
+      "ascent": 12,
+      "height": 16,
+      "chars": [
+        "\ue12e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/plates/topbar_right.png",
+      "ascent": 12,
+      "height": 16,
+      "chars": [
+        "\ue12f"
+      ]
+    }
+  ]
+}

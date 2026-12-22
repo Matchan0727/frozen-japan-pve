@@ -1,0 +1,195 @@
+# 『極寒ニッポン防衛記』4ワールド共通アンカー座標設定
+# 全4ワールド（師走・正月・節分・立春）は同一座標系で構築する前提です。
+
+worlds:
+  SHIWASU: world_shiwasu
+  SHOGATSU: world_shogatsu
+  SETSUBUN: world_setsubun
+  RISSHUN: world_risshun
+
+# アクティブワールドで大囲炉裏中心から常時ロード維持するチャンク半径
+force-load-chunk-radius: 2
+
+# ロビー待機スポーン地点
+lobby-spawn:
+  x: 0.5
+  y: 80.0
+  z: 0.5
+  yaw: 0.0
+  pitch: 0.0
+
+# 試合開始時のプレイヤー初期スポーン地点（最大5名）
+player-spawns:
+  - x: 0.5
+    y: 65.0
+    z: 4.5
+    yaw: 180.0
+    pitch: 0.0
+  - x: 3.5
+    y: 65.0
+    z: 3.5
+    yaw: 135.0
+    pitch: 0.0
+  - x: -2.5
+    y: 65.0
+    z: 3.5
+    yaw: -135.0
+    pitch: 0.0
+  - x: 3.5
+    y: 65.0
+    z: -2.5
+    yaw: 45.0
+    pitch: 0.0
+  - x: -2.5
+    y: 65.0
+    z: -2.5
+    yaw: -45.0
+    pitch: 0.0
+
+# 拠点内の固定設置物（DisplayEntity + InteractionEntity + TextDisplay）
+stations:
+  hearth:
+    x: 0.5
+    y: 65.0
+    z: 0.5
+    yaw: 0.0
+    pitch: 0.0
+  repair-depot:
+    x: 5.5
+    y: 65.0
+    z: -3.5
+    yaw: 90.0
+    pitch: 0.0
+  nabe-pots:
+    - id: nabe_main
+      x: -3.5
+      y: 65.0
+      z: 0.5
+      yaw: 90.0
+      pitch: 0.0
+  gate-thermometers:
+    - id: gate_north
+      x: 0.5
+      y: 65.0
+      z: -16.5
+      yaw: 0.0
+      pitch: 0.0
+    - id: gate_bridge
+      x: 0.5
+      y: 65.0
+      z: 18.5
+      yaw: 180.0
+      pitch: 0.0
+  futons:
+    - id: futon_1
+      x: -6.5
+      y: 65.0
+      z: -5.5
+      yaw: 0.0
+      pitch: 0.0
+    - id: futon_2
+      x: -4.5
+      y: 65.0
+      z: -5.5
+      yaw: 0.0
+      pitch: 0.0
+    - id: futon_3
+      x: -2.5
+      y: 65.0
+      z: -5.5
+      yaw: 0.0
+      pitch: 0.0
+    - id: futon_4
+      x: -6.5
+      y: 65.0
+      z: -8.5
+      yaw: 180.0
+      pitch: 0.0
+    - id: futon_5
+      x: -4.5
+      y: 65.0
+      z: -8.5
+      yaw: 180.0
+      pitch: 0.0
+
+# 敵に破壊されうる防衛柵・バリケード領域（同一座標で4ワールド同期）
+barricade-regions:
+  - min-x: -8
+    min-y: 65
+    min-z: 17
+    max-x: 8
+    max-y: 67
+    max-z: 19
+
+# 各エリア境界（気温補正・敵棲み分けに使用）
+zones:
+  MOUNTAIN:
+    min-x: -64
+    min-y: 60
+    min-z: -120
+    max-x: 64
+    max-y: 140
+    max-z: -21
+  BASE_TOWN:
+    min-x: -24
+    min-y: 60
+    min-z: -20
+    max-x: 24
+    max-y: 100
+    max-z: 20
+  BRIDGE_RIVER:
+    min-x: -24
+    min-y: 55
+    min-z: 21
+    max-x: 24
+    max-y: 90
+    max-z: 45
+  CITY:
+    min-x: -80
+    min-y: 55
+    min-z: 46
+    max-x: 80
+    max-y: 120
+    max-z: 140
+
+# 敵出現地点（山側には出現させない）
+enemy-spawns:
+  city-bandits:
+    - x: 10.5
+      y: 65.0
+      z: 60.5
+      yaw: 180.0
+      pitch: 0.0
+    - x: -12.5
+      y: 65.0
+      z: 72.5
+      yaw: 180.0
+      pitch: 0.0
+  raid-bandits:
+    - x: 4.5
+      y: 65.0
+      z: 36.5
+      yaw: 180.0
+      pitch: 0.0
+    - x: -4.5
+      y: 65.0
+      z: 36.5
+      yaw: 180.0
+      pitch: 0.0
+  snow-oni-boss:
+    x: 0.5
+    y: 65.0
+    z: 50.5
+    yaw: 180.0
+    pitch: 0.0
+  oni-minions:
+    - x: 6.5
+      y: 65.0
+      z: 48.5
+      yaw: 180.0
+      pitch: 0.0
+    - x: -6.5
+      y: 65.0
+      z: 48.5
+      yaw: 180.0
+      pitch: 0.0

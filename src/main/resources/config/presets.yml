@@ -1,0 +1,70 @@
+# 『極寒ニッポン防衛記』時間プリセット・気温・人数スケーリング設定
+# ゲーム開始前のロビー Dialog からプリセットを選択できます。
+
+default-preset: STANDARD
+
+presets:
+  QUICK:
+    # サクッと（短時間テスト・体験向け）
+    shiwasu-seconds: 300
+    shogatsu-seconds: 360
+    raid-grace-seconds: 60
+    hearth-max-hp: 100.0
+    fuel-decay-multiplier: 1.0
+    cold-severity-multiplier: 0.9
+  STANDARD:
+    # 標準（MVP推奨バランス）
+    shiwasu-seconds: 480
+    shogatsu-seconds: 600
+    raid-grace-seconds: 90
+    hearth-max-hp: 120.0
+    fuel-decay-multiplier: 1.0
+    cold-severity-multiplier: 1.0
+  LONG:
+    # じっくり（長期防衛向け）
+    shiwasu-seconds: 720
+    shogatsu-seconds: 900
+    raid-grace-seconds: 120
+    hearth-max-hp: 150.0
+    fuel-decay-multiplier: 0.85
+    cold-severity-multiplier: 1.15
+  CUSTOM:
+    # カスタム（CustomConfigDialog のスライダー初期値）
+    shiwasu-seconds: 480
+    shogatsu-seconds: 600
+    raid-grace-seconds: 90
+    hearth-max-hp: 120.0
+    fuel-decay-multiplier: 1.0
+    cold-severity-multiplier: 1.0
+
+# 各季節ステージの基準外気温（℃）
+stage-temperatures:
+  SHIWASU: -5.0
+  SHOGATSU: -15.0
+  SETSUBUN: -28.0
+  RISSHUN: 12.0
+
+# 各エリアの気温補正（℃）
+zone-temperature-offsets:
+  MOUNTAIN: -6.0
+  BASE_TOWN: 0.0
+  BRIDGE_RIVER: -4.0
+  CITY: -2.0
+
+# 参加人数に応じたスケーリング係数
+player-scaling:
+  min-players: 1
+  max-players: 5
+  hearth-hp-per-extra-player: 0.20
+  enemy-hp-per-extra-player: 0.25
+  enemy-count-per-extra-player: 0.35
+  repair-cost-per-extra-player: 0.15
+  # 就寝強制移行に必要な割合（1.0 = 全員就寝）
+  sleep-ratio-required: 1.0
+
+# 就寝指示トースト＆鐘SEを出す残り秒数（第1・第2節のみ）
+sleep-notice-remaining-seconds: 40
+
+# 制限時間切れの強制移行時に未就寝プレイヤーをどう扱うか
+# STAY_IN_PLACE（その場ステイ） / RETURN_TO_BASE（拠点送還）
+unslept-timeout-policy: STAY_IN_PLACE

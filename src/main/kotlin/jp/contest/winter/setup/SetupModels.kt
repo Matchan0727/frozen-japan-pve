@@ -1,0 +1,216 @@
+package jp.contest.winter.setup
+
+import jp.contest.winter.api.AnchorPoint
+import jp.contest.winter.api.BoundingBox3i
+import jp.contest.winter.api.MapAnchorsConfig
+import jp.contest.winter.api.PresetsConfig
+import jp.contest.winter.api.SeasonStage
+import jp.contest.winter.api.StationAnchor
+import jp.contest.winter.api.TimePreset
+import jp.contest.winter.api.ZoneId
+import org.bukkit.configuration.file.YamlConfiguration
+
+/**
+ * 名前付きの破壊可能・自動修復領域（`destructibles.yml` 永続化対象）。
+ */
+data class NamedDestructibleRegion(
+    val name: String,
+    val box: BoundingBox3i
+)
+
+/**
+ * セットアップ必須項目・推奨項目の検証レポート。
+ */
+data class SetupValidationReport(
+    val errors: List<String>,
+    val warnings: List<String>
+) {
+    val isReady: Boolean
+        get() = errors.isEmpty()
+}
+
+/**
+ * `map-anchors.yml` / `destructibles.yml` / `presets.yml` の読み書きと検証ロジック（単体テスト対象）。
+ */
+object MapConfigCodec {
+
+    fun writeMapAnchors(
+        yaml: YamlConfiguration,
+        anchors: MapAnchorsConfig,
+        dashboardAnchor: AnchorPoint?,
+        forceLoadChunkRadius: Int = 2
+    ) {
+        yaml.set("worlds", null)
+        SeasonStage.entries.forEach { stage ->
+            yaml.set("worlds.${stage.name}", anchors.worlds[stage] ?: stage.worldName)
+        }
+        yaml.set("force-load-chunk-radius", forceLoadChunkRadius.coerceIn(0, 6))
+
+        writeAnchor(yaml, "lobby-spawn", anchors.lobbySpawn)
+        yaml.set("player-spawns", anchors.playerSpawns.map(::anchorToMap))
+
+        writeAnchor(yaml, "stations.hearth", anchors.hearth)
+        writeAnchor(yaml, "stations.repair-depot", anchors.repairDepot)
+        if (dashboardAnchor != null) {
+            writeAnchor(yaml, "stations.base-dashboard", dashboardAnchor)
+        } else {
+            yaml.set("stations.base-dashboard", null)
+        }
+        yaml.set("stations.nabe-pots", anchors.nabePots.map(::stationToMap))
+        yaml.set("stations.gate-thermometers", anchors.gateThermometers.map(::stationToMap))
+        yaml.set("stations.futons", anchors.futons.map(::stationToMap))
+
+        yaml.set("barricade-regions", anchors.barricadeRegions.map(::boxToMap))
+
+        yaml.set("zones", null)
+        ZoneId.entries.forEach { zone ->
+            val box = anchors.zones[zone] ?: return@forEach
+            writeBox(yaml, "zones.${zone.name}", box)
+        }
+
+        yaml.set("enemy-spawns.city-bandits", anchors.enemySpawns.cityBandits.map(::anchorToMap))
+        yaml.set("enemy-spawns.raid-bandits", anchors.enemySpawns.raidBandits.map(::anchorToMap))
+        writeAnchor(yaml, "enemy-spawns.snow-oni-boss", anchors.enemySpawns.snowOniBoss)
+        yaml.set("enemy-spawns.oni-minions", anchors.enemySpawns.oniMinions.map(::anchorToMap))
+    }
+
+    fun readDashboardAnchor(yaml: YamlConfiguration): AnchorPoint? {
+        val sec = yaml.getConfigurationSection("stations.base-dashboard") ?: return null
+        return AnchorPoint(
+            x = sec.getDouble("x", 0.0),
+            y = sec.getDouble("y", 65.0),
+            z = sec.getDouble("z", 0.0),
+            yaw = sec.getDouble("yaw", 0.0).toFloat(),
+            pitch = sec.getDouble("pitch", 0.0).toFloat()
+        )
+    }
+
+    fun readNamedDestructibles(yaml: YamlConfiguration): MutableList<NamedDestructibleRegion> {
+        val list = mutableListOf<NamedDestructibleRegion>()
+        yaml.getMapList("regions").forEachIndexed { idx, map ->
+            val name = map["name"]?.toString()?.takeIf { it.isNotBlank() } ?: "region_${idx + 1}"
+            val box = BoundingBox3i.of(
+                map.intOf("min-x", 0),
+                map.intOf("min-y", 0),
+                map.intOf("min-z", 0),
+                map.intOf("max-x", 0),
+                map.intOf("max-y", 0),
+                map.intOf("max-z", 0)
+            )
+            list.add(NamedDestructibleRegion(name, box))
+        }
+        return list
+    }
+
+    fun writeNamedDestructibles(yaml: YamlConfiguration, regions: List<NamedDestructibleRegion>) {
+        val serialized = regions.map { reg ->
+            linkedMapOf<String, Any>(
+                "name" to reg.name,
+                "min-x" to reg.box.minX,
+                "min-y" to reg.box.minY,
+                "min-z" to reg.box.minZ,
+                "max-x" to reg.box.maxX,
+                "max-y" to reg.box.maxY,
+                "max-z" to reg.box.maxZ
+            )
+        }
+        yaml.set("regions", serialized)
+    }
+
+    fun writePresets(yaml: YamlConfiguration, presets: PresetsConfig) {
+        yaml.set("default-preset", presets.defaultPreset.name)
+        TimePreset.entries.forEach { preset ->
+            val entry = presets.presets[preset] ?: return@forEach
+            val base = "presets.${preset.name}"
+            yaml.set("$base.shiwasu-seconds", entry.shiwasuSeconds)
+            yaml.set("$base.shogatsu-seconds", entry.shogatsuSeconds)
+            yaml.set("$base.raid-grace-seconds", entry.raidGraceSeconds)
+            yaml.set("$base.hearth-max-hp", entry.hearthMaxHp)
+            yaml.set("$base.fuel-decay-multiplier", entry.fuelDecayMultiplier)
+            yaml.set("$base.cold-severity-multiplier", entry.coldSeverityMultiplier)
+        }
+    }
+
+    fun validateSetup(
+        anchors: MapAnchorsConfig,
+        worldExists: (String) -> Boolean
+    ): SetupValidationReport {
+        val errors = mutableListOf<String>()
+        val warnings = mutableListOf<String>()
+
+        if (anchors.nabePots.isEmpty()) {
+            errors.add("調理鍋（nabe-pots）が未設定です")
+        }
+        if (anchors.playerSpawns.isEmpty()) {
+            errors.add("拠点スポーン（player-spawns）が未設定です")
+        }
+        if (anchors.futons.isEmpty()) {
+            warnings.add("布団（futons）が未設定です（就寝は /winter sleep toggle またはベッドで可能）")
+        }
+        if (anchors.gateThermometers.isEmpty()) {
+            warnings.add("ゲート温度計（gate-thermometers）が未設定です")
+        }
+        if (anchors.enemySpawns.cityBandits.isEmpty() && anchors.enemySpawns.raidBandits.isEmpty()) {
+            warnings.add("野盗スポーン地点が未設定です")
+        }
+        if (anchors.zones.isEmpty()) {
+            warnings.add("温度ゾーンが未設定です（全座標が BASE_TOWN 扱いになります）")
+        }
+
+        val missingWorlds = SeasonStage.entries
+            .map { it to (anchors.worlds[it] ?: it.worldName) }
+            .filter { (_, name) -> !worldExists(name) }
+        if (missingWorlds.isNotEmpty()) {
+            val detail = missingWorlds.joinToString(", ") { (stage, name) -> "${stage.displayName}=$name" }
+            warnings.add("未ロードのワールドがあります（フォールバックで動作）: $detail")
+        }
+
+        return SetupValidationReport(errors = errors, warnings = warnings)
+    }
+
+    private fun writeAnchor(yaml: YamlConfiguration, path: String, a: AnchorPoint) {
+        yaml.set("$path.x", a.x)
+        yaml.set("$path.y", a.y)
+        yaml.set("$path.z", a.z)
+        yaml.set("$path.yaw", a.yaw.toDouble())
+        yaml.set("$path.pitch", a.pitch.toDouble())
+    }
+
+    private fun anchorToMap(a: AnchorPoint): Map<String, Any> = linkedMapOf(
+        "x" to a.x,
+        "y" to a.y,
+        "z" to a.z,
+        "yaw" to a.yaw.toDouble(),
+        "pitch" to a.pitch.toDouble()
+    )
+
+    private fun stationToMap(s: StationAnchor): Map<String, Any> = linkedMapOf(
+        "id" to s.id,
+        "x" to s.point.x,
+        "y" to s.point.y,
+        "z" to s.point.z,
+        "yaw" to s.point.yaw.toDouble(),
+        "pitch" to s.point.pitch.toDouble()
+    )
+
+    private fun writeBox(yaml: YamlConfiguration, path: String, b: BoundingBox3i) {
+        yaml.set("$path.min-x", b.minX)
+        yaml.set("$path.min-y", b.minY)
+        yaml.set("$path.min-z", b.minZ)
+        yaml.set("$path.max-x", b.maxX)
+        yaml.set("$path.max-y", b.maxY)
+        yaml.set("$path.max-z", b.maxZ)
+    }
+
+    private fun boxToMap(b: BoundingBox3i): Map<String, Any> = linkedMapOf(
+        "min-x" to b.minX,
+        "min-y" to b.minY,
+        "min-z" to b.minZ,
+        "max-x" to b.maxX,
+        "max-y" to b.maxY,
+        "max-z" to b.maxZ
+    )
+
+    private fun Map<*, *>.intOf(key: String, default: Int): Int =
+        (this[key] as? Number)?.toInt() ?: this[key]?.toString()?.toIntOrNull() ?: default
+}
