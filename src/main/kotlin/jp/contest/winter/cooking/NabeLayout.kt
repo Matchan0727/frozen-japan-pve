@@ -14,7 +14,4 @@ object NabeLayout {
     const val ITEM_RING_RADIUS: Double = 0.24
     const val ITEM_BOB_AMPLITUDE: Double = 0.04
     const val ITEM_SCALE: Float = 0.42f
-
-    // nabe_bg.png の送り幅（UiGlyphs.PLATE_NABE_BG）
-    const val PLATE_BG_WIDTH_PX: Int = 140
 }

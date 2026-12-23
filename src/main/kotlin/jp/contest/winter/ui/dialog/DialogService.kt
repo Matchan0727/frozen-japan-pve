@@ -1,6 +1,7 @@
 package jp.contest.winter.ui.dialog
 
 import jp.contest.winter.api.SessionService
+import jp.contest.winter.combat.AllySummonService
 import jp.contest.winter.setup.SetupValidationReport
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.temp.TemperatureServiceImpl
@@ -15,6 +16,7 @@ class DialogService(
     private val baseDefenseProvider: () -> BaseDefenseServiceImpl,
     private val temperatureProvider: () -> TemperatureServiceImpl,
     private val skillProvider: () -> SkillServiceImpl,
+    private val allySummonProvider: () -> AllySummonService,
     private val setupValidator: () -> SetupValidationReport = { SetupValidationReport(emptyList(), emptyList()) }
 ) {
     fun openLobby(player: Player) {
@@ -44,7 +46,20 @@ class DialogService(
             skill = skillProvider(),
             onOpenCold = { openColdDiagnosis(it) },
             onOpenRecipe = { openRecipeCraft(it) },
-            onReopen = { openBaseDashboard(it) }
+            onOpenAllySummon = { openAllySummon(it) },
+            onReopen = { openBaseDashboard(it) },
+            allyCounts = allySummonProvider().getActiveCounts()
+        )
+        player.showDialog(dialog)
+    }
+
+    fun openAllySummon(player: Player) {
+        val dialog = AllySummonDialog.create(
+            player = player,
+            allySummon = allySummonProvider(),
+            skill = skillProvider(),
+            onReopen = { openAllySummon(it) },
+            onBackToBase = { openBaseDashboard(it) }
         )
         player.showDialog(dialog)
     }

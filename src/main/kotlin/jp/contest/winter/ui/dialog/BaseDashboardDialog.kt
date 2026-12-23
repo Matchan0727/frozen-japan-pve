@@ -34,7 +34,9 @@ object BaseDashboardDialog {
         skill: SkillServiceImpl,
         onOpenCold: (Player) -> Unit,
         onOpenRecipe: (Player) -> Unit,
-        onReopen: (Player) -> Unit
+        onOpenAllySummon: (Player) -> Unit,
+        onReopen: (Player) -> Unit,
+        allyCounts: Pair<Int, Int> = 0 to 0
     ): Dialog {
         val hp = baseDefense.hearthHp.roundToInt()
         val maxHp = baseDefense.hearthMaxHp.roundToInt().coerceAtLeast(1)
@@ -69,7 +71,9 @@ object BaseDashboardDialog {
             .append(UiGlyphs.glyph(UiGlyphs.ICON_SHIELD))
             .append(mm.deserialize(" <yellow>修復資材</yellow> <white><bold>$pool</bold> / ${HudLayout.REPAIR_POOL_DISPLAY_CAP}</white>  <gray>(破損 ${broken}箇所)</gray>\n"))
             .append(UiGlyphs.glyph(UiGlyphs.ICON_FUTON))
-            .append(mm.deserialize(" <aqua>就寝状況</aqua> <white><bold>${sleep.sleepingCount}</bold> / ${sleep.requiredCount}人</white>  <gray>(全員就寝で次節へ)</gray>"))
+            .append(mm.deserialize(" <aqua>就寝状況</aqua> <white><bold>${sleep.sleepingCount}</bold> / ${sleep.requiredCount}人</white>  <gray>(全員就寝で次節へ)</gray>\n"))
+            .append(UiGlyphs.glyph(UiGlyphs.ICON_MOCHI))
+            .append(mm.deserialize(" <green>味方稼働</green> <aqua>雪だるま ${allyCounts.first}/2</aqua><gray>・</gray><gold>犬 ${allyCounts.second}/1</gold>"))
 
         val depositBtn = ActionButton.builder(mm.deserialize("<gold>資材を納品</gold>"))
             .tooltip(mm.deserialize("<gray>手持ちの薪・スクラップ・応急修復材を一括納品</gray>"))
@@ -170,6 +174,20 @@ object BaseDashboardDialog {
             )
             .build()
 
+        val summonBtn = ActionButton.builder(mm.deserialize("<green>味方召喚</green>"))
+            .tooltip(mm.deserialize("<gray>カラクリ雪だるま（最大2体）・救助犬（最大1体）を召喚</gray>"))
+            .width(DialogLayout.BUTTON_WIDTH_MEDIUM)
+            .action(
+                DialogAction.customClick(
+                    { _, audience ->
+                        val p = audience as? Player ?: return@customClick
+                        onOpenAllySummon(p)
+                    },
+                    DialogLayout.freshOptions()
+                )
+            )
+            .build()
+
         val closeBtn = ActionButton.builder(Component.text("閉じる", NamedTextColor.GRAY))
             .width(DialogLayout.BUTTON_WIDTH_SMALL)
             .build()
@@ -185,7 +203,7 @@ object BaseDashboardDialog {
                         .build()
                 )
                 .type(
-                    DialogType.multiAction(listOf(depositBtn, coldBtn, recipeBtn, upgradeBtn))
+                    DialogType.multiAction(listOf(depositBtn, coldBtn, recipeBtn, upgradeBtn, summonBtn))
                         .exitAction(closeBtn)
                         .columns(DialogLayout.COLUMNS_TWO)
                         .build()

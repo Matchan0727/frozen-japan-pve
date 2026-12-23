@@ -45,6 +45,7 @@ class SessionServiceImpl(
     var sleepController: SleepController? = null
     var onSessionStarted: ((World, String) -> Unit)? = null
     var onSessionStopped: (() -> Unit)? = null
+    var onSessionEnded: ((GamePhase) -> Unit)? = null
     var onLobbyStationsRespawn: ((World, String) -> Unit)? = null
 
     private var runtimeSettings: CoreRuntimeSettings = CoreRuntimeSettings()
@@ -184,6 +185,7 @@ class SessionServiceImpl(
         displayFacade.cleanupSessionEntities(sessionId)
         hudService.clearAll()
         mapStageService.stopCherryParticles()
+        mapStageService.clearAllWorldsWeather()
         mapStageService.releaseAllForceLoadedChunks()
 
         participants.clear()
@@ -207,6 +209,8 @@ class SessionServiceImpl(
         combatService.stopSpawning()
         baseDefenseService.stopAutoRepairTask()
         baseDefenseService.restoreAllDestructiblesAcrossWorlds()
+        mapStageService.clearAllWorldsWeather()
+        onSessionEnded?.invoke(resultPhase)
         if (resultPhase == GamePhase.FAILED) {
             stopTickScheduler()
         }

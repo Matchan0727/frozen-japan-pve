@@ -196,8 +196,6 @@ class NabeStationView(
             else -> {
                 val pct = (state.progress * 100.0).roundToInt().coerceIn(0, 100)
                 Component.empty()
-                    .append(UiGlyphs.glyph(UiGlyphs.PLATE_NABE_BG))
-                    .append(UiGlyphs.shift(-NabeLayout.PLATE_BG_WIDTH_PX + 10))
                     .append(Component.text("煮込み中 ${pct}% ", NamedTextColor.WHITE))
                     .append(UiGlyphs.barNabe(state.progress))
             }

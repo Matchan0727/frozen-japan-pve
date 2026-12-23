@@ -31,6 +31,16 @@ cooking-recipes:
       SNOW_VEGETABLE: 1
       FIREWOOD: 1
 
+  - id: roasted_mochi
+    result-item: ROASTED_MOCHI
+    result-amount: 6
+    required-level: 1
+    exp-reward: 45
+    description: "熱々の焼き餅弾（追加ダメージ・野盗の資材確定ドロップ・対雪鬼高火力）"
+    ingredients:
+      FRESH_MOCHI: 1
+      FIREWOOD: 1
+
   - id: tonjiru
     result-item: TONJIRU
     result-amount: 1
@@ -103,3 +113,36 @@ tech-recipes:
       FIREWOOD: 2
       SCRAP: 5
       WINTER_COAT_T1: 1
+
+  - id: kotatsu_trap
+    result-item: KOTATSU_TRAP
+    result-amount: 1
+    required-level: 2
+    exp-reward: 65
+    description: "橋や門前に設置し、野盗・子分を誘引して寝落ちさせる罠（周囲に微弱な暖気）"
+    ingredients:
+      FIREWOOD: 3
+      SCRAP: 2
+      WINTER_COAT_T1: 1
+
+  - id: karakuri_snowman_kit
+    result-item: KARAKURI_SNOWMAN_KIT
+    result-amount: 1
+    required-level: 1
+    exp-reward: 55
+    description: "橋や門前に設置する固定お餅砲台（同時上限2体・足止め専用）"
+    ingredients:
+      FIREWOOD: 2
+      SCRAP: 3
+      FRESH_MOCHI: 2
+
+  - id: rescue_dog_whistle
+    result-item: RESCUE_DOG_WHISTLE
+    result-amount: 1
+    required-level: 1
+    exp-reward: 55
+    description: "氷漬け救助・資材回収・索敵吠えを行う救助犬を召喚（同時上限1体）"
+    ingredients:
+      FIREWOOD: 2
+      SCRAP: 2
+      SNOW_VEGETABLE: 2

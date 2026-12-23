@@ -98,10 +98,14 @@ enum class ItemId(
     AMAZAKE("amazake", "甘酒", Material.HONEY_BOTTLE, ItemCategory.FOOD),
     SUPREME_NABE("supreme_nabe", "極上鍋", Material.BEETROOT_SOUP, ItemCategory.FOOD),
     FRESH_MOCHI("fresh_mochi", "つきたて餅", Material.SNOWBALL, ItemCategory.AMMO),
+    ROASTED_MOCHI("roasted_mochi", "焼き餅弾", Material.MAGMA_CREAM, ItemCategory.AMMO),
     MOCHI_LAUNCHER("mochi_launcher", "お餅ランチャー", Material.CROSSBOW, ItemCategory.WEAPON),
     WINTER_COAT_T1("winter_coat_t1", "防寒着 T1", Material.LEATHER_CHESTPLATE, ItemCategory.ARMOR),
     WINTER_COAT_T2("winter_coat_t2", "防寒着 T2", Material.CHAINMAIL_CHESTPLATE, ItemCategory.ARMOR),
-    REPAIR_KIT("repair_kit", "応急修復材", Material.IRON_INGOT, ItemCategory.TOOL);
+    REPAIR_KIT("repair_kit", "応急修復材", Material.IRON_INGOT, ItemCategory.TOOL),
+    KOTATSU_TRAP("kotatsu_trap", "魔性のこたつ", Material.RED_CARPET, ItemCategory.TOOL),
+    KARAKURI_SNOWMAN_KIT("karakuri_snowman_kit", "カラクリ雪だるまキット", Material.CARVED_PUMPKIN, ItemCategory.TOOL),
+    RESCUE_DOG_WHISTLE("rescue_dog_whistle", "町内会の救助犬笛", Material.BONE, ItemCategory.TOOL);
 
     companion object {
         private val byKey: Map<String, ItemId> = entries.associateBy { it.key }
@@ -136,6 +140,7 @@ enum class DangerLevel {
 enum class ThawSource {
     HEARTH_HEAT,
     ALLY_INTERACT,
+    ALLY_DOG,
     HOT_FOOD_SHARE,
     TOWN_ASSOCIATION_RESCUE,
     ADMIN_FORCE

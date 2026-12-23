@@ -31,11 +31,13 @@ import org.bukkit.Sound
 import org.bukkit.World
 import org.bukkit.attribute.Attribute
 import org.bukkit.entity.Entity
+import org.bukkit.entity.Item
 import org.bukkit.entity.LivingEntity
 import org.bukkit.entity.Mob
 import org.bukkit.entity.Player
 import org.bukkit.entity.Projectile
 import org.bukkit.entity.Snowball
+import org.bukkit.inventory.ItemStack
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
@@ -46,6 +48,8 @@ import org.bukkit.event.entity.EntityTargetLivingEntityEvent
 import org.bukkit.event.entity.ProjectileHitEvent
 import org.bukkit.persistence.PersistentDataType
 import org.bukkit.plugin.java.JavaPlugin
+import org.bukkit.potion.PotionEffect
+import org.bukkit.potion.PotionEffectType
 import org.bukkit.scheduler.BukkitTask
 import org.bukkit.util.Vector
 import java.util.UUID
@@ -80,7 +84,20 @@ class CombatServiceImpl(
         var lastNameplate: String? = null,
         var hearthAttackCooldownTicks: Long = 0L,
         var boulderCooldownTicks: Long = 60L,
-        var summonCooldownTicks: Long = 160L
+        var summonCooldownTicks: Long = 160L,
+        var actionState: EnemyActionState = EnemyActionState.NORMAL,
+        var stateRemainingTicks: Long = 0L,
+        var mouthOpenCooldownTicks: Long = Random.nextLong(
+            CombatBalance.BANDIT_MOUTH_OPEN_INTERVAL_MIN_TICKS,
+            CombatBalance.BANDIT_MOUTH_OPEN_INTERVAL_MAX_TICKS + 1L
+        ),
+        var pendingOniSkill: SnowOniWindupSkill? = null,
+        var pendingOniTargetLoc: Location? = null
+    )
+
+    private fun nextBanditMouthOpenInterval(): Long = Random.nextLong(
+        CombatBalance.BANDIT_MOUTH_OPEN_INTERVAL_MIN_TICKS,
+        CombatBalance.BANDIT_MOUTH_OPEN_INTERVAL_MAX_TICKS + 1L
     )
 
     private val factories = linkedMapOf<EnemyType, EnemyFactory>()
@@ -88,6 +105,8 @@ class CombatServiceImpl(
     private val blockBreakHits = mutableMapOf<BlockPos, Int>()
 
     private var aiTask: BukkitTask? = null
+    var kotatsuTrapService: KotatsuTrapService? = null
+    var allySummonService: AllySummonService? = null
     private var spawningActive: Boolean = false
     private var activeSpawningStage: SeasonStage = SeasonStage.SHIWASU
     private var activePlayerCount: Int = 1
@@ -234,7 +253,7 @@ class CombatServiceImpl(
     }
 
     /**
-     * 設置物を残したまま、セッション内の全敵・戦闘飛び道具・伸びるお餅 Display を一括削除する。
+     * 設置物を残したまま、セッション内の全敵・戦闘飛び道具・伸びるお餅 Display・敵ドロップアイテムを一括削除する。
      */
     fun clearAllCombatEntities(sessionId: String? = null): Int {
         var removed = despawnAllEnemies(sessionId)
@@ -252,8 +271,44 @@ class CombatServiceImpl(
                 removed++
             }
         }
+        removed += clearDroppedEnemyItems(sessionId)
         removed += displayFacade.clearCombatDisplays(sessionId)
         return removed
+    }
+
+    /**
+     * 敵がドロップしてワールドに残っているアイテムを一括削除する。
+     */
+    fun clearDroppedEnemyItems(sessionId: String? = null): Int {
+        var removed = 0
+        for (world in Bukkit.getWorlds()) {
+            for (item in world.getEntitiesByClass(Item::class.java)) {
+                val pdc = item.persistentDataContainer
+                if (!pdc.has(CombatBalance.KEY_ENEMY_DROP, PersistentDataType.BYTE)) continue
+                if (sessionId != null) {
+                    val taggedSession = pdc.get(PdcKeys.SESSION_ID, PersistentDataType.STRING)
+                    if (taggedSession != sessionId) continue
+                }
+                item.remove()
+                removed++
+            }
+        }
+        return removed
+    }
+
+    private fun dropEnemyItem(world: World, location: Location, item: ItemStack): Item {
+        val dropped = world.dropItemNaturally(location, item)
+        dropped.persistentDataContainer.set(
+            PdcKeys.SESSION_ID,
+            PersistentDataType.STRING,
+            sessionService.sessionId
+        )
+        dropped.persistentDataContainer.set(
+            CombatBalance.KEY_ENEMY_DROP,
+            PersistentDataType.BYTE,
+            1
+        )
+        return dropped
     }
 
     fun getCombatStatusSnapshot(): CombatStatusSnapshot {
@@ -306,6 +361,8 @@ class CombatServiceImpl(
 
     private fun tickCombatLoop() {
         tickWaveSpawning()
+        kotatsuTrapService?.tickTraps(CombatBalance.AI_TICK_INTERVAL)
+        allySummonService?.tickAllies(CombatBalance.AI_TICK_INTERVAL)
         tickEnemyAi()
     }
 
@@ -481,8 +538,88 @@ class CombatServiceImpl(
                 state.lastNameplate = EnemyNameplates.applyIfChanged(entity, type, state.lastNameplate)
                 val mob = entity as? Mob ?: continue
 
+                if (kotatsuTrapService?.isEnemySleeping(mob.uniqueId) == true) {
+                    continue
+                }
+
+                if (state.actionState == EnemyActionState.MOUTH_STUFFED_STUN) {
+                    state.stateRemainingTicks -= CombatBalance.AI_TICK_INTERVAL
+                    mob.target = null
+                    mob.pathfinder.stopPathfinding()
+                    val v = mob.velocity
+                    mob.velocity = Vector(0.0, v.y, 0.0)
+                    mob.addPotionEffect(PotionEffect(PotionEffectType.SLOWNESS, 15, 6, false, false, false))
+                    mob.addPotionEffect(PotionEffect(PotionEffectType.WEAKNESS, 15, 4, false, false, false))
+
+                    val faceLoc = mob.eyeLocation.clone().add(0.0, -mob.height * 0.1, 0.0)
+                    mob.world.playSound(faceLoc, Sound.ENTITY_SLIME_SQUISH, 0.55f, 1.4f)
+                    mob.world.spawnParticle(Particle.CLOUD, faceLoc, 3, 0.25, 0.18, 0.25, 0.02)
+                    mob.world.spawnParticle(Particle.SNOWFLAKE, faceLoc, 4, 0.28, 0.22, 0.28, 0.03)
+
+                    if (state.stateRemainingTicks <= 0L) {
+                        state.actionState = EnemyActionState.NORMAL
+                        state.stateRemainingTicks = 0L
+                        state.mouthOpenCooldownTicks = nextBanditMouthOpenInterval()
+                        displayFacade.removeMochiCheeks(mob.uniqueId)
+                    }
+                    continue
+                }
+
+                if (state.actionState == EnemyActionState.MOUTH_OPEN) {
+                    state.stateRemainingTicks -= CombatBalance.AI_TICK_INTERVAL
+                    mob.target = null
+                    mob.pathfinder.stopPathfinding()
+                    findNearestDefender(mob.location, 32.0)?.let { faceLocation(mob, it.location) }
+                    val mouthLoc = mob.eyeLocation.clone().add(mob.eyeLocation.direction.multiply(mob.width * 0.45))
+                    mob.world.spawnParticle(
+                        if (type == EnemyType.SNOW_ONI) Particle.SNOWFLAKE else Particle.CLOUD,
+                        mouthLoc,
+                        4,
+                        0.2,
+                        0.15,
+                        0.2,
+                        0.02
+                    )
+
+                    if (state.stateRemainingTicks <= 0L) {
+                        state.actionState = EnemyActionState.NORMAL
+                        state.stateRemainingTicks = 0L
+                        displayFacade.removeEnemyAlertPlate(mob.uniqueId)
+                        if (type == EnemyType.SNOW_ONI) {
+                            val skill = state.pendingOniSkill
+                            val pendingTarget = state.pendingOniTargetLoc
+                            state.pendingOniSkill = null
+                            state.pendingOniTargetLoc = null
+                            when (skill) {
+                                SnowOniWindupSkill.BOULDER -> {
+                                    val targetLoc = pendingTarget ?: hearthLoc.clone().add(0.0, 1.0, 0.0)
+                                    throwSnowBoulder(mob, targetLoc)
+                                }
+                                SnowOniWindupSkill.SUMMON -> summonOniMinions(mob)
+                                null -> Unit
+                            }
+                        } else {
+                            state.mouthOpenCooldownTicks = nextBanditMouthOpenInterval()
+                        }
+                    }
+                    continue
+                }
+
                 when (type) {
                     EnemyType.BANDIT -> {
+                        if (kotatsuTrapService?.tryAttractOrCapture(mob, type) == true) {
+                            continue
+                        }
+                        state.mouthOpenCooldownTicks -= CombatBalance.AI_TICK_INTERVAL
+                        if (state.mouthOpenCooldownTicks <= 0L && findNearestDefender(mob.location, 24.0) != null) {
+                            enterMouthOpen(
+                                mob = mob,
+                                type = type,
+                                state = state,
+                                durationTicks = CombatBalance.BANDIT_MOUTH_OPEN_DURATION_TICKS
+                            )
+                            continue
+                        }
                         if (currentStage == SeasonStage.SHIWASU) {
                             tickCityBanditAi(mob, state)
                         } else {
@@ -500,6 +637,9 @@ class CombatServiceImpl(
                         }
                     }
                     EnemyType.ONI_MINION -> {
+                        if (kotatsuTrapService?.tryAttractOrCapture(mob, type) == true) {
+                            continue
+                        }
                         advanceAndAttackBase(
                             mob = mob,
                             type = type,
@@ -513,6 +653,7 @@ class CombatServiceImpl(
                         )
                     }
                     EnemyType.SNOW_ONI -> {
+                        kotatsuTrapService?.checkAndSmashBySnowOni(mob)
                         tickSnowOniAi(mob, state, hearthLoc)
                     }
                 }
@@ -556,7 +697,7 @@ class CombatServiceImpl(
             moveSpeed = 1.0
         )
 
-        // パターン1: 大囲炉裏・防衛プレイヤーへの大型雪塊投擲
+        // パターン1: 大囲炉裏・防衛プレイヤーへの大型雪塊投擲（雄叫び予備動作あり）
         state.boulderCooldownTicks -= CombatBalance.AI_TICK_INTERVAL
         if (state.boulderCooldownTicks <= 0L) {
             val hearthDistSq = mob.location.distanceSquared(hearthLoc)
@@ -571,11 +712,19 @@ class CombatServiceImpl(
                 } else {
                     hearthLoc.clone().add(0.0, 1.0, 0.0)
                 }
-                throwSnowBoulder(mob, targetLoc)
+                enterMouthOpen(
+                    mob = mob,
+                    type = EnemyType.SNOW_ONI,
+                    state = state,
+                    durationTicks = CombatBalance.SNOW_ONI_WINDUP_DURATION_TICKS,
+                    skill = SnowOniWindupSkill.BOULDER,
+                    targetLoc = targetLoc
+                )
+                return
             }
         }
 
-        // パターン3: 一定間隔で子分召喚
+        // パターン3: 一定間隔で子分召喚（雄叫び予備動作あり）
         state.summonCooldownTicks -= CombatBalance.AI_TICK_INTERVAL
         if (state.summonCooldownTicks <= 0L) {
             state.summonCooldownTicks = CombatBalance.SNOW_ONI_SUMMON_COOLDOWN_TICKS
@@ -584,16 +733,97 @@ class CombatServiceImpl(
             val desired = if (activePlayerCount >= 3) 2 else 1
             val summonCount = min(desired, (minionCap - currentMinions).coerceAtLeast(0))
             if (summonCount > 0) {
-                val world = mob.world
-                world.playSound(mob.location, Sound.ENTITY_EVOKER_PREPARE_SUMMON, 0.95f, 1.2f)
-                world.spawnParticle(Particle.SNOWFLAKE, mob.location.clone().add(0.0, 1.5, 0.0), 30, 1.2, 0.9, 1.2, 0.05)
-                repeat(summonCount) { idx ->
-                    val offsetX = if (idx % 2 == 0) 2.0 else -2.0
-                    val spawnLoc = mob.location.clone().add(offsetX, 0.0, 0.5)
-                    spawnEnemy(EnemyType.ONI_MINION, spawnLoc)
-                }
+                enterMouthOpen(
+                    mob = mob,
+                    type = EnemyType.SNOW_ONI,
+                    state = state,
+                    durationTicks = CombatBalance.SNOW_ONI_WINDUP_DURATION_TICKS,
+                    skill = SnowOniWindupSkill.SUMMON
+                )
+                return
             }
         }
+    }
+
+    private fun summonOniMinions(mob: Mob) {
+        val minionCap = config.presets.playerScaling.scaleEnemyCount(4, activePlayerCount)
+        val currentMinions = getActiveEnemyCount(EnemyType.ONI_MINION)
+        val desired = if (activePlayerCount >= 3) 2 else 1
+        val summonCount = min(desired, (minionCap - currentMinions).coerceAtLeast(0))
+        if (summonCount <= 0) return
+        val world = mob.world
+        world.playSound(mob.location, Sound.ENTITY_EVOKER_PREPARE_SUMMON, 0.95f, 1.2f)
+        world.spawnParticle(Particle.SNOWFLAKE, mob.location.clone().add(0.0, 1.5, 0.0), 30, 1.2, 0.9, 1.2, 0.05)
+        repeat(summonCount) { idx ->
+            val offsetX = if (idx % 2 == 0) 2.0 else -2.0
+            val spawnLoc = mob.location.clone().add(offsetX, 0.0, 0.5)
+            spawnEnemy(EnemyType.ONI_MINION, spawnLoc)
+        }
+    }
+
+    private fun enterMouthOpen(
+        mob: Mob,
+        type: EnemyType,
+        state: EnemyRuntimeState,
+        durationTicks: Long,
+        skill: SnowOniWindupSkill? = null,
+        targetLoc: Location? = null
+    ) {
+        state.actionState = EnemyActionState.MOUTH_OPEN
+        state.stateRemainingTicks = durationTicks
+        state.pendingOniSkill = skill
+        state.pendingOniTargetLoc = targetLoc
+        mob.target = null
+        mob.pathfinder.stopPathfinding()
+        mob.addPotionEffect(PotionEffect(PotionEffectType.SLOWNESS, durationTicks.toInt() + 10, 4, false, false, false))
+        findNearestDefender(mob.location, 32.0)?.let { faceLocation(mob, it.location) }
+
+        val plateText = when (type) {
+            EnemyType.BANDIT -> mm.deserialize("<yellow><bold>[あーん！ 今だ口を狙え！]</bold></yellow>")
+            EnemyType.SNOW_ONI -> when (skill) {
+                SnowOniWindupSkill.BOULDER -> mm.deserialize("<aqua><bold>[咆哮！ 雪塊投擲！ 口を狙って阻止せよ！]</bold></aqua>")
+                SnowOniWindupSkill.SUMMON -> mm.deserialize("<aqua><bold>[咆哮！ 子分召喚！ 口を狙って阻止せよ！]</bold></aqua>")
+                null -> mm.deserialize("<aqua><bold>[咆哮！ 今だ口を狙え！]</bold></aqua>")
+            }
+            EnemyType.ONI_MINION -> mm.deserialize("<yellow><bold>[あーん！ 今だ口を狙え！]</bold></yellow>")
+        }
+        displayFacade.showEnemyAlertPlate(mob, plateText, sessionService.sessionId)
+
+        val mouthLoc = mob.eyeLocation.clone().add(mob.eyeLocation.direction.multiply(mob.width * 0.45))
+        if (type == EnemyType.SNOW_ONI) {
+            mob.world.playSound(mob.location, Sound.ENTITY_WARDEN_ROAR, 1.0f, 0.9f)
+            mob.world.spawnParticle(Particle.SNOWFLAKE, mouthLoc, 20, 0.8, 0.5, 0.8, 0.05)
+        } else {
+            mob.world.playSound(mob.location, Sound.ENTITY_VINDICATOR_CELEBRATE, 0.9f, 1.35f)
+            mob.world.spawnParticle(Particle.CLOUD, mouthLoc, 8, 0.25, 0.2, 0.25, 0.03)
+        }
+    }
+
+    /**
+     * 周囲の野盗・雪鬼を強制的に MOUTH_OPEN 状態へ移行させる（デバッグコマンド用）。
+     */
+    fun forceOpenNearbyEnemies(
+        origin: Location,
+        radius: Double = 32.0,
+        durationTicks: Long = CombatBalance.FORCE_OPEN_DURATION_TICKS
+    ): Int {
+        val world = origin.world ?: return 0
+        val radiusSq = radius * radius
+        var count = 0
+        for (entity in world.livingEntities) {
+            if (entity.isDead) continue
+            val type = resolveEnemyType(entity) ?: continue
+            if (type != EnemyType.BANDIT && type != EnemyType.SNOW_ONI) continue
+            if (entity.location.distanceSquared(origin) > radiusSq) continue
+            val mob = entity as? Mob ?: continue
+            val state = enemyRuntimeStates.getOrPut(entity.uniqueId) {
+                EnemyRuntimeState(type = type, homeLocation = entity.location.clone())
+            }
+            displayFacade.removeMochiCheeks(entity.uniqueId)
+            enterMouthOpen(mob, type, state, durationTicks)
+            count++
+        }
+        return count
     }
 
     private fun throwSnowBoulder(boss: Mob, targetLoc: Location) {
@@ -962,6 +1192,13 @@ class CombatServiceImpl(
             return
         }
 
+        // 寝落ち中はターゲット無効
+        if (kotatsuTrapService?.isEnemySleeping(event.entity.uniqueId) == true) {
+            event.isCancelled = true
+            event.target = null
+            return
+        }
+
         if (target is Player) {
             if (temperatureService.isFrozen(target.uniqueId)) {
                 event.isCancelled = true
@@ -1000,8 +1237,24 @@ class CombatServiceImpl(
             return
         }
 
+        // 開口中・餅詰まりスタン中・寝落ち中の敵による近接攻撃を無効化
+        if (attackerType != null) {
+            if (kotatsuTrapService?.isEnemySleeping(attackerEntity.uniqueId) == true) {
+                event.isCancelled = true
+                return
+            }
+            val attackerState = enemyRuntimeStates[attackerEntity.uniqueId]
+            if (attackerState != null && attackerState.actionState != EnemyActionState.NORMAL) {
+                event.isCancelled = true
+                return
+            }
+        }
+
         val livingVictim = event.entity as? LivingEntity
         if (victimType != null && livingVictim != null) {
+            if (attackerEntity is Player) {
+                kotatsuTrapService?.onEnemyDamagedByPlayer(livingVictim, event.finalDamage)
+            }
             Bukkit.getScheduler().runTask(plugin, Runnable {
                 if (livingVictim.isValid && !livingVictim.isDead) {
                     updateNameplate(livingVictim, victimType)
@@ -1041,13 +1294,119 @@ class CombatServiceImpl(
         val targetType = resolveEnemyType(target)
         if (target != null && targetType != null && !target.isDead) {
             val shooter = proj.shooter as? Player
-            val damage = if (targetType == EnemyType.SNOW_ONI) {
-                CombatBalance.MOCHI_DAMAGE_BOSS
+            val shooterRaw = proj.persistentDataContainer.get(
+                CombatBalance.KEY_MOCHI_SHOOTER_TYPE,
+                PersistentDataType.STRING
+            )
+            val shooterType = shooterRaw?.let { runCatching { MochiShooterType.valueOf(it) }.getOrNull() }
+                ?: if (shooter != null) MochiShooterType.PLAYER else MochiShooterType.ALLY_TURRET
+
+            val ammoRaw = proj.persistentDataContainer.get(
+                CombatBalance.KEY_MOCHI_AMMO_TYPE,
+                PersistentDataType.STRING
+            )
+            val ammoType = ammoRaw?.let { runCatching { MochiAmmoType.valueOf(it) }.getOrNull() }
+                ?: MochiAmmoType.FRESH
+
+            var damage = if (shooterType == MochiShooterType.ALLY_TURRET) {
+                AllySummonBalance.ALLY_TURRET_DAMAGE
             } else {
-                CombatBalance.MOCHI_DAMAGE_NORMAL
+                when (ammoType) {
+                    MochiAmmoType.ROASTED -> if (targetType == EnemyType.SNOW_ONI) {
+                        CombatBalance.ROASTED_MOCHI_DAMAGE_BOSS
+                    } else {
+                        CombatBalance.ROASTED_MOCHI_DAMAGE_NORMAL
+                    }
+                    MochiAmmoType.FRESH -> if (targetType == EnemyType.SNOW_ONI) {
+                        CombatBalance.MOCHI_DAMAGE_BOSS
+                    } else {
+                        CombatBalance.MOCHI_DAMAGE_NORMAL
+                    }
+                }
             }
+
+            val sid = proj.persistentDataContainer.get(PdcKeys.SESSION_ID, PersistentDataType.STRING)
+                ?: sessionService.sessionId
+            val state = enemyRuntimeStates[target.uniqueId]
+            val lookDir = target.eyeLocation.direction
+            val isCrit = shooterType == MochiShooterType.PLAYER && CombatLogic.isMouthStuffCritHit(
+                isMouthOpen = state?.actionState == EnemyActionState.MOUTH_OPEN,
+                shooterType = shooterType,
+                hitY = impactLoc.y,
+                entityY = target.location.y,
+                entityHeight = target.height,
+                entityLookX = lookDir.x,
+                entityLookZ = lookDir.z,
+                projectileVelX = proj.velocity.x,
+                projectileVelZ = proj.velocity.z
+            )
+
+            if (isCrit && state != null) {
+                displayFacade.removeEnemyAlertPlate(target.uniqueId)
+                val faceLoc = target.eyeLocation.clone().add(0.0, -target.height * 0.1, 0.0)
+                when (targetType) {
+                    EnemyType.BANDIT -> {
+                        damage += CombatBalance.BANDIT_STUFFED_BONUS_DAMAGE
+                        state.actionState = EnemyActionState.MOUTH_STUFFED_STUN
+                        state.stateRemainingTicks = CombatBalance.BANDIT_STUFFED_STUN_TICKS
+                        displayFacade.attachMochiCheeks(target, CombatBalance.BANDIT_STUFFED_STUN_TICKS.toInt(), sid)
+
+                        // 確定で強化用・盗品ボーナスをドロップ
+                        val targetWorld = target.world
+                        dropEnemyItem(targetWorld, target.location, skillService.createItem(ItemId.SCRAP, 1))
+                        val bonusItem = if (Random.nextBoolean()) ItemId.FIREWOOD else ItemId.SNOW_VEGETABLE
+                        dropEnemyItem(targetWorld, target.location, skillService.createItem(bonusItem, 1))
+
+                        targetWorld.spawnParticle(Particle.CLOUD, faceLoc, 16, 0.4, 0.3, 0.4, 0.06)
+                        targetWorld.spawnParticle(Particle.SNOWFLAKE, faceLoc, 14, 0.4, 0.3, 0.4, 0.08)
+                        targetWorld.playSound(faceLoc, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1.0f, 1.15f)
+                        targetWorld.playSound(faceLoc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.9f, 1.35f)
+                        shooter?.sendActionBar(
+                            mm.deserialize("<gold><bold>【餅詰まりクリティカル！】</bold></gold> <yellow>野盗が4秒スタン＆盗品ドロップ！</yellow>")
+                        )
+                    }
+                    EnemyType.SNOW_ONI -> {
+                        damage += CombatBalance.SNOW_ONI_CANCEL_BONUS_DAMAGE
+                        state.pendingOniSkill = null
+                        state.pendingOniTargetLoc = null
+                        state.actionState = EnemyActionState.MOUTH_STUFFED_STUN
+                        state.stateRemainingTicks = CombatBalance.SNOW_ONI_CANCEL_STUN_TICKS
+                        displayFacade.attachMochiCheeks(target, CombatBalance.SNOW_ONI_CANCEL_STUN_TICKS.toInt(), sid)
+
+                        val targetWorld = target.world
+                        targetWorld.spawnParticle(Particle.CLOUD, faceLoc, 28, 0.9, 0.6, 0.9, 0.1)
+                        targetWorld.spawnParticle(Particle.TOTEM_OF_UNDYING, faceLoc, 24, 0.9, 0.7, 0.9, 0.18)
+                        targetWorld.playSound(faceLoc, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1.0f, 0.85f)
+                        targetWorld.playSound(faceLoc, Sound.BLOCK_BELL_USE, 1.0f, 1.25f)
+                        hudService.pushToast(
+                            mm.deserialize("<gold><bold>雪鬼の口にお餅を詰めた！大技キャンセル！</bold></gold>"),
+                            ToastPriority.EVENT,
+                            80L
+                        )
+                        shooter?.sendActionBar(
+                            mm.deserialize("<gold><bold>【大技キャンセル！】</bold></gold> <aqua>雪鬼が2.5秒怯んだ！</aqua>")
+                        )
+                    }
+                    EnemyType.ONI_MINION -> Unit
+                }
+            }
+
+            if (ammoType == MochiAmmoType.ROASTED) {
+                val targetWorld = target.world
+                val fxLoc = target.location.clone().add(0.0, target.height * 0.5, 0.0)
+                targetWorld.spawnParticle(Particle.FLAME, fxLoc, 14, 0.35, 0.35, 0.35, 0.04)
+                targetWorld.spawnParticle(Particle.SMOKE, fxLoc, 10, 0.3, 0.3, 0.3, 0.03)
+                targetWorld.playSound(fxLoc, Sound.BLOCK_FIRE_EXTINGUISH, 0.75f, 1.3f)
+                target.fireTicks = maxOf(target.fireTicks, 40)
+                if (targetType == EnemyType.BANDIT) {
+                    val droppedMat = listOf(ItemId.SCRAP, ItemId.FIREWOOD, ItemId.SNOW_VEGETABLE).random()
+                    dropEnemyItem(targetWorld, target.location, skillService.createItem(droppedMat, 1))
+                }
+            }
+
             if (shooter != null) {
                 target.damage(damage, shooter)
+                kotatsuTrapService?.onEnemyDamagedByPlayer(target, damage)
             } else {
                 target.damage(damage)
             }
@@ -1055,8 +1414,6 @@ class CombatServiceImpl(
 
             if (!target.isDead && target.health > 0.0) {
                 val anchor = resolveGroundAnchor(target.location)
-                val sid = proj.persistentDataContainer.get(PdcKeys.SESSION_ID, PersistentDataType.STRING)
-                    ?: sessionService.sessionId
                 if (targetType == EnemyType.SNOW_ONI) {
                     if (displayFacade.canApplyMochiToBoss(target.uniqueId)) {
                         displayFacade.recordBossMochiApplied(target.uniqueId)
@@ -1093,6 +1450,7 @@ class CombatServiceImpl(
             world.playSound(impactLoc, Sound.ENTITY_GENERIC_EXPLODE, 0.45f, 1.35f)
 
             val hearthLoc = config.mapAnchors.hearth.toLocation(world)
+            kotatsuTrapService?.checkAndSmashByOniBoulder(impactLoc)
             if (impactLoc.distanceSquared(hearthLoc) <= 3.8 * 3.8) {
                 baseDefenseService.damageHearth(CombatBalance.SNOW_ONI_BOULDER_HEARTH_DAMAGE, "snow_oni_boulder")
             }
@@ -1136,6 +1494,9 @@ class CombatServiceImpl(
         event.drops.clear()
         event.droppedExp = 0
         enemyRuntimeStates.remove(entity.uniqueId)
+        kotatsuTrapService?.onEnemyRemoved(entity.uniqueId)
+        displayFacade.removeEnemyAlertPlate(entity.uniqueId)
+        displayFacade.removeMochiCheeks(entity.uniqueId)
 
         val loc = entity.location
         val world = loc.world ?: return
@@ -1143,23 +1504,23 @@ class CombatServiceImpl(
         when (type) {
             EnemyType.BANDIT -> {
                 val scrapCount = if (Random.nextDouble() < 0.5) 2 else 1
-                world.dropItemNaturally(loc, skillService.createItem(ItemId.SCRAP, scrapCount))
+                dropEnemyItem(world, loc, skillService.createItem(ItemId.SCRAP, scrapCount))
                 if (Random.nextDouble() < 0.65) {
-                    world.dropItemNaturally(loc, skillService.createItem(ItemId.FIREWOOD, 1))
+                    dropEnemyItem(world, loc, skillService.createItem(ItemId.FIREWOOD, 1))
                 }
                 if (Random.nextDouble() < 0.45) {
-                    world.dropItemNaturally(loc, skillService.createItem(ItemId.SNOW_VEGETABLE, 1))
+                    dropEnemyItem(world, loc, skillService.createItem(ItemId.SNOW_VEGETABLE, 1))
                 }
                 if (Random.nextDouble() < 0.30) {
-                    world.dropItemNaturally(loc, skillService.createItem(ItemId.FRESH_MOCHI, 2))
+                    dropEnemyItem(world, loc, skillService.createItem(ItemId.FRESH_MOCHI, 2))
                 }
             }
             EnemyType.ONI_MINION -> {
                 if (Random.nextDouble() < 0.50) {
-                    world.dropItemNaturally(loc, skillService.createItem(ItemId.FRESH_MOCHI, 2))
+                    dropEnemyItem(world, loc, skillService.createItem(ItemId.FRESH_MOCHI, 2))
                 }
                 if (Random.nextDouble() < 0.40) {
-                    world.dropItemNaturally(loc, skillService.createItem(ItemId.FIREWOOD, 1))
+                    dropEnemyItem(world, loc, skillService.createItem(ItemId.FIREWOOD, 1))
                 }
             }
             EnemyType.SNOW_ONI -> {

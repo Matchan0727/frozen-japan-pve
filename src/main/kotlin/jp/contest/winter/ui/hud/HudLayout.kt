@@ -45,7 +45,7 @@ object HudLayout {
     // ---- Sidebar: 右端常時スコアボード ----
     const val SIDEBAR_TITLE_MINI: String = "<gold><bold>【拠点状況】</bold></gold>"
     const val REPAIR_POOL_DISPLAY_CAP: Int = 50
-    const val SIDEBAR_LINE_COUNT: Int = 3
+    const val SIDEBAR_LINE_COUNT: Int = 4
 
     // ---- 共通スケジューラ周期 ----
     const val HUD_TICK_INTERVAL: Long = 5L

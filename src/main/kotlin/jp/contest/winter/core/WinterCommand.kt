@@ -1,6 +1,7 @@
 package jp.contest.winter.core
 
 import com.mojang.brigadier.Command
+import com.mojang.brigadier.LiteralMessage
 import com.mojang.brigadier.arguments.DoubleArgumentType
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
@@ -19,8 +20,12 @@ import jp.contest.winter.api.TimePreset
 import jp.contest.winter.api.ToastPriority
 import jp.contest.winter.api.WinterServices
 import jp.contest.winter.api.ZoneId
+import jp.contest.winter.combat.AllySummonService
+import jp.contest.winter.combat.AllyType
 import jp.contest.winter.combat.CombatServiceImpl
+import jp.contest.winter.combat.KotatsuTrapService
 import jp.contest.winter.cooking.NabeStationService
+import jp.contest.winter.resourcepack.ResourcePackService
 import jp.contest.winter.setup.MapConfigManager
 import jp.contest.winter.setup.SetupDialog
 import jp.contest.winter.setup.SetupWandController
@@ -53,7 +58,10 @@ object WinterCommand {
         mapConfigManager: MapConfigManager,
         setupWandController: SetupWandController,
         setupDialog: SetupDialog,
-        combatImpl: CombatServiceImpl
+        combatImpl: CombatServiceImpl,
+        resourcePackService: ResourcePackService,
+        kotatsuTrapService: KotatsuTrapService,
+        allySummonService: AllySummonService
     ) {
         val root = Commands.literal("winter")
             .then(
@@ -198,6 +206,75 @@ object WinterCommand {
                     .then(Commands.literal("oni_minion").executes { ctx -> debugSpawnEnemy(ctx, combatImpl, EnemyType.ONI_MINION) })
             )
             .then(
+                Commands.literal("trap")
+                    .then(
+                        Commands.literal("clear")
+                            .executes { ctx ->
+                                val count = kotatsuTrapService.clearAll()
+                                ctx.source.sender.sendMessage(
+                                    miniMessage.deserialize("<yellow>[Trap]</yellow> 設置中の魔性のこたつを一括撤去しました（撤去数: <white>$count</white>）。")
+                                )
+                                Command.SINGLE_SUCCESS
+                            }
+                    )
+            )
+            .then(
+                Commands.literal("summon")
+                    .then(
+                        Commands.literal("snowman")
+                            .executes { ctx ->
+                                val player = requirePlayer(ctx) ?: return@executes 0
+                                if (allySummonService.summon(AllyType.SNOWMAN, player.location, player) != null) {
+                                    Command.SINGLE_SUCCESS
+                                } else {
+                                    0
+                                }
+                            }
+                    )
+                    .then(
+                        Commands.literal("dog")
+                            .executes { ctx ->
+                                val player = requirePlayer(ctx) ?: return@executes 0
+                                if (allySummonService.summon(AllyType.DOG, player.location, player) != null) {
+                                    Command.SINGLE_SUCCESS
+                                } else {
+                                    0
+                                }
+                            }
+                    )
+                    .then(
+                        Commands.literal("clear")
+                            .executes { ctx ->
+                                val count = allySummonService.clearAll()
+                                ctx.source.sender.sendMessage(
+                                    miniMessage.deserialize("<yellow>[Summon]</yellow> 稼働中の味方NPCを一括解除しました（解除数: <white>$count</white>）。")
+                                )
+                                Command.SINGLE_SUCCESS
+                            }
+                    )
+                    .then(
+                        Commands.literal("extend")
+                            .executes { ctx ->
+                                val count = allySummonService.extendAllWarmth(60)
+                                ctx.source.sender.sendMessage(
+                                    miniMessage.deserialize("<green>[Summon]</green> 稼働中の味方 <white>${count}体</white> の温かさタイマーを +60秒 延長しました。")
+                                )
+                                Command.SINGLE_SUCCESS
+                            }
+                            .then(
+                                Commands.argument("seconds", IntegerArgumentType.integer(1, 300))
+                                    .executes { ctx ->
+                                        val sec = IntegerArgumentType.getInteger(ctx, "seconds")
+                                        val count = allySummonService.extendAllWarmth(sec)
+                                        ctx.source.sender.sendMessage(
+                                            miniMessage.deserialize("<green>[Summon]</green> 稼働中の味方 <white>${count}体</white> の温かさタイマーを +${sec}秒 延長しました。")
+                                        )
+                                        Command.SINGLE_SUCCESS
+                                    }
+                            )
+                    )
+            )
+            .then(
                 Commands.literal("combat")
                     .then(
                         Commands.literal("clear")
@@ -212,6 +289,19 @@ object WinterCommand {
                     .then(
                         Commands.literal("status")
                             .executes { ctx -> showCombatStatus(ctx, combatImpl) }
+                    )
+                    .then(
+                        Commands.literal("forceopen")
+                            .executes { ctx ->
+                                val player = requirePlayer(ctx) ?: return@executes 0
+                                val count = combatImpl.forceOpenNearbyEnemies(player.location)
+                                player.sendMessage(
+                                    miniMessage.deserialize(
+                                        "<yellow>[Combat]</yellow> 周囲の野盗／雪鬼 <white>${count}体</white> を強制的に 5 秒間 MOUTH_OPEN にしました。"
+                                    )
+                                )
+                                Command.SINGLE_SUCCESS
+                            }
                     )
             )
             .then(
@@ -405,6 +495,18 @@ object WinterCommand {
                 Commands.literal("give")
                     .then(
                         Commands.argument("itemId", StringArgumentType.word())
+                            .suggests { _, builder ->
+                                val input = builder.remainingLowerCase
+                                ItemId.entries.forEach { item ->
+                                    if (item.key.startsWith(input)) {
+                                        builder.suggest(item.key, LiteralMessage(item.displayName))
+                                    }
+                                }
+                                if ("yaminabe".startsWith(input)) {
+                                    builder.suggest("yaminabe", LiteralMessage("温かい闇鍋"))
+                                }
+                                builder.buildFuture()
+                            }
                             .executes { ctx -> giveCustomItem(ctx, skillImpl, 1) }
                             .then(
                                 Commands.argument("amount", IntegerArgumentType.integer(1, 64))
@@ -449,6 +551,7 @@ object WinterCommand {
                     .then(Commands.literal("base").executes { ctx -> openDialogWith(ctx) { dialogService.openBaseDashboard(it) } })
                     .then(Commands.literal("cold").executes { ctx -> openDialogWith(ctx) { dialogService.openColdDiagnosis(it) } })
                     .then(Commands.literal("recipe").executes { ctx -> openDialogWith(ctx) { dialogService.openRecipeCraft(it) } })
+                    .then(Commands.literal("ally").executes { ctx -> openDialogWith(ctx) { dialogService.openAllySummon(it) } })
                     .then(Commands.literal("sos").executes { ctx -> openDialogWith(ctx) { dialogService.openFrozenSos(it) } })
             )
             .then(
@@ -486,6 +589,115 @@ object WinterCommand {
             .then(
                 Commands.literal("lobby")
                     .executes { ctx -> openDialogWith(ctx) { dialogService.openLobby(it) } }
+            )
+            .then(
+                Commands.literal("rp")
+                    .then(
+                        Commands.literal("apply")
+                            .executes { ctx ->
+                                val p = requirePlayer(ctx) ?: return@executes 0
+                                val sent = resourcePackService.sendToPlayer(p)
+                                if (sent) {
+                                    p.sendMessage(miniMessage.deserialize("<aqua>[ResourcePack]</aqua> リソースパックの適用リクエストを送信しました。"))
+                                } else {
+                                    p.sendMessage(miniMessage.deserialize("<gray>[ResourcePack]</gray> 現在配信可能なリソースパックはありません。"))
+                                }
+                                Command.SINGLE_SUCCESS
+                            }
+                    )
+                    .then(
+                        Commands.literal("status")
+                            .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+                            .executes { ctx -> showResourcePackStatus(ctx, resourcePackService) }
+                    )
+                    .then(
+                        Commands.literal("reload")
+                            .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+                            .executes { ctx ->
+                                val sender = ctx.source.sender
+                                sender.sendMessage(miniMessage.deserialize("<yellow>[ResourcePack]</yellow> 設定を再読込し、SHA-1を確認しています..."))
+                                resourcePackService.reloadAsync(broadcastToOnline = true).thenAccept { result ->
+                                    val msg = buildString {
+                                        append("<green>[ResourcePack]</green> 再読込完了: ")
+                                        append("<white>有効 ${result.loadedCount}件</white>")
+                                        append(" / <gray>スキップ ${result.skippedCount}件</gray>")
+                                        if (result.removedPackIds.isNotEmpty()) {
+                                            append(" / <yellow>解除 ${result.removedPackIds.size}件</yellow>")
+                                        }
+                                        append(" / <aqua>配信対象 ${result.pushedPlayerCount}人</aqua>")
+                                        if (result.errors.isNotEmpty()) {
+                                            append("\n<red>エラー (${result.errors.size}件):</red>\n")
+                                            append(result.errors.joinToString("\n") { "<red>- $it</red>" })
+                                        }
+                                    }
+                                    sender.sendMessage(miniMessage.deserialize(msg))
+                                }
+                                Command.SINGLE_SUCCESS
+                            }
+                    )
+                    .then(
+                        Commands.literal("push")
+                            .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+                            .executes { ctx ->
+                                val count = resourcePackService.sendToAllOnline()
+                                ctx.source.sender.sendMessage(
+                                    miniMessage.deserialize("<aqua>[ResourcePack]</aqua> オンライン <white>${count}人</white> へ同時配信しました。")
+                                )
+                                Command.SINGLE_SUCCESS
+                            }
+                            .then(
+                                Commands.argument("player", StringArgumentType.word())
+                                    .executes { ctx ->
+                                        val arg = StringArgumentType.getString(ctx, "player")
+                                        if (arg == "*" || arg.equals("all", ignoreCase = true)) {
+                                            val count = resourcePackService.sendToAllOnline()
+                                            ctx.source.sender.sendMessage(
+                                                miniMessage.deserialize("<aqua>[ResourcePack]</aqua> オンライン <white>${count}人</white> へ同時配信しました。")
+                                            )
+                                            return@executes Command.SINGLE_SUCCESS
+                                        }
+                                        val target = resolveTargetPlayer(ctx, arg) ?: return@executes 0
+                                        val sent = resourcePackService.sendToPlayer(target)
+                                        val msg = if (sent) {
+                                            "<aqua>[ResourcePack]</aqua> <white>${target.name}</white> へ同時配信しました。"
+                                        } else {
+                                            "<gray>[ResourcePack]</gray> 配信可能な有効パックがありません。"
+                                        }
+                                        ctx.source.sender.sendMessage(miniMessage.deserialize(msg))
+                                        Command.SINGLE_SUCCESS
+                                    }
+                            )
+                    )
+                    .then(
+                        Commands.literal("clear")
+                            .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+                            .executes { ctx ->
+                                val count = resourcePackService.clearFromAllOnline()
+                                ctx.source.sender.sendMessage(
+                                    miniMessage.deserialize("<yellow>[ResourcePack]</yellow> オンライン <white>${count}人</white> から管理パックを解除しました。")
+                                )
+                                Command.SINGLE_SUCCESS
+                            }
+                            .then(
+                                Commands.argument("player", StringArgumentType.word())
+                                    .executes { ctx ->
+                                        val arg = StringArgumentType.getString(ctx, "player")
+                                        if (arg == "*" || arg.equals("all", ignoreCase = true)) {
+                                            val count = resourcePackService.clearFromAllOnline()
+                                            ctx.source.sender.sendMessage(
+                                                miniMessage.deserialize("<yellow>[ResourcePack]</yellow> オンライン <white>${count}人</white> から管理パックを解除しました。")
+                                            )
+                                            return@executes Command.SINGLE_SUCCESS
+                                        }
+                                        val target = resolveTargetPlayer(ctx, arg) ?: return@executes 0
+                                        val removed = resourcePackService.clearFromPlayer(target)
+                                        ctx.source.sender.sendMessage(
+                                            miniMessage.deserialize("<yellow>[ResourcePack]</yellow> <white>${target.name}</white> から管理パック ${removed}件 を解除しました。")
+                                        )
+                                        Command.SINGLE_SUCCESS
+                                    }
+                            )
+                    )
             )
             .then(
                 Commands.literal("setup")
@@ -873,6 +1085,42 @@ object WinterCommand {
         ctx.source.sender.sendMessage(
             miniMessage.deserialize("<green>トースト通知を送信:</green> <gray>[${priority.name}]</gray> $raw")
         )
+        return Command.SINGLE_SUCCESS
+    }
+
+    private fun showResourcePackStatus(
+        ctx: CommandContext<CommandSourceStack>,
+        resourcePackService: ResourcePackService
+    ): Int {
+        val snap = resourcePackService.getStatusSnapshot()
+        val enabledText = if (snap.enabled) "<green>有効</green>" else "<gray>無効</gray>"
+        val joinText = if (snap.sendOnJoin) "<green>ON</green>" else "<gray>OFF</gray>"
+        val replaceText = if (snap.replaceExisting) "<yellow>置換</yellow>" else "<green>追加</green>"
+        val requiredText = if (snap.required) "<red>必須</red>" else "<gray>任意</gray>"
+        val reloadText = if (snap.isReloading) " <yellow>(再読込中)</yellow>" else ""
+
+        val sb = StringBuilder()
+        sb.append("<gold><bold>[リソースパック配信ステータス]</bold></gold>$reloadText\n")
+        sb.append("<gray>配信:</gray> $enabledText / <gray>参加時:</gray> $joinText / <gray>方式:</gray> $replaceText / <gray>適用:</gray> $requiredText\n")
+        sb.append("<gray>有効パック (${snap.activePacks.size}件):</gray>\n")
+        if (snap.activePacks.isEmpty()) {
+            sb.append("  <gray>なし（config/resourcepacks.yml を設定し /winter rp reload）</gray>")
+        } else {
+            snap.activePacks.forEachIndexed { idx, pack ->
+                sb.append("  <white>${idx + 1}. ${pack.id}</white> ")
+                sb.append("<gray>[${pack.sha1.take(8)} / ${pack.hashSource.label}]</gray> ")
+                sb.append("<aqua>${pack.uri}</aqua>\n")
+            }
+        }
+        if (snap.statusCounts.isNotEmpty()) {
+            val summary = snap.statusCounts.entries.joinToString(", ") { "${it.key.name}:${it.value}" }
+            sb.append("<gray>クライアント応答:</gray> <white>$summary</white>\n")
+        }
+        if (snap.lastErrors.isNotEmpty()) {
+            sb.append("<red>直近エラー (${snap.lastErrors.size}件):</red>\n")
+            snap.lastErrors.forEach { sb.append("  <red>- $it</red>\n") }
+        }
+        ctx.source.sender.sendMessage(miniMessage.deserialize(sb.toString().trimEnd()))
         return Command.SINGLE_SUCCESS
     }
 }

@@ -79,6 +79,28 @@ object RecipeMatcher {
             ext.entry.requiredSkill == SkillId.COOKING && ext.entry.ingredients == counts
         }
     }
+
+    /**
+     * 既存設定ファイルから読み込んだレシピ一覧に、JAR同梱の標準レシピのうち未定義のものを補完する。
+     * 既存レシピの設定（必要レベル・素材等）は優先して維持する。
+     */
+    fun mergeMissingDefaultRecipes(
+        loaded: List<ExtendedRecipeEntry>,
+        defaults: List<ExtendedRecipeEntry>
+    ): Pair<List<ExtendedRecipeEntry>, List<String>> {
+        val merged = loaded.toMutableList()
+        val existingKeys = loaded.map { it.entry.requiredSkill to it.entry.id.lowercase() }.toMutableSet()
+        val addedIds = mutableListOf<String>()
+
+        for (def in defaults) {
+            val key = def.entry.requiredSkill to def.entry.id.lowercase()
+            if (existingKeys.add(key)) {
+                merged.add(def)
+                addedIds.add(def.entry.id)
+            }
+        }
+        return merged to addedIds
+    }
 }
 
 /**

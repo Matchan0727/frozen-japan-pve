@@ -52,8 +52,25 @@ class SkillServiceImpl(
     fun loadRecipes() {
         extendedRecipes.clear()
         val yaml = loadRecipesYaml()
-        parseRecipeSection(yaml.getMapList("cooking-recipes"), SkillId.COOKING)
-        parseRecipeSection(yaml.getMapList("tech-recipes"), SkillId.TECH)
+        val loaded = mutableListOf<ExtendedRecipeEntry>()
+        parseRecipeSection(yaml.getMapList("cooking-recipes"), SkillId.COOKING, loaded)
+        parseRecipeSection(yaml.getMapList("tech-recipes"), SkillId.TECH, loaded)
+
+        val bundledYaml = loadBundledRecipesYaml()
+        if (bundledYaml != null) {
+            val defaults = mutableListOf<ExtendedRecipeEntry>()
+            parseRecipeSection(bundledYaml.getMapList("cooking-recipes"), SkillId.COOKING, defaults)
+            parseRecipeSection(bundledYaml.getMapList("tech-recipes"), SkillId.TECH, defaults)
+            val (merged, addedIds) = RecipeMatcher.mergeMissingDefaultRecipes(loaded, defaults)
+            extendedRecipes.addAll(merged)
+            if (addedIds.isNotEmpty()) {
+                plugin.logger.info(
+                    "[SkillService] 既存 config/recipes.yml に未定義の標準レシピを補完しました: ${addedIds.joinToString(", ")}"
+                )
+            }
+        } else {
+            extendedRecipes.addAll(loaded)
+        }
 
         if (extendedRecipes.isEmpty()) {
             loadFallbackRecipes()
@@ -129,7 +146,7 @@ class SkillServiceImpl(
     fun resolveNabeIngredient(stack: ItemStack?): ItemId? {
         if (stack == null || stack.type.isAir) return null
         val custom = identifyItem(stack)
-        if (custom == ItemId.SNOW_VEGETABLE || custom == ItemId.FIREWOOD || custom == ItemId.SCRAP) {
+        if (custom == ItemId.SNOW_VEGETABLE || custom == ItemId.FIREWOOD || custom == ItemId.SCRAP || custom == ItemId.FRESH_MOCHI) {
             return custom
         }
         return when (stack.type) {
@@ -232,7 +249,11 @@ class SkillServiceImpl(
         progressMap.clear()
     }
 
-    private fun parseRecipeSection(entries: List<Map<*, *>>, skillId: SkillId) {
+    private fun parseRecipeSection(
+        entries: List<Map<*, *>>,
+        skillId: SkillId,
+        target: MutableList<ExtendedRecipeEntry>
+    ) {
         for (raw in entries) {
             val id = raw["id"]?.toString()?.takeIf { it.isNotBlank() } ?: continue
             val resultKey = raw["result-item"]?.toString()?.trim()?.uppercase() ?: continue
@@ -252,7 +273,7 @@ class SkillServiceImpl(
                 }
             }
 
-            extendedRecipes.add(
+            target.add(
                 ExtendedRecipeEntry(
                     entry = RecipeEntry(
                         id = id,
@@ -267,6 +288,11 @@ class SkillServiceImpl(
                 )
             )
         }
+    }
+
+    private fun loadBundledRecipesYaml(): YamlConfiguration? {
+        val stream = plugin.getResource(RECIPES_RESOURCE_PATH) ?: return null
+        return InputStreamReader(stream, StandardCharsets.UTF_8).use { YamlConfiguration.loadConfiguration(it) }
     }
 
     private fun loadRecipesYaml(): YamlConfiguration {
@@ -306,6 +332,42 @@ class SkillServiceImpl(
                 ExtendedRecipeEntry(
                     RecipeEntry("mochi_launcher", ItemId.MOCHI_LAUNCHER, 1, SkillId.TECH, 2, mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 4), "お餅ランチャー"),
                     70
+                ),
+                ExtendedRecipeEntry(
+                    RecipeEntry(
+                        "kotatsu_trap",
+                        ItemId.KOTATSU_TRAP,
+                        1,
+                        SkillId.TECH,
+                        2,
+                        mapOf(ItemId.FIREWOOD to 3, ItemId.SCRAP to 2, ItemId.WINTER_COAT_T1 to 1),
+                        "橋や門前に設置し、野盗・子分を誘引して寝落ちさせる罠（周囲に微弱な暖気）"
+                    ),
+                    65
+                ),
+                ExtendedRecipeEntry(
+                    RecipeEntry(
+                        "karakuri_snowman_kit",
+                        ItemId.KARAKURI_SNOWMAN_KIT,
+                        1,
+                        SkillId.TECH,
+                        1,
+                        mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 3, ItemId.FRESH_MOCHI to 2),
+                        "橋や門前に設置する固定お餅砲台（同時上限2体・足止め専用）"
+                    ),
+                    55
+                ),
+                ExtendedRecipeEntry(
+                    RecipeEntry(
+                        "rescue_dog_whistle",
+                        ItemId.RESCUE_DOG_WHISTLE,
+                        1,
+                        SkillId.TECH,
+                        1,
+                        mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 2, ItemId.SNOW_VEGETABLE to 2),
+                        "氷漬け救助・資材回収・索敵吠えを行う救助犬を召喚（同時上限1体）"
+                    ),
+                    55
                 )
             )
         )

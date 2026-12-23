@@ -37,6 +37,18 @@ class SkillAndRecipeLogicTest {
         ),
         ExtendedRecipeEntry(
             RecipeEntry(
+                id = "roasted_mochi",
+                resultItem = ItemId.ROASTED_MOCHI,
+                resultAmount = 6,
+                requiredSkill = SkillId.COOKING,
+                requiredLevel = 1,
+                ingredients = mapOf(ItemId.FRESH_MOCHI to 1, ItemId.FIREWOOD to 1),
+                description = "焼き餅弾"
+            ),
+            expReward = 45
+        ),
+        ExtendedRecipeEntry(
+            RecipeEntry(
                 id = "mochi_launcher",
                 resultItem = ItemId.MOCHI_LAUNCHER,
                 resultAmount = 1,
@@ -117,5 +129,56 @@ class SkillAndRecipeLogicTest {
                 launcher
             )
         )
+    }
+
+    @Test
+    fun `roasted mochi cooking recipe matches fresh mochi and firewood`() {
+        val matched = RecipeMatcher.matchCookingRecipe(
+            listOf(ItemId.FIREWOOD, ItemId.FRESH_MOCHI),
+            sampleRecipes
+        )
+        assertNotNull(matched)
+        assertEquals("roasted_mochi", matched?.entry?.id)
+        assertEquals(ItemId.ROASTED_MOCHI, matched?.entry?.resultItem)
+    }
+
+    @Test
+    fun `merge missing default recipes appends kotatsu trap and keeps existing overrides`() {
+        val customLauncher = ExtendedRecipeEntry(
+            RecipeEntry(
+                id = "mochi_launcher",
+                resultItem = ItemId.MOCHI_LAUNCHER,
+                resultAmount = 1,
+                requiredSkill = SkillId.TECH,
+                requiredLevel = 3,
+                ingredients = mapOf(ItemId.FIREWOOD to 4, ItemId.SCRAP to 6),
+                description = "カスタムお餅ランチャー"
+            ),
+            expReward = 120
+        )
+        val kotatsuDefault = ExtendedRecipeEntry(
+            RecipeEntry(
+                id = "kotatsu_trap",
+                resultItem = ItemId.KOTATSU_TRAP,
+                resultAmount = 1,
+                requiredSkill = SkillId.TECH,
+                requiredLevel = 2,
+                ingredients = mapOf(ItemId.FIREWOOD to 3, ItemId.SCRAP to 2, ItemId.WINTER_COAT_T1 to 1),
+                description = "魔性のこたつ"
+            ),
+            expReward = 65
+        )
+        val (merged, addedIds) = RecipeMatcher.mergeMissingDefaultRecipes(
+            loaded = listOf(customLauncher),
+            defaults = listOf(
+                sampleRecipes.first { it.entry.id == "mochi_launcher" },
+                kotatsuDefault
+            )
+        )
+
+        assertEquals(listOf("kotatsu_trap"), addedIds)
+        assertEquals(2, merged.size)
+        assertEquals(3, merged.first { it.entry.id == "mochi_launcher" }.entry.requiredLevel)
+        assertEquals(ItemId.KOTATSU_TRAP, merged.first { it.entry.id == "kotatsu_trap" }.entry.resultItem)
     }
 }

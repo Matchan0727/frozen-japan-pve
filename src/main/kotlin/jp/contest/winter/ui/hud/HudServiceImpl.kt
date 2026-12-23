@@ -54,7 +54,8 @@ class HudServiceImpl(
     private val baseDefenseProvider: () -> BaseDefenseService,
     private val temperatureProvider: () -> TemperatureService,
     private val weaponRegistry: WeaponRegistry,
-    private val skillService: SkillService
+    private val skillService: SkillService,
+    private val allyCountProvider: () -> Pair<Int, Int> = { 0 to 0 }
 ) : HudService, Listener {
 
     private val config: GameConfig get() = configProvider()
@@ -432,13 +433,21 @@ class HudServiceImpl(
             "<gray>◆</gray> <white>就寝状況 ${sleep.sleepingCount}/${sleep.requiredCount}人</white>"
         }
 
+        val (snowCount, dogCount) = allyCountProvider()
         val lines = listOf(
+            "<gray>◆</gray> <white>味方稼働：</white><aqua>雪だるま ${snowCount}/2</aqua><gray>・</gray><gold>犬 ${dogCount}/1</gold>",
             "<gray>◆</gray> <white>修復資材 ${pool}/${HudLayout.REPAIR_POOL_DISPLAY_CAP}</white> <gray>(破損:${broken})</gray>",
             sleepLine,
             "<gold>★</gold> <yellow>目標：${stageObjectiveText(stage)}</yellow>"
         )
 
         if (lines == state.lastSidebarKeys) return
+        val prevSize = state.lastSidebarKeys.size
+        if (prevSize > lines.size) {
+            for (idx in lines.size until prevSize) {
+                state.scoreboard.resetScores("line_$idx")
+            }
+        }
         state.lastSidebarKeys = lines
 
         lines.forEachIndexed { idx, miniText ->
@@ -470,7 +479,10 @@ class HudServiceImpl(
         }
         val mochiCount = player.inventory.contents
             .filterNotNull()
-            .filter { skillService.identifyItem(it) == ItemId.FRESH_MOCHI }
+            .filter {
+                val id = skillService.identifyItem(it)
+                id == ItemId.FRESH_MOCHI || id == ItemId.ROASTED_MOCHI
+            }
             .sumOf { it.amount }
         return MochiHudSnapshot(
             ammo = mochiCount,

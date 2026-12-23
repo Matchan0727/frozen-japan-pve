@@ -193,6 +193,145 @@ class CombatAndMochiLogicTest {
         assertFalse(CombatLogic.isFriendlyEnemyPair(null, null))
     }
 
+    @Test
+    fun `mouth stuff crit requires open mouth player shooter frontal direction and head height`() {
+        val entityY = 64.0
+        val entityHeight = 2.0
+        val headHitY = entityY + entityHeight * 0.70 // >= 0.58 * 2.0
+        val footHitY = entityY + entityHeight * 0.25 // < 0.58 * 2.0
+
+        // 正面頭部・開口中・PLAYER 弾 -> 成立
+        assertTrue(
+            CombatLogic.isMouthStuffCritHit(
+                isMouthOpen = true,
+                shooterType = MochiShooterType.PLAYER,
+                hitY = headHitY,
+                entityY = entityY,
+                entityHeight = entityHeight,
+                entityLookX = 0.0,
+                entityLookZ = 1.0,
+                projectileVelX = 0.0,
+                projectileVelZ = -1.5
+            )
+        )
+
+        // 背後からの命中 -> 不成立
+        assertFalse(
+            CombatLogic.isMouthStuffCritHit(
+                isMouthOpen = true,
+                shooterType = MochiShooterType.PLAYER,
+                hitY = headHitY,
+                entityY = entityY,
+                entityHeight = entityHeight,
+                entityLookX = 0.0,
+                entityLookZ = 1.0,
+                projectileVelX = 0.0,
+                projectileVelZ = 1.5
+            )
+        )
+
+        // 足元への命中 -> 不成立
+        assertFalse(
+            CombatLogic.isMouthStuffCritHit(
+                isMouthOpen = true,
+                shooterType = MochiShooterType.PLAYER,
+                hitY = footHitY,
+                entityY = entityY,
+                entityHeight = entityHeight,
+                entityLookX = 0.0,
+                entityLookZ = 1.0,
+                projectileVelX = 0.0,
+                projectileVelZ = -1.5
+            )
+        )
+
+        // ALLY_TURRET 弾 -> 不成立
+        assertFalse(
+            CombatLogic.isMouthStuffCritHit(
+                isMouthOpen = true,
+                shooterType = MochiShooterType.ALLY_TURRET,
+                hitY = headHitY,
+                entityY = entityY,
+                entityHeight = entityHeight,
+                entityLookX = 0.0,
+                entityLookZ = 1.0,
+                projectileVelX = 0.0,
+                projectileVelZ = -1.5
+            )
+        )
+
+        // 開口中でない -> 不成立
+        assertFalse(
+            CombatLogic.isMouthStuffCritHit(
+                isMouthOpen = false,
+                shooterType = MochiShooterType.PLAYER,
+                hitY = headHitY,
+                entityY = entityY,
+                entityHeight = entityHeight,
+                entityLookX = 0.0,
+                entityLookZ = 1.0,
+                projectileVelX = 0.0,
+                projectileVelZ = -1.5
+            )
+        )
+
+        // ゼロ速度 / NaN ガード -> 不成立
+        assertFalse(
+            CombatLogic.isMouthStuffCritHit(
+                isMouthOpen = true,
+                shooterType = MochiShooterType.PLAYER,
+                hitY = headHitY,
+                entityY = entityY,
+                entityHeight = entityHeight,
+                entityLookX = 0.0,
+                entityLookZ = 1.0,
+                projectileVelX = 0.0,
+                projectileVelZ = 0.0
+            )
+        )
+        assertFalse(
+            CombatLogic.isMouthStuffCritHit(
+                isMouthOpen = true,
+                shooterType = MochiShooterType.PLAYER,
+                hitY = Double.NaN,
+                entityY = entityY,
+                entityHeight = entityHeight,
+                entityLookX = 0.0,
+                entityLookZ = 1.0,
+                projectileVelX = 0.0,
+                projectileVelZ = -1.5
+            )
+        )
+    }
+
+    @Test
+    fun `select mochi ammo respects priority fallback creative and empty states`() {
+        assertEquals(
+            MochiAmmoSelection(AmmoCheckResult.FIRE_CONSUME_ONE, MochiAmmoType.ROASTED),
+            CombatLogic.selectMochiAmmo(isCreative = false, preferRoasted = true, roastedCount = 3, freshCount = 5)
+        )
+        assertEquals(
+            MochiAmmoSelection(AmmoCheckResult.FIRE_CONSUME_ONE, MochiAmmoType.FRESH),
+            CombatLogic.selectMochiAmmo(isCreative = false, preferRoasted = true, roastedCount = 0, freshCount = 5)
+        )
+        assertEquals(
+            MochiAmmoSelection(AmmoCheckResult.FIRE_CONSUME_ONE, MochiAmmoType.FRESH),
+            CombatLogic.selectMochiAmmo(isCreative = false, preferRoasted = false, roastedCount = 3, freshCount = 5)
+        )
+        assertEquals(
+            MochiAmmoSelection(AmmoCheckResult.FIRE_CONSUME_ONE, MochiAmmoType.ROASTED),
+            CombatLogic.selectMochiAmmo(isCreative = false, preferRoasted = false, roastedCount = 3, freshCount = 0)
+        )
+        assertEquals(
+            MochiAmmoSelection(AmmoCheckResult.FIRE_NO_CONSUME, MochiAmmoType.ROASTED),
+            CombatLogic.selectMochiAmmo(isCreative = true, preferRoasted = true, roastedCount = 0, freshCount = 0)
+        )
+        assertEquals(
+            MochiAmmoSelection(AmmoCheckResult.OUT_OF_AMMO, null),
+            CombatLogic.selectMochiAmmo(isCreative = false, preferRoasted = true, roastedCount = 0, freshCount = 0)
+        )
+    }
+
     private fun assertFiniteTransform(tf: jp.contest.winter.display.MochiTransformData) {
         assertTrue(tf.translation.x.isFinite() && tf.translation.y.isFinite() && tf.translation.z.isFinite())
         assertTrue(tf.leftRotation.x.isFinite() && tf.leftRotation.y.isFinite() && tf.leftRotation.z.isFinite() && tf.leftRotation.w.isFinite())

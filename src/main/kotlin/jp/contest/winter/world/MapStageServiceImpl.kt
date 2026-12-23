@@ -197,6 +197,24 @@ class MapStageServiceImpl(
         forceLoadedChunks.clear()
     }
 
+    fun clearWeather(world: World) {
+        world.setStorm(false)
+        world.isThundering = false
+        world.clearWeatherDuration = 20 * 600
+    }
+
+    fun clearAllWorldsWeather() {
+        val worlds = linkedSetOf<World>()
+        SeasonStage.entries.forEach { stage ->
+            getDedicatedWorld(stage)?.let { worlds.add(it) }
+        }
+        Bukkit.getOnlinePlayers().forEach { worlds.add(it.world) }
+        if (worlds.isEmpty()) {
+            worlds.addAll(Bukkit.getWorlds())
+        }
+        worlds.forEach { clearWeather(it) }
+    }
+
     fun applyWorldEnvironment(world: World, stage: SeasonStage) {
         world.setGameRule(GameRules.ADVANCE_TIME, false)
         world.setGameRule(GameRules.ADVANCE_WEATHER, false)
@@ -210,8 +228,7 @@ class MapStageServiceImpl(
             stopCherryParticles()
         } else {
             world.time = 1000L
-            world.setStorm(false)
-            world.clearWeatherDuration = 20 * 600
+            clearWeather(world)
             startCherryParticles(world)
         }
     }

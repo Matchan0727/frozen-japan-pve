@@ -2,8 +2,11 @@ package jp.contest.winter.combat
 
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.EnemyType
+import jp.contest.winter.api.ItemId
+import jp.contest.winter.api.PdcKeys
 import jp.contest.winter.api.PlayerScalingConfig
 import jp.contest.winter.api.SeasonStage
+import org.bukkit.NamespacedKey
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -17,6 +20,8 @@ object CombatBalance {
     const val MOCHI_PROJECTILE_SPEED: Double = 1.65
     const val MOCHI_DAMAGE_NORMAL: Double = 5.0
     const val MOCHI_DAMAGE_BOSS: Double = 6.0
+    const val ROASTED_MOCHI_DAMAGE_NORMAL: Double = 8.0
+    const val ROASTED_MOCHI_DAMAGE_BOSS: Double = 12.0
     const val DRY_FIRE_MESSAGE_COOLDOWN_MILLIS: Long = 1_200L
 
     // ---- AI 共有スケジューラ ----
@@ -50,9 +55,58 @@ object CombatBalance {
     const val SNOW_ONI_BOULDER_BODY_TEMP_DROP: Double = 18.0
     const val SNOW_ONI_SUMMON_COOLDOWN_TICKS: Long = 220L
 
+    // ---- 開口予備動作・餅詰まりクリティカル・大技キャンセル ----
+    const val BANDIT_MOUTH_OPEN_INTERVAL_MIN_TICKS: Long = 200L
+    const val BANDIT_MOUTH_OPEN_INTERVAL_MAX_TICKS: Long = 280L
+    const val BANDIT_MOUTH_OPEN_DURATION_TICKS: Long = 50L
+    const val BANDIT_STUFFED_STUN_TICKS: Long = 80L
+    const val BANDIT_STUFFED_BONUS_DAMAGE: Double = 10.0
+    const val SNOW_ONI_WINDUP_DURATION_TICKS: Long = 50L
+    const val SNOW_ONI_CANCEL_STUN_TICKS: Long = 50L
+    const val SNOW_ONI_CANCEL_BONUS_DAMAGE: Double = 16.0
+    const val FORCE_OPEN_DURATION_TICKS: Long = 100L
+    const val HEAD_HIT_HEIGHT_RATIO: Double = 0.58
+    const val FRONT_HIT_DOT_THRESHOLD: Double = 0.15
+
     // ---- 飛び道具識別PDC値 ----
     const val PROJECTILE_MOCHI: String = "mochi_shot"
     const val PROJECTILE_ONI_BOULDER: String = "oni_snow_boulder"
+    val KEY_MOCHI_SHOOTER_TYPE: NamespacedKey = NamespacedKey(PdcKeys.NAMESPACE, "winter_mochi_shooter_type")
+    val KEY_MOCHI_AMMO_TYPE: NamespacedKey = NamespacedKey(PdcKeys.NAMESPACE, "winter_mochi_ammo_type")
+    val KEY_ENEMY_DROP: NamespacedKey = NamespacedKey(PdcKeys.NAMESPACE, "winter_enemy_drop")
+}
+
+/**
+ * お餅弾の射撃主体区分。プレイヤー手動射撃のみ餅詰まりクリティカルを発動可能。
+ */
+enum class MochiShooterType {
+    PLAYER,
+    ALLY_TURRET
+}
+
+/**
+ * お餅ランチャーの弾種区分。
+ */
+enum class MochiAmmoType(val itemId: ItemId) {
+    FRESH(ItemId.FRESH_MOCHI),
+    ROASTED(ItemId.ROASTED_MOCHI)
+}
+
+/**
+ * 敵のアクション状態。
+ */
+enum class EnemyActionState {
+    NORMAL,
+    MOUTH_OPEN,
+    MOUTH_STUFFED_STUN
+}
+
+/**
+ * 雪鬼の予備動作付き大技種別。
+ */
+enum class SnowOniWindupSkill {
+    BOULDER,
+    SUMMON
 }
 
 /**
@@ -63,6 +117,14 @@ enum class AmmoCheckResult {
     FIRE_CONSUME_ONE,
     OUT_OF_AMMO
 }
+
+/**
+ * 弾種優先度を加味したお餅弾選択結果。
+ */
+data class MochiAmmoSelection(
+    val check: AmmoCheckResult,
+    val ammoType: MochiAmmoType?
+)
 
 /**
  * ステージ・経過時間・参加人数に応じた湧き制御プラン。
@@ -151,6 +213,73 @@ object CombatLogic {
         isCreative -> AmmoCheckResult.FIRE_NO_CONSUME
         inventoryAmmoCount > 0 -> AmmoCheckResult.FIRE_CONSUME_ONE
         else -> AmmoCheckResult.OUT_OF_AMMO
+    }
+
+    /**
+     * 優先弾種と所持数から実際に発射するお餅弾を決定する。
+     */
+    fun selectMochiAmmo(
+        isCreative: Boolean,
+        preferRoasted: Boolean,
+        roastedCount: Int,
+        freshCount: Int
+    ): MochiAmmoSelection {
+        if (isCreative) {
+            return MochiAmmoSelection(
+                check = AmmoCheckResult.FIRE_NO_CONSUME,
+                ammoType = if (preferRoasted) MochiAmmoType.ROASTED else MochiAmmoType.FRESH
+            )
+        }
+        return if (preferRoasted) {
+            when {
+                roastedCount > 0 -> MochiAmmoSelection(AmmoCheckResult.FIRE_CONSUME_ONE, MochiAmmoType.ROASTED)
+                freshCount > 0 -> MochiAmmoSelection(AmmoCheckResult.FIRE_CONSUME_ONE, MochiAmmoType.FRESH)
+                else -> MochiAmmoSelection(AmmoCheckResult.OUT_OF_AMMO, null)
+            }
+        } else {
+            when {
+                freshCount > 0 -> MochiAmmoSelection(AmmoCheckResult.FIRE_CONSUME_ONE, MochiAmmoType.FRESH)
+                roastedCount > 0 -> MochiAmmoSelection(AmmoCheckResult.FIRE_CONSUME_ONE, MochiAmmoType.ROASTED)
+                else -> MochiAmmoSelection(AmmoCheckResult.OUT_OF_AMMO, null)
+            }
+        }
+    }
+
+    /**
+     * 餅詰まりクリティカル（プレイヤー手動射撃・MOUTH_OPEN中・正面・頭部付近）を判定する。
+     */
+    fun isMouthStuffCritHit(
+        isMouthOpen: Boolean,
+        shooterType: MochiShooterType,
+        hitY: Double,
+        entityY: Double,
+        entityHeight: Double,
+        entityLookX: Double,
+        entityLookZ: Double,
+        projectileVelX: Double,
+        projectileVelZ: Double
+    ): Boolean {
+        if (!isMouthOpen) return false
+        if (shooterType != MochiShooterType.PLAYER) return false
+        if (!hitY.isFinite() || !entityY.isFinite() || !entityHeight.isFinite() || entityHeight <= 0.0) return false
+        if (!entityLookX.isFinite() || !entityLookZ.isFinite() || !projectileVelX.isFinite() || !projectileVelZ.isFinite()) {
+            return false
+        }
+        if (hitY < entityY + entityHeight * CombatBalance.HEAD_HIT_HEIGHT_RATIO) return false
+
+        val lookLen = sqrt(entityLookX * entityLookX + entityLookZ * entityLookZ)
+        val velLen = sqrt(projectileVelX * projectileVelX + projectileVelZ * projectileVelZ)
+        if (!lookLen.isFinite() || !velLen.isFinite() || lookLen < 1.0e-6 || velLen < 1.0e-6) {
+            return false
+        }
+
+        val lx = entityLookX / lookLen
+        val lz = entityLookZ / lookLen
+        val vx = projectileVelX / velLen
+        val vz = projectileVelZ / velLen
+        // 弾の飛来方向が敵の視線と逆向き（正面から飛び込む）であれば内積は負、符号反転して判定する。
+        val frontalDot = -(lx * vx + lz * vz)
+        return frontalDot >= CombatBalance.FRONT_HIT_DOT_THRESHOLD
     }
 
     fun computeBaseEnemyHp(type: EnemyType): Double = when (type) {

@@ -46,10 +46,14 @@ object ItemFactory {
             ItemId.AMAZAKE -> "<light_purple>"
             ItemId.SUPREME_NABE -> "<red><bold>"
             ItemId.FRESH_MOCHI -> "<white>"
+            ItemId.ROASTED_MOCHI -> "<gold><bold>"
             ItemId.MOCHI_LAUNCHER -> "<aqua><bold>"
             ItemId.WINTER_COAT_T1 -> "<aqua>"
             ItemId.WINTER_COAT_T2 -> "<blue><bold>"
             ItemId.REPAIR_KIT -> "<green>"
+            ItemId.KOTATSU_TRAP -> "<red><bold>"
+            ItemId.KARAKURI_SNOWMAN_KIT -> "<aqua><bold>"
+            ItemId.RESCUE_DOG_WHISTLE -> "<gold><bold>"
         }
 
         val closeTag = if (nameColor.contains("<bold>")) "</bold></${nameColor.substringAfter('<').substringBefore('>')}>" else "</${nameColor.substringAfter('<').substringBefore('>')}>"
@@ -121,8 +125,20 @@ object ItemFactory {
                 stack.setData(DataComponentTypes.UNBREAKABLE)
                 stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
             }
+            ItemId.ROASTED_MOCHI -> {
+                stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
+            }
             ItemId.MOCHI_LAUNCHER -> {
                 stack.setData(DataComponentTypes.UNBREAKABLE)
+                stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
+            }
+            ItemId.KOTATSU_TRAP -> {
+                stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
+            }
+            ItemId.KARAKURI_SNOWMAN_KIT -> {
+                stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
+            }
+            ItemId.RESCUE_DOG_WHISTLE -> {
                 stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
             }
             else -> Unit
@@ -231,9 +247,14 @@ object ItemFactory {
             ItemId.FRESH_MOCHI -> listOf(
                 "<gray>お餅ランチャーの弾薬</gray>"
             )
+            ItemId.ROASTED_MOCHI -> listOf(
+                "<gold>熱々の焼き餅弾（上位弾薬）</gold>",
+                "<gray>命中時: 追加ダメージ・野盗から資材1個確定ドロップ・雪鬼に高火力</gray>",
+                "<gray>ランチャーでスニーク右クリックすると弾種を切替できます</gray>"
+            )
             ItemId.MOCHI_LAUNCHER -> listOf(
                 "<aqua>つきたて餅を射出する防衛兵器</aqua>",
-                "<gray>弾薬: つきたて餅</gray>"
+                "<gray>弾薬: つきたて餅 / 焼き餅弾 (スニーク右クリックで切替)</gray>"
             )
             ItemId.WINTER_COAT_T1 -> listOf(
                 "<aqua>胴体装備時: 耐寒 +8℃</aqua>",
@@ -245,6 +266,23 @@ object ItemFactory {
             )
             ItemId.REPAIR_KIT -> listOf(
                 "<green>修復資材置き場に納品: +5 ポイント</green>"
+            )
+            ItemId.KOTATSU_TRAP -> listOf(
+                "<red>地面を右クリックで設置（チーム上限 3台）</red>",
+                "<yellow>野盗・雪鬼の子分を誘引し、最大3体まで寝落ち拘束</yellow>",
+                "<aqua>周囲のプレイヤーに微弱な暖気ボーナス (+4℃)</aqua>",
+                "<gray>※雪鬼には無効（接触すると一撃で破壊される）</gray>"
+            )
+            ItemId.KARAKURI_SNOWMAN_KIT -> listOf(
+                "<aqua>右クリックで固定お餅砲台を設置（同時上限 2体）</aqua>",
+                "<gray>射程15m内の最も拠点に近い敵へ伸びる餅弾を発射</gray>",
+                "<yellow>温かい料理・飲み物を右クリックで差し入れて延長可</yellow>",
+                "<gray>※自動砲台の餅弾は足止め専用（餅詰まりは発動しません）</gray>"
+            )
+            ItemId.RESCUE_DOG_WHISTLE -> listOf(
+                "<gold>右クリックで町内会の救助犬を召喚（同時上限 1体）</gold>",
+                "<gray>氷漬け救助 → ドロップ資材回収 → 索敵吠え(発光)</gray>",
+                "<yellow>温かい料理・飲み物を右クリックで差し入れて延長可</yellow>"
             )
         }
         return if (qualityTier > 1 && itemId.category == jp.contest.winter.api.ItemCategory.FOOD) {

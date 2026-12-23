@@ -13,8 +13,10 @@ import jp.contest.winter.api.TemperatureService
 import jp.contest.winter.api.WeaponRegistry
 import jp.contest.winter.api.WinterService
 import jp.contest.winter.api.WinterServices
+import jp.contest.winter.combat.AllySummonService
 import jp.contest.winter.combat.CombatServiceImpl
 import jp.contest.winter.combat.DefaultWeaponRegistry
+import jp.contest.winter.combat.KotatsuTrapService
 import jp.contest.winter.combat.MochiLauncherHandler
 import jp.contest.winter.combat.WeaponUseListener
 import jp.contest.winter.cooking.NabeStationService
@@ -22,6 +24,7 @@ import jp.contest.winter.core.SessionServiceImpl
 import jp.contest.winter.core.SleepController
 import jp.contest.winter.core.WinterCommand
 import jp.contest.winter.display.DefaultDisplayFacade
+import jp.contest.winter.resourcepack.ResourcePackService
 import jp.contest.winter.setup.LobbyItemController
 import jp.contest.winter.setup.MapConfigManager
 import jp.contest.winter.setup.SetupDialog
@@ -85,6 +88,9 @@ class WinterPlugin : JavaPlugin() {
     private lateinit var setupWandController: SetupWandController
     private lateinit var setupDialog: SetupDialog
     private lateinit var lobbyItemController: LobbyItemController
+    private lateinit var resourcePackService: ResourcePackService
+    private lateinit var kotatsuTrapService: KotatsuTrapService
+    private lateinit var allySummonService: AllySummonService
 
     override fun onEnable() {
         val mm = MiniMessage.miniMessage()
@@ -114,6 +120,7 @@ class WinterPlugin : JavaPlugin() {
 
         val displayFacade = DefaultDisplayFacade(this)
         lateinit var hudRef: HudServiceImpl
+        lateinit var allySummonRef: AllySummonService
         val skillService = SkillServiceImpl(this) { hudRef }
         skillImpl = skillService
         val weaponRegistry = DefaultWeaponRegistry(skillService)
@@ -125,7 +132,8 @@ class WinterPlugin : JavaPlugin() {
             baseDefenseProvider = { baseDefenseRef },
             temperatureProvider = { temperatureRef },
             weaponRegistry = weaponRegistry,
-            skillService = skillService
+            skillService = skillService,
+            allyCountProvider = { allySummonRef.getActiveCounts() }
         )
         hudRef = hudService
         val mapStageService = MapStageServiceImpl(this, configProvider, hudService)
@@ -154,6 +162,29 @@ class WinterPlugin : JavaPlugin() {
             displayFacade = displayFacade,
             onSnowOniDefeated = { sessionRef.onSnowOniDefeated() }
         )
+        kotatsuTrapService = KotatsuTrapService(
+            sessionProvider = { sessionRef },
+            mapStageService = mapStageService,
+            temperatureService = temperatureService,
+            skillService = skillService,
+            hudService = hudService,
+            displayFacade = displayFacade
+        )
+        allySummonService = AllySummonService(
+            configProvider = configProvider,
+            sessionProvider = { sessionRef },
+            mapStageService = mapStageService,
+            baseDefenseService = baseDefenseService,
+            temperatureService = temperatureService,
+            skillService = skillService,
+            hudService = hudService,
+            displayFacade = displayFacade
+        )
+        allySummonRef = allySummonService
+        allySummonService.isSleepingInKotatsuProvider = { enemyId -> kotatsuTrapService.isEnemySleeping(enemyId) }
+        combatService.kotatsuTrapService = kotatsuTrapService
+        combatService.allySummonService = allySummonService
+        temperatureService.extraHeatProvider = { loc -> kotatsuTrapService.getWarmthBonusAt(loc) }
 
         sessionImpl = SessionServiceImpl(
             plugin = this,
@@ -185,6 +216,7 @@ class WinterPlugin : JavaPlugin() {
             baseDefenseProvider = { baseDefenseService },
             temperatureProvider = { temperatureService },
             skillProvider = { skillService },
+            allySummonProvider = { allySummonService },
             setupValidator = { mapConfigManager.validate() }
         )
         dialogStationController = DialogStationController(
@@ -201,6 +233,7 @@ class WinterPlugin : JavaPlugin() {
         setupWandController = SetupWandController(this, mapConfigManager)
         setupDialog = SetupDialog(mapConfigManager, setupWandController)
         lobbyItemController = LobbyItemController({ sessionImpl }, dialogService)
+        resourcePackService = ResourcePackService(this)
 
         mapConfigManager.onConfigChanged = { targetWorld ->
             mapStageService.onConfigReloaded()
@@ -244,10 +277,15 @@ class WinterPlugin : JavaPlugin() {
         }
         sessionImpl.onSessionStopped = {
             mochiLauncherHandler.resetAll()
+            kotatsuTrapService.clearAll()
+            allySummonService.clearAll()
             combatService.clearAllCombatEntities()
             nabeStationService.despawnAll()
             dialogStationController.despawnAll()
             lobbyItemController.giveToAllOnline()
+        }
+        sessionImpl.onSessionEnded = {
+            combatService.clearAllCombatEntities()
         }
         sessionImpl.onLobbyStationsRespawn = { lobbyWorld, sid ->
             spawnAllBaseStations(lobbyWorld, sid)
@@ -286,10 +324,14 @@ class WinterPlugin : JavaPlugin() {
         services = serviceContainer
 
         serviceContainer.orderedServices().forEach { it.onEnable() }
+        kotatsuTrapService.onEnable()
+        allySummonService.onEnable()
         nabeStationService.onEnable()
         dialogStationController.onEnable()
         setupWandController.onEnable()
+        resourcePackService.onEnable()
 
+        server.pluginManager.registerEvents(displayFacade, this)
         server.pluginManager.registerEvents(baseDefenseImpl, this)
         server.pluginManager.registerEvents(sleepController, this)
         server.pluginManager.registerEvents(temperatureImpl, this)
@@ -297,10 +339,13 @@ class WinterPlugin : JavaPlugin() {
         server.pluginManager.registerEvents(itemUseListener, this)
         server.pluginManager.registerEvents(weaponUseListener, this)
         server.pluginManager.registerEvents(combatService, this)
+        server.pluginManager.registerEvents(kotatsuTrapService, this)
+        server.pluginManager.registerEvents(allySummonService, this)
         server.pluginManager.registerEvents(nabeStationService, this)
         server.pluginManager.registerEvents(dialogStationController, this)
         server.pluginManager.registerEvents(setupWandController, this)
         server.pluginManager.registerEvents(lobbyItemController, this)
+        server.pluginManager.registerEvents(resourcePackService, this)
 
         lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->
             WinterCommand.register(
@@ -317,7 +362,10 @@ class WinterPlugin : JavaPlugin() {
                 mapConfigManager,
                 setupWandController,
                 setupDialog,
-                combatService
+                combatService,
+                resourcePackService,
+                kotatsuTrapService,
+                allySummonService
             )
         }
 
@@ -342,6 +390,9 @@ class WinterPlugin : JavaPlugin() {
         if (::setupWandController.isInitialized) setupWandController.onDisable()
         if (::nabeStationService.isInitialized) nabeStationService.onDisable()
         if (::dialogStationController.isInitialized) dialogStationController.onDisable()
+        if (::resourcePackService.isInitialized) resourcePackService.onDisable()
+        if (::kotatsuTrapService.isInitialized) kotatsuTrapService.onDisable()
+        if (::allySummonService.isInitialized) allySummonService.onDisable()
         serviceContainer.display.cleanupSessionEntities()
         serviceContainer.combat.despawnAllEnemies()
         serviceContainer.orderedServices().asReversed().forEach { it.onDisable() }

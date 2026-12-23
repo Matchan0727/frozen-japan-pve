@@ -1,5 +1,11 @@
 import com.jcraft.jsch.ChannelSftp
 import com.jcraft.jsch.JSch
+import org.apache.commons.net.ftp.FTP
+import org.apache.commons.net.ftp.FTPClient
+import org.apache.commons.net.ftp.FTPReply
+import org.apache.commons.net.ftp.FTPSClient
+import java.io.File
+import java.security.MessageDigest
 import java.util.Properties
 
 buildscript {
@@ -8,6 +14,7 @@ buildscript {
     }
     dependencies {
         classpath("com.github.mwiede:jsch:0.2.23")
+        classpath("commons-net:commons-net:3.11.1")
     }
 }
 
@@ -67,10 +74,186 @@ val localProps = Properties().apply {
     }
 }
 
-fun sftpSetting(propKey: String, envKey: String, default: String = ""): String =
+fun localSetting(propKey: String, envKey: String, default: String = ""): String =
     localProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
         ?: System.getenv(envKey)?.takeIf { it.isNotBlank() }
         ?: default
+
+fun sftpSetting(propKey: String, envKey: String, default: String = ""): String =
+    localSetting(propKey, envKey, default)
+
+fun sha1Hex(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-1")
+    file.inputStream().use { input ->
+        val buffer = ByteArray(8192)
+        while (true) {
+            val read = input.read(buffer)
+            if (read <= 0) break
+            digest.update(buffer, 0, read)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+fun ensureFtpDirectory(client: FTPClient, remoteDir: String) {
+    val normalized = remoteDir.replace('\\', '/').trim('/')
+    if (normalized.isEmpty()) {
+        client.changeWorkingDirectory("/")
+        return
+    }
+    client.changeWorkingDirectory("/")
+    for (segment in normalized.split('/').filter { it.isNotBlank() }) {
+        if (!client.changeWorkingDirectory(segment)) {
+            if (!client.makeDirectory(segment) || !client.changeWorkingDirectory(segment)) {
+                error("FTPリモートディレクトリの作成または移動に失敗しました: $remoteDir (reply=${client.replyString.trim()})")
+            }
+        }
+    }
+}
+
+fun uploadFtpAtomically(client: FTPClient, localFile: File, remoteName: String) {
+    val tmpName = "$remoteName.tmp"
+    localFile.inputStream().use { input ->
+        if (!client.storeFile(tmpName, input)) {
+            error("FTPアップロードに失敗しました: $tmpName (reply=${client.replyString.trim()})")
+        }
+    }
+    // 一部FTPサーバーは既存ファイルへの上書きrenameを拒否するため、失敗時のみ削除後にrenameする
+    if (!client.rename(tmpName, remoteName)) {
+        client.deleteFile(remoteName)
+        if (!client.rename(tmpName, remoteName)) {
+            client.deleteFile(tmpName)
+            error("FTPファイル置換に失敗しました: $remoteName (reply=${client.replyString.trim()})")
+        }
+    }
+}
+
+val rpOutputFileName = localSetting("rp.fileName", "RP_FILE_NAME", "frozen-japan-pve-rp.zip")
+val rpZipFile = layout.buildDirectory.file("resourcepack/$rpOutputFileName")
+val rpSha1File = layout.buildDirectory.file("resourcepack/$rpOutputFileName.sha1")
+
+tasks.register<Exec>("validateResourcePack") {
+    group = "resourcepack"
+    description = "Validate resourcepack JSON/mcmeta syntax, codepoints, PNGs, and UiGlyphs.kt sync."
+    workingDir = rootProject.projectDir
+    val scriptPath = rootProject.file("scripts/validate_rp.py").absolutePath
+    val pythonCandidates = listOf("python3", "python")
+    val pythonExec = pythonCandidates.firstOrNull { candidate ->
+        runCatching {
+            val proc = ProcessBuilder(candidate, "--version")
+                .redirectErrorStream(true)
+                .start()
+            proc.waitFor() == 0
+        }.getOrDefault(false)
+    } ?: "python3"
+    commandLine(pythonExec, scriptPath)
+}
+
+val packageResourcePack = tasks.register<Zip>("packageResourcePack") {
+    group = "resourcepack"
+    description = "Validate and package resourcepack/ into a deterministic zip with SHA-1 hash."
+    dependsOn("validateResourcePack")
+
+    from(rootProject.file("resourcepack")) {
+        exclude("glyph-overrides.json")
+    }
+    destinationDirectory.set(layout.buildDirectory.dir("resourcepack"))
+    archiveFileName.set(rpOutputFileName)
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+
+    doLast {
+        val zipFile = rpZipFile.get().asFile
+        val hash = sha1Hex(zipFile)
+        val sha1Out = rpSha1File.get().asFile
+        sha1Out.writeText("$hash\n", Charsets.UTF_8)
+        logger.lifecycle("Resource pack packaged: ${zipFile.absolutePath} (${zipFile.length()} bytes)")
+        logger.lifecycle("SHA-1: $hash (written to ${sha1Out.name})")
+    }
+}
+
+tasks.register("deployResourcePack") {
+    group = "deployment"
+    description = "Validate, package, compute SHA-1, and upload the resource pack via FTP/FTPS."
+    dependsOn(packageResourcePack)
+
+    doLast {
+        val zipFile = rpZipFile.get().asFile
+        val sha1Out = rpSha1File.get().asFile
+        val sha1 = sha1Out.readText(Charsets.UTF_8).trim()
+
+        val host = localSetting("ftp.host", "FTP_HOST")
+        val port = localSetting("ftp.port", "FTP_PORT", "21").toInt()
+        val user = localSetting("ftp.user", "FTP_USER")
+        val password = localSetting("ftp.password", "FTP_PASSWORD")
+        val useTls = localSetting("ftp.tls", "FTP_TLS", "false").toBooleanStrictOrNull() ?: false
+        val passive = localSetting("ftp.passive", "FTP_PASSIVE", "true").toBooleanStrictOrNull() ?: true
+        val remoteDir = localSetting("ftp.remoteDir", "FTP_REMOTE_DIR", "/").trimEnd('/').ifEmpty { "/" }
+        val remoteFileName = localSetting("rp.remoteFileName", "RP_REMOTE_FILE_NAME", zipFile.name)
+        val uploadSha1 = localSetting("rp.uploadSha1", "RP_UPLOAD_SHA1", "true").toBooleanStrictOrNull() ?: true
+        val publicUrl = localSetting("rp.publicUrl", "RP_PUBLIC_URL")
+
+        require(host.isNotBlank() && user.isNotBlank() && password.isNotBlank()) {
+            "FTP接続情報が未設定です。local.properties（ftp.host / ftp.user / ftp.password）または環境変数（FTP_HOST / FTP_USER / FTP_PASSWORD）を設定してください。"
+        }
+
+        val scheme = if (useTls) "ftps" else "ftp"
+        val remoteZipPath = if (remoteDir == "/") "/$remoteFileName" else "$remoteDir/$remoteFileName"
+        logger.lifecycle("Uploading ${zipFile.name} to $scheme://$user@$host:$port$remoteZipPath ...")
+
+        val client: FTPClient = if (useTls) FTPSClient("TLS", false) else FTPClient()
+        client.controlEncoding = "UTF-8"
+        client.connectTimeout = 15_000
+        client.defaultTimeout = 30_000
+
+        try {
+            client.connect(host, port)
+            val reply = client.replyCode
+            if (!FTPReply.isPositiveCompletion(reply)) {
+                error("FTP接続に失敗しました: $host:$port (reply=${client.replyString.trim()})")
+            }
+
+            if (client is FTPSClient) {
+                client.execPBSZ(0)
+                client.execPROT("P")
+            }
+
+            if (!client.login(user, password)) {
+                error("FTPログインに失敗しました: $user@$host (reply=${client.replyString.trim()})")
+            }
+
+            if (passive) {
+                client.enterLocalPassiveMode()
+            } else {
+                client.enterLocalActiveMode()
+            }
+
+            if (!client.setFileType(FTP.BINARY_FILE_TYPE)) {
+                error("FTPバイナリモード切替に失敗しました: (reply=${client.replyString.trim()})")
+            }
+
+            ensureFtpDirectory(client, remoteDir)
+            uploadFtpAtomically(client, zipFile, remoteFileName)
+
+            if (uploadSha1) {
+                val remoteSha1Name = "$remoteFileName.sha1"
+                uploadFtpAtomically(client, sha1Out, remoteSha1Name)
+                logger.lifecycle("Uploaded SHA-1 sidecar: $remoteDir/$remoteSha1Name")
+            }
+
+            client.logout()
+            logger.lifecycle("Resource pack deploy completed: $remoteZipPath (${zipFile.length()} bytes)")
+            logger.lifecycle("resource-pack-sha1=$sha1")
+            if (publicUrl.isNotBlank()) {
+                logger.lifecycle("resource-pack=$publicUrl")
+            }
+        } finally {
+            if (client.isConnected) {
+                runCatching { client.disconnect() }
+            }
+        }
+    }
+}
 
 tasks.register("deploy") {
     group = "deployment"

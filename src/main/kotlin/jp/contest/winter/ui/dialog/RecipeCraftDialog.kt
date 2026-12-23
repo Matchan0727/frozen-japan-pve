@@ -80,13 +80,14 @@ object RecipeCraftDialog {
                 CraftCheckResult.MISSING_INGREDIENTS -> "<gray>[素材不足]</gray>"
             }
             val preview = skill.createItem(r.resultItem, r.resultAmount)
+            val descLine = if (r.description.isNotBlank()) "\n<dark_gray>${r.description}</dark_gray>" else ""
             bodies.add(
                 DialogBody.item(preview)
                     .description(
                         DialogBody.plainMessage(
                             mm.deserialize(
                                 "$statusBadge <aqua>${r.resultItem.displayName}</aqua>\n" +
-                                    "<gray>必要: $ingText</gray>"
+                                    "<gray>必要: $ingText</gray>$descLine"
                             )
                         )
                     )

@@ -225,7 +225,7 @@ class NabeStationService(
         val held = player.inventory.itemInMainHand
         val ingredientId = skillService.resolveNabeIngredient(held)
         if (ingredientId == null) {
-            player.sendActionBar(mm.deserialize("<gray>雪中野菜・薪・スクラップを持って右クリックで投入</gray>"))
+            player.sendActionBar(mm.deserialize("<gray>雪中野菜・薪・スクラップ・つきたて餅を持って右クリックで投入</gray>"))
             return
         }
 

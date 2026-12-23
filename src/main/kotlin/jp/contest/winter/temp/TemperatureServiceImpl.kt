@@ -87,6 +87,7 @@ class TemperatureServiceImpl(
     private val warningToastSent = mutableSetOf<UUID>()
 
     private var debugTempOverride: Double? = null
+    var extraHeatProvider: ((Location) -> Double)? = null
     private var tickTask: BukkitTask? = null
     private var tickCounter: Long = 0L
 
@@ -149,7 +150,7 @@ class TemperatureServiceImpl(
             presets = config.presets,
             debugOverride = debugTempOverride,
             extraHearthRadius = extraRadius
-        )
+        ) + if (debugTempOverride == null) (extraHeatProvider?.invoke(location) ?: 0.0) else 0.0
     }
 
     fun getPlayerResistance(player: Player): ColdResistanceBreakdown {
@@ -256,7 +257,8 @@ class TemperatureServiceImpl(
         val hearthBonus = if (debugTempOverride != null) {
             0.0
         } else {
-            TemperatureLogic.calculateHearthHeatBonus(distance, hpRatio, extraRadius)
+            TemperatureLogic.calculateHearthHeatBonus(distance, hpRatio, extraRadius) +
+                (extraHeatProvider?.invoke(player.location) ?: 0.0)
         }
         val resistance = getPlayerResistance(player)
         val effective = ambientNoHearth + hearthBonus + resistance.totalResistanceC
@@ -337,7 +339,8 @@ class TemperatureServiceImpl(
             ThawSource.ADMIN_FORCE,
             ThawSource.HEARTH_HEAT,
             ThawSource.TOWN_ASSOCIATION_RESCUE -> true
-            ThawSource.ALLY_INTERACT -> false
+            ThawSource.ALLY_INTERACT,
+            ThawSource.ALLY_DOG -> false
         }
 
         state.thawProgress = if (instantThaw) {
@@ -383,6 +386,10 @@ class TemperatureServiceImpl(
                 } else if (source == ThawSource.ALLY_INTERACT && helper != null) {
                     targetPlayer.sendMessage(
                         mm.deserialize("<aqua>${helper.name}</aqua> <green>に氷を割ってもらいました！</green>")
+                    )
+                } else if (source == ThawSource.ALLY_DOG) {
+                    targetPlayer.sendMessage(
+                        mm.deserialize("<gold>町内会の救助犬</gold> <green>が駆けつけて氷を溶かしてくれました！ワン！</green>")
                     )
                 }
             }

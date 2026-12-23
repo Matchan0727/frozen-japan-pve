@@ -1,0 +1,50 @@
+# 『極寒ニッポン防衛記』リソースパック配信設定
+# 複数のリソースパックを上から順に同時配信できます。
+# 設定変更後は `/winter rp reload` で再読込＆オンライン全員へ反映できます。
+
+# 配信機能全体の有効/無効
+enabled: true
+
+# プレイヤー参加時に自動配信するか
+send-on-join: true
+
+# 参加後の配信遅延（tick。クライアント安定のため 10〜20 tick 推奨）
+join-delay-ticks: 10
+
+# 配信時に既存のリソースパックを置き換えるか
+# false 推奨（他プラグインやプレイヤー自身のパックを消さずに追加配信できます）
+replace-existing: false
+
+# 必須にするか（true の場合、拒否したプレイヤーは切断されます）
+required: false
+
+# クライアントに表示する確認メッセージ（MiniMessage形式）
+prompt: "<gold><bold>極寒ニッポン防衛記</bold></gold>\n<gray>専用UI・演出用リソースパックを適用しますか？</gray>"
+
+# SHA-1自動取得・計算のタイムアウト（秒）
+hash-timeout-seconds: 15
+
+# 配信するリソースパック一覧（複数指定可）
+# 上から順にクライアントへ送信されます。
+# 同一リソースが複数パックに含まれる場合、原則として後のパックが優先されます。
+packs:
+  - id: "frozen-japan-ui"
+    # FTP等でアップロードし、url を実際の公開URLへ変更したら true にしてください
+    enabled: false
+    # パックZIPの公開URL（http:// または https://）
+    url: "https://example.com/resourcepack/frozen-japan-pve-rp.zip"
+    # SHA-1（40桁の16進数）。空欄の場合は sha1-url または url から自動取得します。
+    sha1: ""
+    # 任意：deployResourcePack が同時配置する .sha1 ファイルのURL（軽量・高速）
+    # 例: "https://example.com/resourcepack/frozen-japan-pve-rp.zip.sha1"
+    sha1-url: ""
+    # 任意：パック固有UUID（空欄の場合は id から決定的に生成）
+    uuid: ""
+
+  # 2つ目以降のリソースパック追加例（必要な場合のみコメントアウトを解除してください）
+  # - id: "frozen-japan-models"
+  #   enabled: false
+  #   url: "https://example.com/resourcepack/frozen-japan-models.zip"
+  #   sha1: ""
+  #   sha1-url: "https://example.com/resourcepack/frozen-japan-models.zip.sha1"
+  #   uuid: ""

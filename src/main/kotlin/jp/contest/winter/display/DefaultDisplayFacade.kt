@@ -1,5 +1,6 @@
 package jp.contest.winter.display
 
+import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.DisplayFacade
 import jp.contest.winter.api.EnemyType
@@ -23,6 +24,8 @@ import org.bukkit.entity.Entity
 import org.bukkit.entity.LivingEntity
 import org.bukkit.entity.Player
 import org.bukkit.entity.TextDisplay
+import org.bukkit.event.EventHandler
+import org.bukkit.event.Listener
 import org.bukkit.persistence.PersistentDataType
 import org.bukkit.plugin.java.JavaPlugin
 import org.bukkit.potion.PotionEffect
@@ -33,6 +36,8 @@ import org.bukkit.util.Vector
 import org.joml.Quaternionf
 import org.joml.Vector3f
 import java.util.UUID
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * DisplayEntity / InteractionEntity / 頭上 TextDisplay 統合ファサード。
@@ -40,7 +45,7 @@ import java.util.UUID
  */
 class DefaultDisplayFacade(
     private val plugin: JavaPlugin
-) : DisplayFacade {
+) : DisplayFacade, Listener {
 
     companion object {
         const val KEY_COMBAT_DISPLAY_RAW = "winter_combat_display"
@@ -117,9 +122,29 @@ class DefaultDisplayFacade(
     )
 
     private data class ProjectileVisual(
+        val projectileRef: Entity,
+        val displayRef: BlockDisplay,
         val displayId: UUID,
         val halfScale: Float,
-        val trailSnow: Boolean
+        val trailSnow: Boolean,
+        val trailFlame: Boolean = false,
+        var isPassenger: Boolean
+    )
+
+    private data class EnemyAlertPlate(
+        val targetId: UUID,
+        val displayId: UUID,
+        val sessionId: String,
+        val yOffset: Double
+    )
+
+    private data class MochiCheekVisual(
+        val targetId: UUID,
+        val leftDisplayId: UUID,
+        val rightDisplayId: UUID,
+        val sessionId: String,
+        var remainingTicks: Int,
+        var ticksElapsed: Int = 0
     )
 
     private val stations = linkedMapOf<String, RealStationView>()
@@ -127,8 +152,11 @@ class DefaultDisplayFacade(
     private val activeMochis = linkedMapOf<UUID, ActiveMochiTether>()
     private val bossLastTetherMillis = mutableMapOf<UUID, Long>()
     private val projectileVisuals = linkedMapOf<UUID, ProjectileVisual>()
+    private val enemyAlertPlates = linkedMapOf<UUID, EnemyAlertPlate>()
+    private val mochiCheeks = linkedMapOf<UUID, MochiCheekVisual>()
 
     private var interpTask: BukkitTask? = null
+    var twoTickFollowerHook: (() -> Unit)? = null
 
     override fun onEnable() {
         startInterpolationTask()
@@ -262,8 +290,12 @@ class DefaultDisplayFacade(
         blockData: BlockData,
         scale: Float,
         sessionId: String,
-        trailSnow: Boolean = true
+        trailSnow: Boolean = true,
+        trailFlame: Boolean = false
     ) {
+        if (!projectile.isValid || projectile.isDead) return
+        removeProjectileDisplay(projectile.uniqueId)
+
         val world = projectile.world
         val half = (scale * 0.5f).coerceAtLeast(0.05f)
         val spawnLoc = Location(world, projectile.location.x, projectile.location.y, projectile.location.z, 0f, 0f)
@@ -272,6 +304,7 @@ class DefaultDisplayFacade(
             entity.isPersistent = false
             entity.interpolationDelay = 0
             entity.interpolationDuration = 2
+            entity.teleportDuration = 0
             entity.transformation = Transformation(
                 Vector3f(-half, -half, -half),
                 Quaternionf(),
@@ -281,21 +314,166 @@ class DefaultDisplayFacade(
             entity.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
             entity.persistentDataContainer.set(KEY_COMBAT_DISPLAY, PersistentDataType.STRING, "projectile_visual")
         }
+        val mounted = projectile.addPassenger(display)
+        if (!mounted) {
+            display.teleportDuration = 1
+        }
         projectileVisuals[projectile.uniqueId] = ProjectileVisual(
+            projectileRef = projectile,
+            displayRef = display,
             displayId = display.uniqueId,
             halfScale = half,
-            trailSnow = trailSnow
+            trailSnow = trailSnow,
+            trailFlame = trailFlame,
+            isPassenger = mounted
         )
     }
 
     fun removeProjectileDisplay(projectileId: UUID) {
         val visual = projectileVisuals.remove(projectileId) ?: return
-        Bukkit.getEntity(visual.displayId)?.remove()
+        removeProjectileVisual(visual)
+    }
+
+    private fun removeProjectileVisual(visual: ProjectileVisual) {
+        val proj = visual.projectileRef
+        val display = visual.displayRef
+        if (proj.isValid && proj.passengers.contains(display)) {
+            proj.removePassenger(display)
+        }
+        display.remove()
+        Bukkit.getEntity(visual.displayId)?.let { resolved ->
+            if (resolved !== display) {
+                resolved.remove()
+            }
+        }
+    }
+
+    @EventHandler
+    fun onEntityRemoveFromWorld(event: EntityRemoveFromWorldEvent) {
+        if (projectileVisuals.containsKey(event.entity.uniqueId)) {
+            removeProjectileDisplay(event.entity.uniqueId)
+        }
+    }
+
+    /**
+     * 敵の頭上に背景透過の開口・大技警告 TextDisplay を表示し、2tick 共有ループで追従させる。
+     */
+    fun showEnemyAlertPlate(target: LivingEntity, text: Component, sessionId: String) {
+        if (!target.isValid || target.isDead) return
+        removeEnemyAlertPlate(target.uniqueId)
+        val yOffset = target.height + 0.65
+        val spawnLoc = target.location.clone().add(0.0, yOffset, 0.0)
+        val display = target.world.spawn(spawnLoc, TextDisplay::class.java) { td ->
+            td.text(text)
+            td.backgroundColor = Color.fromARGB(0, 0, 0, 0)
+            td.billboard = Display.Billboard.VERTICAL
+            td.viewRange = if (target.height > 3.0) 2.8f else 1.6f
+            td.isShadowed = true
+            td.isPersistent = false
+            td.interpolationDelay = 0
+            td.interpolationDuration = 2
+            td.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
+            td.persistentDataContainer.set(KEY_COMBAT_DISPLAY, PersistentDataType.STRING, "enemy_alert_plate")
+        }
+        enemyAlertPlates[target.uniqueId] = EnemyAlertPlate(
+            targetId = target.uniqueId,
+            displayId = display.uniqueId,
+            sessionId = sessionId,
+            yOffset = yOffset
+        )
+    }
+
+    fun removeEnemyAlertPlate(targetId: UUID) {
+        val plate = enemyAlertPlates.remove(targetId) ?: return
+        Bukkit.getEntity(plate.displayId)?.remove()
+    }
+
+    /**
+     * 餅詰まりスタン中の敵の顔両脇に膨らんだ白い頬 BlockDisplay を 2 つアタッチする。
+     */
+    fun attachMochiCheeks(target: LivingEntity, durationTicks: Int, sessionId: String) {
+        if (durationTicks <= 0 || !target.isValid || target.isDead) return
+        removeMochiCheeks(target.uniqueId)
+        val (leftLoc, rightLoc) = computeCheekLocations(target)
+        val size = (target.width * 0.42).toFloat().coerceIn(0.24f, 1.4f)
+        val half = size * 0.5f
+        val blockData = Material.WHITE_CONCRETE.createBlockData()
+
+        val leftDisplay = target.world.spawn(leftLoc, BlockDisplay::class.java) { entity ->
+            entity.block = blockData
+            entity.isPersistent = false
+            entity.interpolationDelay = 0
+            entity.interpolationDuration = 2
+            entity.transformation = Transformation(
+                Vector3f(-half, -half, -half),
+                Quaternionf(),
+                Vector3f(size, size, size),
+                Quaternionf()
+            )
+            entity.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
+            entity.persistentDataContainer.set(KEY_COMBAT_DISPLAY, PersistentDataType.STRING, "mochi_cheek")
+        }
+        val rightDisplay = target.world.spawn(rightLoc, BlockDisplay::class.java) { entity ->
+            entity.block = blockData
+            entity.isPersistent = false
+            entity.interpolationDelay = 0
+            entity.interpolationDuration = 2
+            entity.transformation = Transformation(
+                Vector3f(-half, -half, -half),
+                Quaternionf(),
+                Vector3f(size, size, size),
+                Quaternionf()
+            )
+            entity.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
+            entity.persistentDataContainer.set(KEY_COMBAT_DISPLAY, PersistentDataType.STRING, "mochi_cheek")
+        }
+        mochiCheeks[target.uniqueId] = MochiCheekVisual(
+            targetId = target.uniqueId,
+            leftDisplayId = leftDisplay.uniqueId,
+            rightDisplayId = rightDisplay.uniqueId,
+            sessionId = sessionId,
+            remainingTicks = durationTicks,
+            ticksElapsed = 0
+        )
+    }
+
+    fun removeMochiCheeks(targetId: UUID) {
+        val cheeks = mochiCheeks.remove(targetId) ?: return
+        Bukkit.getEntity(cheeks.leftDisplayId)?.remove()
+        Bukkit.getEntity(cheeks.rightDisplayId)?.remove()
+    }
+
+    private fun computeCheekLocations(target: LivingEntity): Pair<Location, Location> {
+        val eye = target.eyeLocation
+        val dir = eye.direction
+        var fx = dir.x
+        var fz = dir.z
+        val len = sqrt(fx * fx + fz * fz)
+        if (!len.isFinite() || len < 1.0e-4) {
+            fx = 0.0
+            fz = 1.0
+        } else {
+            fx /= len
+            fz /= len
+        }
+        val rx = -fz
+        val rz = fx
+        val forwardOffset = target.width * 0.38
+        val sideOffset = target.width * 0.42
+        val baseY = eye.y - target.height * 0.12
+        val cx = eye.x + fx * forwardOffset
+        val cz = eye.z + fz * forwardOffset
+        val left = Location(target.world, cx - rx * sideOffset, baseY, cz - rz * sideOffset, 0f, 0f)
+        val right = Location(target.world, cx + rx * sideOffset, baseY, cz + rz * sideOffset, 0f, 0f)
+        return left to right
     }
 
     private fun tickTwoTickLoop() {
         updateStretchingMochis()
         updateProjectileVisuals()
+        updateEnemyAlertPlates()
+        updateMochiCheeks()
+        twoTickFollowerHook?.invoke()
     }
 
     private fun updateStretchingMochis() {
@@ -387,8 +565,8 @@ class DefaultDisplayFacade(
         val iterator = projectileVisuals.entries.iterator()
         while (iterator.hasNext()) {
             val (projId, vis) = iterator.next()
-            val proj = Bukkit.getEntity(projId)
-            val display = Bukkit.getEntity(vis.displayId) as? BlockDisplay
+            val proj = vis.projectileRef.takeIf { it.isValid } ?: Bukkit.getEntity(projId)
+            val display = vis.displayRef.takeIf { it.isValid } ?: Bukkit.getEntity(vis.displayId) as? BlockDisplay
             if (
                 proj == null ||
                 !proj.isValid ||
@@ -397,18 +575,105 @@ class DefaultDisplayFacade(
                 !display.isValid ||
                 proj.world != display.world
             ) {
-                display?.remove()
+                removeProjectileVisual(vis)
                 iterator.remove()
                 continue
             }
 
-            display.teleport(
-                Location(proj.world, proj.location.x, proj.location.y, proj.location.z, 0f, 0f)
-            )
+            if (vis.isPassenger) {
+                if (display.vehicle != proj && !proj.addPassenger(display)) {
+                    vis.isPassenger = false
+                    display.teleportDuration = 1
+                }
+            }
+            if (!vis.isPassenger) {
+                display.teleport(
+                    Location(proj.world, proj.location.x, proj.location.y, proj.location.z, 0f, 0f)
+                )
+            }
             if (vis.trailSnow) {
                 proj.world.spawnParticle(Particle.SNOWFLAKE, proj.location, 2, 0.08, 0.08, 0.08, 0.01)
                 proj.world.spawnParticle(Particle.CLOUD, proj.location, 1, 0.04, 0.04, 0.04, 0.005)
             }
+            if (vis.trailFlame) {
+                proj.world.spawnParticle(Particle.FLAME, proj.location, 2, 0.06, 0.06, 0.06, 0.01)
+                proj.world.spawnParticle(Particle.SMOKE, proj.location, 1, 0.04, 0.04, 0.04, 0.005)
+            }
+        }
+    }
+
+    private fun updateEnemyAlertPlates() {
+        if (enemyAlertPlates.isEmpty()) return
+        val iterator = enemyAlertPlates.entries.iterator()
+        while (iterator.hasNext()) {
+            val plate = iterator.next().value
+            val target = Bukkit.getEntity(plate.targetId) as? LivingEntity
+            val display = Bukkit.getEntity(plate.displayId) as? TextDisplay
+            if (
+                target == null ||
+                !target.isValid ||
+                target.isDead ||
+                display == null ||
+                !display.isValid ||
+                target.world != display.world
+            ) {
+                display?.remove()
+                iterator.remove()
+                continue
+            }
+            display.teleport(target.location.clone().add(0.0, plate.yOffset, 0.0))
+        }
+    }
+
+    private fun updateMochiCheeks() {
+        if (mochiCheeks.isEmpty()) return
+        val iterator = mochiCheeks.entries.iterator()
+        while (iterator.hasNext()) {
+            val cheeks = iterator.next().value
+            cheeks.remainingTicks -= 2
+            cheeks.ticksElapsed += 2
+
+            val target = Bukkit.getEntity(cheeks.targetId) as? LivingEntity
+            val leftDisplay = Bukkit.getEntity(cheeks.leftDisplayId) as? BlockDisplay
+            val rightDisplay = Bukkit.getEntity(cheeks.rightDisplayId) as? BlockDisplay
+            if (
+                cheeks.remainingTicks <= 0 ||
+                target == null ||
+                !target.isValid ||
+                target.isDead ||
+                leftDisplay == null ||
+                !leftDisplay.isValid ||
+                rightDisplay == null ||
+                !rightDisplay.isValid ||
+                target.world != leftDisplay.world ||
+                target.world != rightDisplay.world
+            ) {
+                leftDisplay?.remove()
+                rightDisplay?.remove()
+                iterator.remove()
+                continue
+            }
+
+            val (leftLoc, rightLoc) = computeCheekLocations(target)
+            val baseSize = (target.width * 0.42).toFloat().coerceIn(0.24f, 1.4f)
+            val pulse = 1.0f + (sin(cheeks.ticksElapsed * 0.65) * 0.12).toFloat()
+            val size = baseSize * pulse
+            val half = size * 0.5f
+            val tf = Transformation(
+                Vector3f(-half, -half, -half),
+                Quaternionf(),
+                Vector3f(size, size, size),
+                Quaternionf()
+            )
+            leftDisplay.interpolationDelay = 0
+            leftDisplay.interpolationDuration = 2
+            leftDisplay.transformation = tf
+            leftDisplay.teleport(leftLoc)
+
+            rightDisplay.interpolationDelay = 0
+            rightDisplay.interpolationDuration = 2
+            rightDisplay.transformation = tf
+            rightDisplay.teleport(rightLoc)
         }
     }
 
@@ -433,16 +698,44 @@ class DefaultDisplayFacade(
         val projIter = projectileVisuals.entries.iterator()
         while (projIter.hasNext()) {
             val vis = projIter.next().value
-            val display = Bukkit.getEntity(vis.displayId)
+            val display = vis.displayRef.takeIf { it.isValid } ?: Bukkit.getEntity(vis.displayId)
             if (display != null) {
                 val tagged = display.persistentDataContainer.get(PdcKeys.SESSION_ID, PersistentDataType.STRING)
                 if (sessionId == null || tagged == sessionId) {
-                    display.remove()
+                    removeProjectileVisual(vis)
                     removed++
                     projIter.remove()
                 }
             } else {
                 projIter.remove()
+            }
+        }
+
+        val alertIter = enemyAlertPlates.entries.iterator()
+        while (alertIter.hasNext()) {
+            val plate = alertIter.next().value
+            if (sessionId == null || plate.sessionId == sessionId) {
+                Bukkit.getEntity(plate.displayId)?.let {
+                    it.remove()
+                    removed++
+                }
+                alertIter.remove()
+            }
+        }
+
+        val cheekIter = mochiCheeks.entries.iterator()
+        while (cheekIter.hasNext()) {
+            val cheek = cheekIter.next().value
+            if (sessionId == null || cheek.sessionId == sessionId) {
+                Bukkit.getEntity(cheek.leftDisplayId)?.let {
+                    it.remove()
+                    removed++
+                }
+                Bukkit.getEntity(cheek.rightDisplayId)?.let {
+                    it.remove()
+                    removed++
+                }
+                cheekIter.remove()
             }
         }
 
@@ -470,8 +763,15 @@ class DefaultDisplayFacade(
     override fun cleanupSessionEntities(sessionId: String?): Int {
         activeMochis.values.forEach { Bukkit.getEntity(it.displayId)?.remove() }
         activeMochis.clear()
-        projectileVisuals.values.forEach { Bukkit.getEntity(it.displayId)?.remove() }
+        projectileVisuals.values.forEach { removeProjectileVisual(it) }
         projectileVisuals.clear()
+        enemyAlertPlates.values.forEach { Bukkit.getEntity(it.displayId)?.remove() }
+        enemyAlertPlates.clear()
+        mochiCheeks.values.forEach {
+            Bukkit.getEntity(it.leftDisplayId)?.remove()
+            Bukkit.getEntity(it.rightDisplayId)?.remove()
+        }
+        mochiCheeks.clear()
         bossLastTetherMillis.clear()
 
         var removed = 0
