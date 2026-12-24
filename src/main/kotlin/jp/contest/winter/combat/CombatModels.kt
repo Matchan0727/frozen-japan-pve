@@ -282,6 +282,67 @@ object CombatLogic {
         return frontalDot >= CombatBalance.FRONT_HIT_DOT_THRESHOLD
     }
 
+    /**
+     * BetterModel の口元ボーンワールド座標を使った餅詰まりクリティカル判定。
+     * 弾道線分 `(impact - vel) .. (impact + vel)` と口ボーン座標の最短距離が `hitRadius` 以下、
+     * かつ正面から飛来している場合に true を返す。
+     */
+    fun isMouthStuffCritHitAtBone(
+        isMouthOpen: Boolean,
+        shooterType: MochiShooterType,
+        boneX: Double,
+        boneY: Double,
+        boneZ: Double,
+        hitRadius: Double,
+        impactX: Double,
+        impactY: Double,
+        impactZ: Double,
+        entityLookX: Double,
+        entityLookZ: Double,
+        projectileVelX: Double,
+        projectileVelY: Double,
+        projectileVelZ: Double
+    ): Boolean {
+        if (!isMouthOpen) return false
+        if (shooterType != MochiShooterType.PLAYER) return false
+        if (!boneX.isFinite() || !boneY.isFinite() || !boneZ.isFinite()) return false
+        if (!hitRadius.isFinite() || hitRadius <= 0.0) return false
+        if (!impactX.isFinite() || !impactY.isFinite() || !impactZ.isFinite()) return false
+        if (!entityLookX.isFinite() || !entityLookZ.isFinite()) return false
+        if (!projectileVelX.isFinite() || !projectileVelY.isFinite() || !projectileVelZ.isFinite()) return false
+
+        val lookLen = sqrt(entityLookX * entityLookX + entityLookZ * entityLookZ)
+        val velHorizLen = sqrt(projectileVelX * projectileVelX + projectileVelZ * projectileVelZ)
+        if (!lookLen.isFinite() || !velHorizLen.isFinite() || lookLen < 1.0e-6 || velHorizLen < 1.0e-6) {
+            return false
+        }
+        val frontalDot = -((entityLookX / lookLen) * (projectileVelX / velHorizLen) +
+            (entityLookZ / lookLen) * (projectileVelZ / velHorizLen))
+        if (frontalDot < CombatBalance.FRONT_HIT_DOT_THRESHOLD) return false
+
+        // 線分 A = impact - 2.5*vel, B = impact + 1.5*vel と点 P = bone の最短距離
+        // （雪鬼のように口ボーンがベースエンティティの当たり判定より前方に突き出ているケースも確実に捕捉）
+        val ax = impactX - projectileVelX * 2.5
+        val ay = impactY - projectileVelY * 2.5
+        val az = impactZ - projectileVelZ * 2.5
+        val abx = projectileVelX * 4.0
+        val aby = projectileVelY * 4.0
+        val abz = projectileVelZ * 4.0
+        val abLenSq = abx * abx + aby * aby + abz * abz
+        val t = if (abLenSq < 1.0e-8) {
+            0.5
+        } else {
+            (((boneX - ax) * abx + (boneY - ay) * aby + (boneZ - az) * abz) / abLenSq).coerceIn(0.0, 1.0)
+        }
+        val cx = ax + abx * t
+        val cy = ay + aby * t
+        val cz = az + abz * t
+        val dx = boneX - cx
+        val dy = boneY - cy
+        val dz = boneZ - cz
+        return (dx * dx + dy * dy + dz * dz) <= hitRadius * hitRadius
+    }
+
     fun computeBaseEnemyHp(type: EnemyType): Double = when (type) {
         EnemyType.BANDIT -> CombatBalance.BANDIT_BASE_HP
         EnemyType.SNOW_ONI -> CombatBalance.SNOW_ONI_BASE_HP

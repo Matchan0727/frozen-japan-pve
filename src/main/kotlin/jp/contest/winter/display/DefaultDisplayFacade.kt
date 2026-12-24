@@ -8,6 +8,9 @@ import jp.contest.winter.api.PdcKeys
 import jp.contest.winter.api.StationStateSnapshot
 import jp.contest.winter.api.StationType
 import jp.contest.winter.api.StationView
+import jp.contest.winter.display.bettermodel.ModelBridge
+import jp.contest.winter.display.bettermodel.ModelConfig
+import jp.contest.winter.display.bettermodel.NoOpModelBridge
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.Color
@@ -26,6 +29,9 @@ import org.bukkit.entity.Player
 import org.bukkit.entity.TextDisplay
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
+import org.bukkit.event.player.PlayerChangedWorldEvent
+import org.bukkit.event.player.PlayerJoinEvent
+import org.bukkit.event.player.PlayerRespawnEvent
 import org.bukkit.persistence.PersistentDataType
 import org.bukkit.plugin.java.JavaPlugin
 import org.bukkit.potion.PotionEffect
@@ -131,11 +137,21 @@ class DefaultDisplayFacade(
         var isPassenger: Boolean
     )
 
+    private data class ProjectilePropVisual(
+        val projectileRef: Entity,
+        val propKey: String,
+        val modelId: String,
+        val sessionId: String,
+        val trailSnow: Boolean,
+        val trailFlame: Boolean
+    )
+
     private data class EnemyAlertPlate(
         val targetId: UUID,
         val displayId: UUID,
         val sessionId: String,
         val yOffset: Double,
+        var remainingTicks: Int = 120,
         var lastX: Double = Double.NaN,
         var lastY: Double = Double.NaN,
         var lastZ: Double = Double.NaN
@@ -155,12 +171,16 @@ class DefaultDisplayFacade(
     private val activeMochis = linkedMapOf<UUID, ActiveMochiTether>()
     private val bossLastTetherMillis = mutableMapOf<UUID, Long>()
     private val projectileVisuals = linkedMapOf<UUID, ProjectileVisual>()
+    private val projectilePropVisuals = linkedMapOf<UUID, ProjectilePropVisual>()
+    private val mochiSplatKeys = linkedMapOf<UUID, Pair<String, String>>() // targetId -> (propKey, sessionId)
     private val enemyAlertPlates = linkedMapOf<UUID, EnemyAlertPlate>()
     private val mochiCheeks = linkedMapOf<UUID, MochiCheekVisual>()
 
     private var interpTask: BukkitTask? = null
     var twoTickFollowerHook: (() -> Unit)? = null
     var defaultSessionIdProvider: (() -> String)? = null
+    var modelBridge: ModelBridge = NoOpModelBridge
+    var modelConfig: ModelConfig = ModelConfig.EMPTY
 
     override fun onEnable() {
         startInterpolationTask()
@@ -240,6 +260,9 @@ class DefaultDisplayFacade(
     fun getActiveStretchingMochiCount(): Int = activeMochis.size
 
     fun removeStretchingMochi(targetId: UUID) {
+        mochiSplatKeys.remove(targetId)?.let { (propKey, _) ->
+            modelBridge.removePropModel(propKey)
+        }
         val old = activeMochis.remove(targetId) ?: return
         Bukkit.getEntity(old.displayId)?.remove()
     }
@@ -288,12 +311,23 @@ class DefaultDisplayFacade(
             ticksElapsed = 0
         )
 
+        // BetterModel が有効ならアンカー地面に足元餅プロップを併用配置
+        val splatDef = modelConfig.resolveBoundProp("mochi_tether_splat")
+        if (splatDef != null && modelBridge.isModelLoaded(splatDef.modelId)) {
+            val splatKey = "mochi_splat:${targetEntity.uniqueId}"
+            if (modelBridge.spawnPropModel(splatKey, anchorLoc, splatDef.modelId, targetEntity.location.yaw)) {
+                splatDef.animation("land")?.let { modelBridge.playAnimation(splatKey, it, loop = false, forceRestart = true) }
+                    ?: splatDef.animation("idle")?.let { modelBridge.playAnimation(splatKey, it, loop = true) }
+                mochiSplatKeys[targetEntity.uniqueId] = splatKey to sessionId
+            }
+        }
+
         world.playSound(anchorLoc, Sound.ENTITY_SLIME_JUMP, 0.8f, 1.25f)
         world.spawnParticle(Particle.SNOWFLAKE, anchorLoc.clone().add(0.0, 0.25, 0.0), 6, 0.18, 0.15, 0.18, 0.02)
     }
 
     /**
-     * 飛び道具に追従する BlockDisplay（餅弾・雪鬼の大型雪塊）をアタッチする。
+     * 飛び道具に追従する BetterModel プロップ（未導入/未登録時は BlockDisplay フォールバック）をアタッチする。
      */
     fun attachProjectileDisplay(
         projectile: Entity,
@@ -301,10 +335,33 @@ class DefaultDisplayFacade(
         scale: Float,
         sessionId: String,
         trailSnow: Boolean = true,
-        trailFlame: Boolean = false
+        trailFlame: Boolean = false,
+        modelBindingKey: String? = null
     ) {
         if (!projectile.isValid || projectile.isDead) return
         removeProjectileDisplay(projectile.uniqueId)
+
+        if (modelBindingKey != null) {
+            val propDef = modelConfig.resolveBoundProp(modelBindingKey)
+            if (propDef != null && modelBridge.isModelLoaded(propDef.modelId)) {
+                val propKey = "proj:${projectile.uniqueId}"
+                if (modelBridge.spawnPropModel(propKey, projectile.location, propDef.modelId, projectile.location.yaw)) {
+                    val animName = propDef.animation("spin") ?: propDef.animation("idle")
+                    if (animName != null) {
+                        modelBridge.playAnimation(propKey, animName, loop = true)
+                    }
+                    projectilePropVisuals[projectile.uniqueId] = ProjectilePropVisual(
+                        projectileRef = projectile,
+                        propKey = propKey,
+                        modelId = propDef.modelId,
+                        sessionId = sessionId,
+                        trailSnow = trailSnow,
+                        trailFlame = trailFlame
+                    )
+                    return
+                }
+            }
+        }
 
         val world = projectile.world
         val half = (scale * 0.5f).coerceAtLeast(0.05f)
@@ -324,7 +381,11 @@ class DefaultDisplayFacade(
             entity.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
             entity.persistentDataContainer.set(KEY_COMBAT_DISPLAY, PersistentDataType.STRING, "projectile_visual")
         }
-        val mounted = projectile.addPassenger(display)
+        val mounted = if (projectile.isVisibleByDefault) {
+            projectile.addPassenger(display)
+        } else {
+            false
+        }
         if (!mounted) {
             display.teleportDuration = 1
         }
@@ -340,6 +401,9 @@ class DefaultDisplayFacade(
     }
 
     fun removeProjectileDisplay(projectileId: UUID) {
+        projectilePropVisuals.remove(projectileId)?.let { prop ->
+            modelBridge.removePropModel(prop.propKey)
+        }
         val visual = projectileVisuals.remove(projectileId) ?: return
         removeProjectileVisual(visual)
     }
@@ -360,15 +424,54 @@ class DefaultDisplayFacade(
 
     @EventHandler
     fun onEntityRemoveFromWorld(event: EntityRemoveFromWorldEvent) {
-        if (projectileVisuals.containsKey(event.entity.uniqueId)) {
-            removeProjectileDisplay(event.entity.uniqueId)
+        val uid = event.entity.uniqueId
+        if (projectileVisuals.containsKey(uid) || projectilePropVisuals.containsKey(uid)) {
+            removeProjectileDisplay(uid)
+        }
+        if (modelBridge.hasEntityModel(uid)) {
+            modelBridge.detachModel(uid)
         }
     }
 
+    @EventHandler
+    fun onPlayerJoinForProps(event: PlayerJoinEvent) {
+        val player = event.player
+        Bukkit.getScheduler().runTaskLater(plugin, Runnable {
+            if (player.isOnline) {
+                modelBridge.syncPropsForPlayer(player)
+            }
+        }, 1L)
+    }
+
+    @EventHandler
+    fun onPlayerChangedWorldForProps(event: PlayerChangedWorldEvent) {
+        val player = event.player
+        Bukkit.getScheduler().runTaskLater(plugin, Runnable {
+            if (player.isOnline) {
+                modelBridge.syncPropsForPlayer(player)
+            }
+        }, 1L)
+    }
+
+    @EventHandler
+    fun onPlayerRespawnForProps(event: PlayerRespawnEvent) {
+        val player = event.player
+        Bukkit.getScheduler().runTaskLater(plugin, Runnable {
+            if (player.isOnline) {
+                modelBridge.syncPropsForPlayer(player)
+            }
+        }, 1L)
+    }
+
     /**
-     * 敵の頭上に背景透過の開口・大技警告 TextDisplay を表示し、2tick 共有ループで追従させる。
+     * 敵の頭上に背景透過の開口・大技警告 TextDisplay を表示し、2tick 共有ループで追従・自動消去させる。
      */
-    fun showEnemyAlertPlate(target: LivingEntity, text: Component, sessionId: String) {
+    fun showEnemyAlertPlate(
+        target: LivingEntity,
+        text: Component,
+        sessionId: String,
+        maxDurationTicks: Int = 120
+    ) {
         if (!target.isValid || target.isDead) return
         removeEnemyAlertPlate(target.uniqueId)
         val yOffset = target.height + 0.65
@@ -390,6 +493,7 @@ class DefaultDisplayFacade(
             displayId = display.uniqueId,
             sessionId = sessionId,
             yOffset = yOffset,
+            remainingTicks = maxDurationTicks.coerceAtLeast(2),
             lastX = spawnLoc.x,
             lastY = spawnLoc.y,
             lastZ = spawnLoc.z
@@ -509,6 +613,9 @@ class DefaultDisplayFacade(
                 !display.isValid
             ) {
                 display?.remove()
+                mochiSplatKeys.remove(entry.targetId)?.let { (propKey, _) ->
+                    modelBridge.removePropModel(propKey)
+                }
                 iterator.remove()
                 continue
             }
@@ -574,6 +681,27 @@ class DefaultDisplayFacade(
     }
 
     private fun updateProjectileVisuals() {
+        if (projectilePropVisuals.isNotEmpty()) {
+            val propIter = projectilePropVisuals.entries.iterator()
+            while (propIter.hasNext()) {
+                val (projId, vis) = propIter.next()
+                val proj = vis.projectileRef.takeIf { it.isValid } ?: Bukkit.getEntity(projId)
+                if (proj == null || !proj.isValid || proj.isDead) {
+                    modelBridge.removePropModel(vis.propKey)
+                    propIter.remove()
+                    continue
+                }
+                modelBridge.movePropModel(vis.propKey, proj.location, proj.location.yaw)
+                if (vis.trailSnow) {
+                    proj.world.spawnParticle(Particle.SNOWFLAKE, proj.location, 2, 0.08, 0.08, 0.08, 0.01)
+                    proj.world.spawnParticle(Particle.CLOUD, proj.location, 1, 0.04, 0.04, 0.04, 0.005)
+                }
+                if (vis.trailFlame) {
+                    proj.world.spawnParticle(Particle.FLAME, proj.location, 2, 0.06, 0.06, 0.06, 0.01)
+                    proj.world.spawnParticle(Particle.SMOKE, proj.location, 1, 0.04, 0.04, 0.04, 0.005)
+                }
+            }
+        }
         if (projectileVisuals.isEmpty()) return
         val iterator = projectileVisuals.entries.iterator()
         while (iterator.hasNext()) {
@@ -620,9 +748,11 @@ class DefaultDisplayFacade(
         val iterator = enemyAlertPlates.entries.iterator()
         while (iterator.hasNext()) {
             val plate = iterator.next().value
+            plate.remainingTicks -= 2
             val target = Bukkit.getEntity(plate.targetId) as? LivingEntity
             val display = Bukkit.getEntity(plate.displayId) as? TextDisplay
             if (
+                plate.remainingTicks <= 0 ||
                 target == null ||
                 !target.isValid ||
                 target.isDead ||
@@ -719,6 +849,26 @@ class DefaultDisplayFacade(
             }
         }
 
+        val splatIter = mochiSplatKeys.entries.iterator()
+        while (splatIter.hasNext()) {
+            val (propKey, taggedSession) = splatIter.next().value
+            if (sessionId == null || taggedSession == sessionId) {
+                modelBridge.removePropModel(propKey)
+                removed++
+                splatIter.remove()
+            }
+        }
+
+        val projPropIter = projectilePropVisuals.entries.iterator()
+        while (projPropIter.hasNext()) {
+            val vis = projPropIter.next().value
+            if (sessionId == null || vis.sessionId == sessionId) {
+                modelBridge.removePropModel(vis.propKey)
+                removed++
+                projPropIter.remove()
+            }
+        }
+
         val projIter = projectileVisuals.entries.iterator()
         while (projIter.hasNext()) {
             val vis = projIter.next().value
@@ -787,6 +937,10 @@ class DefaultDisplayFacade(
     override fun cleanupSessionEntities(sessionId: String?): Int {
         activeMochis.values.forEach { Bukkit.getEntity(it.displayId)?.remove() }
         activeMochis.clear()
+        mochiSplatKeys.values.forEach { (propKey, _) -> modelBridge.removePropModel(propKey) }
+        mochiSplatKeys.clear()
+        projectilePropVisuals.values.forEach { modelBridge.removePropModel(it.propKey) }
+        projectilePropVisuals.clear()
         projectileVisuals.values.forEach { removeProjectileVisual(it) }
         projectileVisuals.clear()
         enemyAlertPlates.values.forEach { Bukkit.getEntity(it.displayId)?.remove() }

@@ -58,6 +58,11 @@ class MapStageServiceImpl(
     var preTeleportHook: (() -> Unit)? = null
 
     /**
+     * ワールド切替で旧ワールドから離脱する直前に旧ワールド名を通知するフック（モデルトラッカー破棄用）。
+     */
+    var onWorldLeaving: ((String) -> Unit)? = null
+
+    /**
      * 強制移行時の未就寝者送還などで特定プレイヤーの移動先を上書きする一時コールバック。
      */
     var participantTeleportOverride: ((Player, World) -> Location?)? = null
@@ -300,6 +305,10 @@ class MapStageServiceImpl(
                 val targetWorld = getWorld(targetStage)
                 if (targetWorld != null) {
                     val fromStage = activeStage
+                    val oldWorld = getWorld(fromStage)
+                    if (oldWorld != null && oldWorld.name != targetWorld.name) {
+                        onWorldLeaving?.invoke(oldWorld.name)
+                    }
                     updateForceLoadedChunks(targetWorld)
                     applyWorldEnvironment(targetWorld, targetStage)
 

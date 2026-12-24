@@ -25,6 +25,8 @@ import jp.contest.winter.combat.AllyType
 import jp.contest.winter.combat.CombatServiceImpl
 import jp.contest.winter.combat.KotatsuTrapService
 import jp.contest.winter.cooking.NabeStationService
+import jp.contest.winter.display.bettermodel.ModelBridge
+import jp.contest.winter.display.bettermodel.ModelConfig
 import jp.contest.winter.resourcepack.ResourcePackService
 import jp.contest.winter.setup.MapConfigManager
 import jp.contest.winter.setup.SetupDialog
@@ -63,7 +65,9 @@ object WinterCommand {
         resourcePackService: ResourcePackService,
         kotatsuTrapService: KotatsuTrapService,
         allySummonService: AllySummonService,
-        snowVehicleService: SnowVehicleService
+        snowVehicleService: SnowVehicleService,
+        modelBridge: ModelBridge,
+        modelConfig: ModelConfig
     ) {
         val root = Commands.literal("winter")
             .then(
@@ -853,6 +857,15 @@ object WinterCommand {
                                 Command.SINGLE_SUCCESS
                             }
                     )
+            )
+            .then(
+                ModelDebugCommand.buildSubcommand(
+                    modelBridgeProvider = { modelBridge },
+                    modelConfigProvider = { modelConfig },
+                    onEntityAttached = { entity, modelId ->
+                        combatImpl.syncAttachedModelOverride(entity, modelId)
+                    }
+                )
             )
             .build()
 

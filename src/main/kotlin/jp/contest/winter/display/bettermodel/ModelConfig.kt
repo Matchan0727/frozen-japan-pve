@@ -1,0 +1,209 @@
+package jp.contest.winter.display.bettermodel
+
+import jp.contest.winter.api.EnemyType
+import org.bukkit.configuration.file.YamlConfiguration
+import org.bukkit.plugin.java.JavaPlugin
+import java.io.File
+import java.io.InputStreamReader
+import java.io.Reader
+import java.nio.charset.StandardCharsets
+import kotlin.random.Random
+
+/**
+ * 敵モデル定義（`config/models.yml` の `enemies.<modelId>`）。
+ */
+data class EnemyModelDefinition(
+    val modelId: String,
+    val mouthBone: String? = null,
+    val mouthForwardBone: String? = null,
+    val mouthHitRadius: Double = 0.35,
+    val entityScaleOverride: Double? = null,
+    val animations: Map<String, String> = emptyMap()
+) {
+    fun animation(stateKey: String): String? = animations[stateKey]?.takeIf { it.isNotBlank() }
+}
+
+/**
+ * プロップモデル定義（`config/models.yml` の `props.<modelId>`）。
+ */
+data class PropModelDefinition(
+    val modelId: String,
+    val animations: Map<String, String> = emptyMap()
+) {
+    fun animation(stateKey: String): String? = animations[stateKey]?.takeIf { it.isNotBlank() }
+}
+
+/**
+ * 敵タイプ別のモデル割り当て（`enemy-bindings.<EnemyType>`）。
+ */
+data class EnemyBinding(
+    val variants: List<Pair<String, Int>>
+) {
+    fun pickModelId(random: Random = Random.Default): String? {
+        val valid = variants.filter { it.first.isNotBlank() && it.second > 0 }
+        if (valid.isEmpty()) return null
+        if (valid.size == 1) return valid[0].first
+        val total = valid.sumOf { it.second }
+        var roll = random.nextInt(total)
+        for ((modelId, weight) in valid) {
+            roll -= weight
+            if (roll < 0) return modelId
+        }
+        return valid.last().first
+    }
+}
+
+/**
+ * `config/models.yml` 全体の型安全設定モデル。
+ */
+data class ModelConfig(
+    val enemyBindings: Map<EnemyType, EnemyBinding> = emptyMap(),
+    val propBindings: Map<String, String> = emptyMap(),
+    val enemies: Map<String, EnemyModelDefinition> = emptyMap(),
+    val props: Map<String, PropModelDefinition> = emptyMap()
+) {
+    fun resolveEnemyBinding(type: EnemyType, random: Random = Random.Default): EnemyModelDefinition? {
+        val modelId = enemyBindings[type]?.pickModelId(random) ?: return null
+        return enemies[modelId]
+    }
+
+    fun resolveBoundProp(bindingKey: String): PropModelDefinition? {
+        val modelId = propBindings[bindingKey]?.takeIf { it.isNotBlank() } ?: return null
+        return props[modelId]
+    }
+
+    fun isRegisteredModel(modelId: String): Boolean =
+        enemies.containsKey(modelId) || props.containsKey(modelId)
+
+    companion object {
+        const val RESOURCE_PATH = "config/models.yml"
+        val EMPTY = ModelConfig()
+    }
+}
+
+object ModelConfigLoader {
+
+    fun load(plugin: JavaPlugin): ModelConfig {
+        val file = File(plugin.dataFolder, ModelConfig.RESOURCE_PATH)
+        if (!file.exists()) {
+            file.parentFile?.mkdirs()
+            if (plugin.getResource(ModelConfig.RESOURCE_PATH) != null) {
+                plugin.saveResource(ModelConfig.RESOURCE_PATH, false)
+            }
+        }
+        if (file.exists()) {
+            return file.reader(StandardCharsets.UTF_8).use { loadFromReader(it) }
+        }
+        val stream = plugin.getResource(ModelConfig.RESOURCE_PATH) ?: return ModelConfig.EMPTY
+        return InputStreamReader(stream, StandardCharsets.UTF_8).use { loadFromReader(it) }
+    }
+
+    fun loadFromReader(reader: Reader): ModelConfig =
+        loadFromYaml(YamlConfiguration.loadConfiguration(reader))
+
+    fun loadFromYaml(yaml: YamlConfiguration): ModelConfig {
+        val enemyBindings = linkedMapOf<EnemyType, EnemyBinding>()
+        val bindingsSection = yaml.getConfigurationSection("enemy-bindings")
+        if (bindingsSection != null) {
+            for (key in bindingsSection.getKeys(false)) {
+                val type = runCatching { EnemyType.valueOf(key.uppercase()) }.getOrNull() ?: continue
+                val sub = bindingsSection.getConfigurationSection(key)
+                if (sub != null) {
+                    val variantsList = sub.getMapList("variants")
+                    val variants = if (variantsList.isNotEmpty()) {
+                        variantsList.mapNotNull { entry ->
+                            val id = (entry["model-id"] as? String)?.trim().orEmpty()
+                            val weight = (entry["weight"] as? Number)?.toInt() ?: 1
+                            if (id.isNotEmpty() && weight > 0) id to weight else null
+                        }
+                    } else {
+                        val single = sub.getString("model-id")?.trim().orEmpty()
+                        if (single.isNotEmpty()) listOf(single to 1) else emptyList()
+                    }
+                    enemyBindings[type] = EnemyBinding(variants)
+                } else {
+                    val single = bindingsSection.getString(key)?.trim().orEmpty()
+                    enemyBindings[type] = EnemyBinding(
+                        if (single.isNotEmpty()) listOf(single to 1) else emptyList()
+                    )
+                }
+            }
+        }
+
+        val propBindings = linkedMapOf<String, String>()
+        val propBindingsSection = yaml.getConfigurationSection("prop-bindings")
+        if (propBindingsSection != null) {
+            for (key in propBindingsSection.getKeys(false)) {
+                val value = propBindingsSection.getString(key)?.trim().orEmpty()
+                if (value.isNotEmpty()) {
+                    propBindings[key] = value
+                }
+            }
+        }
+
+        val enemies = linkedMapOf<String, EnemyModelDefinition>()
+        val enemiesSection = yaml.getConfigurationSection("enemies")
+        if (enemiesSection != null) {
+            for (key in enemiesSection.getKeys(false)) {
+                val sec = enemiesSection.getConfigurationSection(key) ?: continue
+                val modelId = sec.getString("model-id")?.trim().takeUnless { it.isNullOrEmpty() } ?: key
+                val mouthBone = sec.getString("mouth-bone")?.trim().takeUnless { it.isNullOrEmpty() }
+                val mouthForwardBone = sec.getString("mouth-forward-bone")?.trim().takeUnless { it.isNullOrEmpty() }
+                val mouthHitRadius = sec.getDouble("mouth-hit-radius", 0.35)
+                val scaleOverride = if (sec.contains("entity-scale-override")) {
+                    sec.getDouble("entity-scale-override").takeIf { it > 0.0 }
+                } else {
+                    null
+                }
+                val anims = linkedMapOf<String, String>()
+                val animSec = sec.getConfigurationSection("animations")
+                if (animSec != null) {
+                    for (stateKey in animSec.getKeys(false)) {
+                        val animName = animSec.getString(stateKey)?.trim().orEmpty()
+                        if (animName.isNotEmpty()) {
+                            anims[stateKey] = animName
+                        }
+                    }
+                }
+                enemies[key] = EnemyModelDefinition(
+                    modelId = modelId,
+                    mouthBone = mouthBone,
+                    mouthForwardBone = mouthForwardBone,
+                    mouthHitRadius = mouthHitRadius,
+                    entityScaleOverride = scaleOverride,
+                    animations = anims
+                )
+            }
+        }
+
+        val props = linkedMapOf<String, PropModelDefinition>()
+        val propsSection = yaml.getConfigurationSection("props")
+        if (propsSection != null) {
+            for (key in propsSection.getKeys(false)) {
+                val sec = propsSection.getConfigurationSection(key) ?: continue
+                val modelId = sec.getString("model-id")?.trim().takeUnless { it.isNullOrEmpty() } ?: key
+                val anims = linkedMapOf<String, String>()
+                val animSec = sec.getConfigurationSection("animations")
+                if (animSec != null) {
+                    for (stateKey in animSec.getKeys(false)) {
+                        val animName = animSec.getString(stateKey)?.trim().orEmpty()
+                        if (animName.isNotEmpty()) {
+                            anims[stateKey] = animName
+                        }
+                    }
+                }
+                props[key] = PropModelDefinition(
+                    modelId = modelId,
+                    animations = anims
+                )
+            }
+        }
+
+        return ModelConfig(
+            enemyBindings = enemyBindings,
+            propBindings = propBindings,
+            enemies = enemies,
+            props = props
+        )
+    }
+}

@@ -13,3 +13,4 @@ out/
 local.properties
 *.env
 
+run/

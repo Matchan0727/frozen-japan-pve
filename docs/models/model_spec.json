@@ -1,0 +1,8649 @@
+{
+ "format": 1,
+ "models": [
+  {
+   "id": "winter_bear",
+   "name_ja": "冬熊",
+   "file": "models/winter_bear/winter_bear.bbmodel",
+   "units_per_block": 16,
+   "front": "-Z",
+   "character_right": "+X",
+   "origin": "足元中央 (0,0,0)、地面 y=0",
+   "size_units": {
+    "width": 24.5,
+    "height": 35.2,
+    "depth": 49.5
+   },
+   "bounds_units": {
+    "min": [
+     -12.2,
+     0.0,
+     -26.8
+    ],
+    "max": [
+     12.3,
+     35.2,
+     22.8
+    ]
+   },
+   "hidden_until_animated": [
+    "mochi_paw_right",
+    "mochi_paw_left",
+    "mochi_foot_right",
+    "mochi_foot_left",
+    "mochi_strand_paw_right",
+    "mochi_strand_paw_left",
+    "mochi_strand_foot_right",
+    "mochi_strand_foot_left",
+    "mochi_in_mouth",
+    "mochi_stretch",
+    "yakimochi",
+    "mochi_on_nose",
+    "steam",
+    "zunda_face",
+    "zunda_back",
+    "moon_upright",
+    "zunda_paw_right",
+    "zunda_paw_left",
+    "zunda_foot_right",
+    "zunda_foot_left"
+   ],
+   "stats": {
+    "cubes": 274,
+    "bones": 62,
+    "animations": 23,
+    "keyframes": 10934,
+    "texture": [
+     512,
+     256
+    ],
+    "file_bytes": 2239881
+   },
+   "bones": [
+    {
+     "name": "root",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "pelvis",
+     "parent": "root",
+     "pivot": [
+      0.0,
+      17.0,
+      11.0
+     ],
+     "cubes": 10
+    },
+    {
+     "name": "tail",
+     "parent": "pelvis",
+     "pivot": [
+      0.0,
+      20.5,
+      19.5
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "spine",
+     "parent": "pelvis",
+     "pivot": [
+      0.0,
+      19.0,
+      8.0
+     ],
+     "cubes": 10
+    },
+    {
+     "name": "chest",
+     "parent": "spine",
+     "pivot": [
+      0.0,
+      20.0,
+      1.0
+     ],
+     "cubes": 60
+    },
+    {
+     "name": "moon_four",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      14.0,
+      -15.6
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "moon_upright",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      11.25,
+      -2.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "upper_arm_right",
+     "parent": "chest",
+     "pivot": [
+      8.5,
+      19.0,
+      -6.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "forearm_right",
+     "parent": "upper_arm_right",
+     "pivot": [
+      9.0,
+      10.75,
+      -6.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "paw_right",
+     "parent": "forearm_right",
+     "pivot": [
+      8.75,
+      3.0,
+      -7.5
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "upper_arm_left",
+     "parent": "chest",
+     "pivot": [
+      -8.5,
+      19.0,
+      -6.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "forearm_left",
+     "parent": "upper_arm_left",
+     "pivot": [
+      -9.0,
+      10.75,
+      -6.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "paw_left",
+     "parent": "forearm_left",
+     "pivot": [
+      -8.75,
+      3.0,
+      -7.5
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "neck",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      22.0,
+      -8.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "head",
+     "parent": "neck",
+     "pivot": [
+      0.0,
+      23.0,
+      -13.0
+     ],
+     "cubes": 8
+    },
+    {
+     "name": "ear_right",
+     "parent": "head",
+     "pivot": [
+      5.0,
+      29.0,
+      -15.5
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "cheek_right",
+     "parent": "head",
+     "pivot": [
+      4.0,
+      20.5,
+      -19.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "ear_left",
+     "parent": "head",
+     "pivot": [
+      -5.0,
+      29.0,
+      -15.5
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "cheek_left",
+     "parent": "head",
+     "pivot": [
+      -4.0,
+      20.5,
+      -19.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "nose",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      24.0,
+      -25.5
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "mouth_inner",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      21.0,
+      -20.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "mouth_back",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      20.0,
+      -15.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "upper_teeth",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      21.0,
+      -24.5
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "jaw",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      20.75,
+      -15.5
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "lower_teeth",
+     "parent": "jaw",
+     "pivot": [
+      0.0,
+      20.75,
+      -23.5
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "tongue",
+     "parent": "jaw",
+     "pivot": [
+      0.0,
+      20.8,
+      -16.0
+     ],
+     "cubes": 4
+    },
+    {
+     "name": "eye_right",
+     "parent": "head",
+     "pivot": [
+      3.75,
+      26.5,
+      -20.6
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eye_left",
+     "parent": "head",
+     "pivot": [
+      -3.75,
+      26.5,
+      -20.6
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eyelids",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.5,
+      -21.2
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyebrow_right",
+     "parent": "head",
+     "pivot": [
+      3.75,
+      29.5,
+      -21.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eyebrow_left",
+     "parent": "head",
+     "pivot": [
+      -3.75,
+      29.5,
+      -21.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eyes_happy",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.5,
+      -20.2
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_shock",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.5,
+      -20.2
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_dizzy",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.5,
+      -20.2
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "mochi_on_nose",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      24.0,
+      -17.0
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "mochi_in_mouth",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      23.0,
+      -20.0
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mochi_stretch",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      23.0,
+      -21.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "yakimochi",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      20.6,
+      -21.5
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mouth_center",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      19.5,
+      -24.5
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "mouth_forward",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      19.5,
+      -34.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "steam",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      31.0,
+      -16.0
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "zunda_face",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      25.5,
+      -15.0
+     ],
+     "cubes": 12
+    },
+    {
+     "name": "zunda_back",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      16.0,
+      -2.0
+     ],
+     "cubes": 12
+    },
+    {
+     "name": "thigh_right",
+     "parent": "pelvis",
+     "pivot": [
+      7.0,
+      17.0,
+      12.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "shin_right",
+     "parent": "thigh_right",
+     "pivot": [
+      7.5,
+      10.0,
+      12.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "foot_right",
+     "parent": "shin_right",
+     "pivot": [
+      7.5,
+      3.0,
+      12.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "thigh_left",
+     "parent": "pelvis",
+     "pivot": [
+      -7.0,
+      17.0,
+      12.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "shin_left",
+     "parent": "thigh_left",
+     "pivot": [
+      -7.5,
+      10.0,
+      12.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "foot_left",
+     "parent": "shin_left",
+     "pivot": [
+      -7.5,
+      3.0,
+      12.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "effects",
+     "parent": "root",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "zunda_paw_right",
+     "parent": "effects",
+     "pivot": [
+      1.75,
+      18.0,
+      2.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_paw_right",
+     "parent": "effects",
+     "pivot": [
+      1.75,
+      18.0,
+      2.0
+     ],
+     "cubes": 8
+    },
+    {
+     "name": "mochi_strand_paw_right",
+     "parent": "effects",
+     "pivot": [
+      1.75,
+      19.0,
+      2.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "zunda_paw_left",
+     "parent": "effects",
+     "pivot": [
+      -1.75,
+      18.0,
+      2.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_paw_left",
+     "parent": "effects",
+     "pivot": [
+      -1.75,
+      18.0,
+      2.0
+     ],
+     "cubes": 7
+    },
+    {
+     "name": "mochi_strand_paw_left",
+     "parent": "effects",
+     "pivot": [
+      -1.75,
+      19.0,
+      2.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "zunda_foot_right",
+     "parent": "effects",
+     "pivot": [
+      1.5,
+      18.0,
+      2.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_foot_right",
+     "parent": "effects",
+     "pivot": [
+      1.5,
+      18.0,
+      2.0
+     ],
+     "cubes": 7
+    },
+    {
+     "name": "mochi_strand_foot_right",
+     "parent": "effects",
+     "pivot": [
+      1.5,
+      19.0,
+      2.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "zunda_foot_left",
+     "parent": "effects",
+     "pivot": [
+      -1.5,
+      18.0,
+      2.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_foot_left",
+     "parent": "effects",
+     "pivot": [
+      -1.5,
+      18.0,
+      2.0
+     ],
+     "cubes": 8
+    },
+    {
+     "name": "mochi_strand_foot_left",
+     "parent": "effects",
+     "pivot": [
+      -1.5,
+      19.0,
+      2.0
+     ],
+     "cubes": 5
+    }
+   ],
+   "locators": [
+    {
+     "name": "mouth_target",
+     "bone": "head",
+     "position": [
+      0.0,
+      19.5,
+      -24.5
+     ]
+    },
+    {
+     "name": "mouth_attach",
+     "bone": "head",
+     "position": [
+      0.0,
+      20.0,
+      -22.0
+     ]
+    }
+   ],
+   "animations": [
+    {
+     "name": "idle",
+     "seconds": 5.2,
+     "ticks": 104,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "idle_sniff",
+     "seconds": 3.0,
+     "ticks": 60,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "walk",
+     "seconds": 1.5,
+     "ticks": 30,
+     "loop": "loop",
+     "markers": {
+      "step_hind_left": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "step_fore_left": {
+       "seconds": 0.4,
+       "ticks": 8
+      },
+      "step_hind_right": {
+       "seconds": 0.75,
+       "ticks": 15
+      },
+      "step_fore_right": {
+       "seconds": 1.15,
+       "ticks": 23
+      }
+     },
+     "note": "ground speed 0.67 blocks/s"
+    },
+    {
+     "name": "run",
+     "seconds": 0.7,
+     "ticks": 14,
+     "loop": "loop",
+     "markers": {
+      "hind_contact": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "fore_contact": {
+       "seconds": 0.35,
+       "ticks": 7
+      }
+     },
+     "note": "ground speed 3.72 blocks/s"
+    },
+    {
+     "name": "search_food",
+     "seconds": 3.6,
+     "ticks": 72,
+     "loop": "loop",
+     "markers": {
+      "found_face": {
+       "seconds": 2.55,
+       "ticks": 51
+      }
+     },
+     "note": "second half shows the happy 'found it' face"
+    },
+    {
+     "name": "stand_up",
+     "seconds": 1.45,
+     "ticks": 29,
+     "loop": "hold",
+     "markers": {
+      "upright": {
+       "seconds": 0.95,
+       "ticks": 19
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "roar",
+     "seconds": 2.2,
+     "ticks": 44,
+     "loop": "hold",
+     "markers": {
+      "roar_start": {
+       "seconds": 0.7,
+       "ticks": 14
+      },
+      "roar_end": {
+       "seconds": 1.75,
+       "ticks": 35
+      }
+     },
+     "note": "from the standing pose (after stand_up)"
+    },
+    {
+     "name": "attack_left",
+     "seconds": 1.25,
+     "ticks": 25,
+     "loop": "once",
+     "markers": {
+      "hit": {
+       "seconds": 0.62,
+       "ticks": 12
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "attack_right",
+     "seconds": 1.25,
+     "ticks": 25,
+     "loop": "once",
+     "markers": {
+      "hit": {
+       "seconds": 0.62,
+       "ticks": 12
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "attack_both",
+     "seconds": 2.1,
+     "ticks": 42,
+     "loop": "once",
+     "markers": {
+      "takeoff": {
+       "seconds": 0.45,
+       "ticks": 9
+      },
+      "hit": {
+       "seconds": 1.25,
+       "ticks": 25
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "charge_start",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "hold",
+     "markers": {
+      "go": {
+       "seconds": 1.1,
+       "ticks": 22
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "charge_loop",
+     "seconds": 0.6,
+     "ticks": 12,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 4.63 blocks/s"
+    },
+    {
+     "name": "charge_end",
+     "seconds": 1.2,
+     "ticks": 24,
+     "loop": "once",
+     "markers": {
+      "skid_stop": {
+       "seconds": 0.6,
+       "ticks": 12
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "hurt",
+     "seconds": 0.55,
+     "ticks": 11,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "knockback",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "stumble",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "once",
+     "markers": {
+      "chin_hits": {
+       "seconds": 0.55,
+       "ticks": 11
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_stuck",
+     "seconds": 2.6,
+     "ticks": 52,
+     "loop": "loop",
+     "markers": {},
+     "note": "stop world movement while this plays"
+    },
+    {
+     "name": "mochi_nose",
+     "seconds": 3.2,
+     "ticks": 64,
+     "loop": "once",
+     "markers": {
+      "lands": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "flung_off": {
+       "seconds": 2.5,
+       "ticks": 50
+      }
+     },
+     "note": "extra: mochi stuck on the nose; bear sits and paws at it, then flings it off"
+    },
+    {
+     "name": "mochi_mouth_hit",
+     "seconds": 3.3,
+     "ticks": 66,
+     "loop": "once",
+     "markers": {
+      "lands": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "spit": {
+       "seconds": 2.6,
+       "ticks": 52
+      }
+     },
+     "note": "mochi thrown into the open mouth while roaring"
+    },
+    {
+     "name": "mochi_hot",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "zunda_stuck",
+     "seconds": 3.0,
+     "ticks": 60,
+     "loop": "once",
+     "markers": {
+      "splat": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "flop": {
+       "seconds": 0.95,
+       "ticks": 19
+      },
+      "clear": {
+       "seconds": 2.75,
+       "ticks": 55
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "blown_away",
+     "seconds": 3.8,
+     "ticks": 76,
+     "loop": "once",
+     "markers": {
+      "impact": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "lands": {
+       "seconds": 1.3,
+       "ticks": 26
+      },
+      "bounce": {
+       "seconds": 1.55,
+       "ticks": 31
+      },
+      "up": {
+       "seconds": 3.3,
+       "ticks": 66
+      }
+     },
+     "note": "kagami-mochi cannon; the plugin moves the entity, the clip only tumbles in place"
+    },
+    {
+     "name": "defeat",
+     "seconds": 4.4,
+     "ticks": 88,
+     "loop": "hold",
+     "markers": {
+      "sits": {
+       "seconds": 1.7,
+       "ticks": 34
+      },
+      "lies_down": {
+       "seconds": 3.0,
+       "ticks": 60
+      },
+      "asleep": {
+       "seconds": 3.4,
+       "ticks": 68
+      }
+     },
+     "note": "ends curled asleep; no blood"
+    }
+   ],
+   "mouth": {
+    "measured_in": "roar",
+    "center_units": [
+     -0.7,
+     30.8,
+     -10.5
+    ],
+    "center_blocks": [
+     -0.04,
+     1.93,
+     -0.65
+    ],
+    "jaw_pivot_units": [
+     0.0,
+     20.75,
+     -15.5
+    ],
+    "jaw_open_degrees": 42.0,
+    "width_units": 6.5,
+    "opening_units": 6.5,
+    "recommended_hit_radius_blocks": 0.2
+   }
+  },
+  {
+   "id": "winter_bandit",
+   "name_ja": "野盗",
+   "file": "models/winter_bandit/winter_bandit.bbmodel",
+   "units_per_block": 16,
+   "front": "-Z",
+   "character_right": "+X",
+   "origin": "足元中央 (0,0,0)、地面 y=0",
+   "size_units": {
+    "width": 21.0,
+    "height": 36.0,
+    "depth": 26.8
+   },
+   "bounds_units": {
+    "min": [
+     -10.4,
+     0.0,
+     -15.0
+    ],
+    "max": [
+     10.6,
+     36.0,
+     11.8
+    ]
+   },
+   "hidden_until_animated": [
+    "mochi_feet_right",
+    "mochi_strand_right",
+    "zunda_feet_right",
+    "mochi_feet_left",
+    "mochi_strand_left",
+    "zunda_feet_left"
+   ],
+   "stats": {
+    "cubes": 213,
+    "bones": 70,
+    "animations": 46,
+    "keyframes": 13701,
+    "texture": [
+     256,
+     256
+    ],
+    "file_bytes": 2686647
+   },
+   "bones": [
+    {
+     "name": "root",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "thigh_right",
+     "parent": "root",
+     "pivot": [
+      3.0,
+      11.5,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "shin_right",
+     "parent": "thigh_right",
+     "pivot": [
+      3.0,
+      6.5,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "foot_right",
+     "parent": "shin_right",
+     "pivot": [
+      3.0,
+      2.5,
+      0.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "thigh_left",
+     "parent": "root",
+     "pivot": [
+      -3.0,
+      11.5,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "shin_left",
+     "parent": "thigh_left",
+     "pivot": [
+      -3.0,
+      6.5,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "foot_left",
+     "parent": "shin_left",
+     "pivot": [
+      -3.0,
+      2.5,
+      0.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "body",
+     "parent": "root",
+     "pivot": [
+      0.0,
+      11.5,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "waist",
+     "parent": "body",
+     "pivot": [
+      0.0,
+      13.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "sash_tail",
+     "parent": "waist",
+     "pivot": [
+      2.6,
+      12.0,
+      -4.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hem_front_right",
+     "parent": "waist",
+     "pivot": [
+      3.0,
+      13.0,
+      -3.25
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hem_front_left",
+     "parent": "waist",
+     "pivot": [
+      -3.0,
+      13.0,
+      -3.25
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hem_back",
+     "parent": "waist",
+     "pivot": [
+      0.0,
+      13.0,
+      3.25
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "chest",
+     "parent": "body",
+     "pivot": [
+      0.0,
+      14.0,
+      0.0
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "upper_arm_right",
+     "parent": "chest",
+     "pivot": [
+      6.5,
+      20.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "forearm_right",
+     "parent": "upper_arm_right",
+     "pivot": [
+      7.25,
+      15.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hand_right",
+     "parent": "forearm_right",
+     "pivot": [
+      7.25,
+      10.75,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "item_right",
+     "parent": "hand_right",
+     "pivot": [
+      7.25,
+      9.25,
+      -0.25
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "weapon",
+     "parent": "item_right",
+     "pivot": [
+      7.25,
+      9.25,
+      -0.25
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "mino_right",
+     "parent": "upper_arm_right",
+     "pivot": [
+      6.5,
+      21.0,
+      0.0
+     ],
+     "cubes": 4
+    },
+    {
+     "name": "upper_arm_left",
+     "parent": "chest",
+     "pivot": [
+      -6.5,
+      20.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "forearm_left",
+     "parent": "upper_arm_left",
+     "pivot": [
+      -7.25,
+      15.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hand_left",
+     "parent": "forearm_left",
+     "pivot": [
+      -7.25,
+      10.75,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "item_left",
+     "parent": "hand_left",
+     "pivot": [
+      -7.25,
+      9.25,
+      -0.25
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "mino_left",
+     "parent": "upper_arm_left",
+     "pivot": [
+      -6.5,
+      21.0,
+      0.0
+     ],
+     "cubes": 4
+    },
+    {
+     "name": "neck",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      21.0,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "head",
+     "parent": "neck",
+     "pivot": [
+      0.0,
+      23.5,
+      -0.75
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mouth_back",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      24.88,
+      0.17
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "mouth_inner",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.26,
+      -0.75
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "upper_teeth",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.26,
+      -4.71
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "cheek_right",
+     "parent": "head",
+     "pivot": [
+      4.14,
+      25.11,
+      -2.13
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "cheek_left",
+     "parent": "head",
+     "pivot": [
+      -4.14,
+      25.11,
+      -2.13
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "jaw",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.26,
+      0.17
+     ],
+     "cubes": 8
+    },
+    {
+     "name": "lower_teeth",
+     "parent": "jaw",
+     "pivot": [
+      0.0,
+      25.57,
+      -4.43
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "tongue",
+     "parent": "jaw",
+     "pivot": [
+      0.0,
+      25.62,
+      -0.29
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eye_right",
+     "parent": "head",
+     "pivot": [
+      2.3,
+      29.02,
+      -5.35
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eye_left",
+     "parent": "head",
+     "pivot": [
+      -2.3,
+      29.02,
+      -5.35
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eyelids",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      30.49,
+      -5.63
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyebrow_right",
+     "parent": "head",
+     "pivot": [
+      2.3,
+      30.86,
+      -5.72
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eyebrow_left",
+     "parent": "head",
+     "pivot": [
+      -2.3,
+      30.86,
+      -5.72
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "nose",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.1,
+      -5.35
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_happy",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.02,
+      -4.98
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_shock",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.02,
+      -4.98
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_dizzy",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.02,
+      -4.98
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "face_red",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.1,
+      -4.94
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "tears",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.1,
+      -4.98
+     ],
+     "cubes": 4
+    },
+    {
+     "name": "sweat",
+     "parent": "head",
+     "pivot": [
+      3.68,
+      30.86,
+      -4.43
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "mochi_in_mouth",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      27.65,
+      -3.51
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mochi_stretch",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.06,
+      -3.51
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "mochi_tip",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.06,
+      -3.51
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mouth_center",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      24.19,
+      -5.35
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "mouth_forward",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      24.19,
+      -12.71
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "headband",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      31.78,
+      -0.75
+     ],
+     "cubes": 12
+    },
+    {
+     "name": "headband_tail",
+     "parent": "headband",
+     "pivot": [
+      -4.6,
+      26.26,
+      5.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "steam",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.94,
+      -0.75
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "stun_stars",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.48,
+      -0.75
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "jaw_hinge",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.26,
+      0.17
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "cape",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      21.0,
+      3.0
+     ],
+     "cubes": 8
+    },
+    {
+     "name": "bundle",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      16.0,
+      3.5
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "bundle_tie",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      18.0,
+      -3.6
+     ],
+     "cubes": 7
+    },
+    {
+     "name": "loot",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "zunda_body",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mochi_body",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "effects",
+     "parent": "root",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "mochi_feet_right",
+     "parent": "effects",
+     "pivot": [
+      3.0,
+      15.0,
+      -0.5
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_strand_right",
+     "parent": "effects",
+     "pivot": [
+      3.0,
+      15.2,
+      -0.5
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "zunda_feet_right",
+     "parent": "effects",
+     "pivot": [
+      3.0,
+      15.0,
+      -0.5
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_feet_left",
+     "parent": "effects",
+     "pivot": [
+      -3.0,
+      15.0,
+      -0.5
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_strand_left",
+     "parent": "effects",
+     "pivot": [
+      -3.0,
+      15.2,
+      -0.5
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "zunda_feet_left",
+     "parent": "effects",
+     "pivot": [
+      -3.0,
+      15.0,
+      -0.5
+     ],
+     "cubes": 3
+    }
+   ],
+   "locators": [
+    {
+     "name": "mouth_attach",
+     "bone": "head",
+     "position": [
+      0.0,
+      25.11,
+      -3.97
+     ]
+    },
+    {
+     "name": "projectile_origin",
+     "bone": "head",
+     "position": [
+      0.0,
+      24.88,
+      -6.27
+     ]
+    },
+    {
+     "name": "mouth_target",
+     "bone": "mouth_center",
+     "position": [
+      0.0,
+      24.19,
+      -5.35
+     ]
+    }
+   ],
+   "animations": [
+    {
+     "name": "idle",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "idle_look_around",
+     "seconds": 4.0,
+     "ticks": 80,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "idle_shiver",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "walk",
+     "seconds": 0.9,
+     "ticks": 18,
+     "loop": "loop",
+     "markers": {
+      "footfall_right": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "footfall_left": {
+       "seconds": 0.45,
+       "ticks": 9
+      }
+     },
+     "note": "ground speed 0.93 blocks/s"
+    },
+    {
+     "name": "run",
+     "seconds": 0.6,
+     "ticks": 12,
+     "loop": "loop",
+     "markers": {
+      "footfall_right": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "footfall_left": {
+       "seconds": 0.3,
+       "ticks": 6
+      }
+     },
+     "note": "ground speed 2.60 blocks/s"
+    },
+    {
+     "name": "sneak",
+     "seconds": 1.4,
+     "ticks": 28,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 0.45 blocks/s"
+    },
+    {
+     "name": "search",
+     "seconds": 3.2,
+     "ticks": 64,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "steal",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "hold",
+     "markers": {
+      "grab": {
+       "seconds": 0.65,
+       "ticks": 13
+      },
+      "loot_in_arms": {
+       "seconds": 1.35,
+       "ticks": 27
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "pickup",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "hold",
+     "markers": {
+      "grab": {
+       "seconds": 0.5,
+       "ticks": 10
+      },
+      "loot_in_arms": {
+       "seconds": 0.9,
+       "ticks": 18
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "carry_idle",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "carry_walk",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 0.73 blocks/s"
+    },
+    {
+     "name": "carry_run",
+     "seconds": 0.7,
+     "ticks": 14,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 2.01 blocks/s"
+    },
+    {
+     "name": "escape",
+     "seconds": 1.2,
+     "ticks": 24,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 2.60 blocks/s; looks back while laughing"
+    },
+    {
+     "name": "drop_loot",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "hold",
+     "markers": {
+      "release": {
+       "seconds": 0.2,
+       "ticks": 4
+      },
+      "loot_lands": {
+       "seconds": 0.6,
+       "ticks": 12
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "attack",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "once",
+     "markers": {
+      "hit": {
+       "seconds": 0.55,
+       "ticks": 11
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "attack_heavy",
+     "seconds": 1.9,
+     "ticks": 38,
+     "loop": "once",
+     "markers": {
+      "takeoff": {
+       "seconds": 0.55,
+       "ticks": 11
+      },
+      "hit": {
+       "seconds": 1.05,
+       "ticks": 21
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "laugh",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "shout",
+     "seconds": 1.3,
+     "ticks": 26,
+     "loop": "once",
+     "markers": {
+      "voice": {
+       "seconds": 0.45,
+       "ticks": 9
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mouth_open_start",
+     "seconds": 0.6,
+     "ticks": 12,
+     "loop": "hold",
+     "markers": {
+      "tell": {
+       "seconds": 0.2,
+       "ticks": 4
+      },
+      "mouth_opening": {
+       "seconds": 0.25,
+       "ticks": 5
+      },
+      "mouth_max_open": {
+       "seconds": 0.45,
+       "ticks": 9
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mouth_open_loop",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "loop",
+     "markers": {
+      "target_active": {
+       "seconds": 0.0,
+       "ticks": 0
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mouth_open_end",
+     "seconds": 0.4,
+     "ticks": 8,
+     "loop": "once",
+     "markers": {
+      "mouth_closed": {
+       "seconds": 0.2,
+       "ticks": 4
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_mouth_hit",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "hold",
+     "markers": {
+      "mochi_lands": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "eyes_wide": {
+       "seconds": 0.1,
+       "ticks": 2
+      },
+      "hands_at_mouth": {
+       "seconds": 0.65,
+       "ticks": 13
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_choke_loop",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {
+      "tug_a": {
+       "seconds": 0.25,
+       "ticks": 5
+      },
+      "tug_b": {
+       "seconds": 1.25,
+       "ticks": 25
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_spit",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "hold",
+     "markers": {
+      "inhale": {
+       "seconds": 0.35,
+       "ticks": 7
+      },
+      "spit": {
+       "seconds": 0.5,
+       "ticks": 10
+      },
+      "mochi_gone": {
+       "seconds": 0.8,
+       "ticks": 16
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_recover",
+     "seconds": 1.5,
+     "ticks": 30,
+     "loop": "once",
+     "markers": {
+      "can_act": {
+       "seconds": 1.4,
+       "ticks": 28
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_stuck",
+     "seconds": 2.4,
+     "ticks": 48,
+     "loop": "loop",
+     "markers": {},
+     "note": "feet stay glued; stop any world movement while this plays"
+    },
+    {
+     "name": "zunda_stuck",
+     "seconds": 2.4,
+     "ticks": 48,
+     "loop": "loop",
+     "markers": {},
+     "note": "green mochi: splats on body and feet, footing slips"
+    },
+    {
+     "name": "mochi_hot",
+     "seconds": 1.2,
+     "ticks": 24,
+     "loop": "loop",
+     "markers": {
+      "hop_right": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "hop_left": {
+       "seconds": 0.6,
+       "ticks": 12
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "hurt",
+     "seconds": 0.4,
+     "ticks": 8,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "knockback",
+     "seconds": 0.9,
+     "ticks": 18,
+     "loop": "once",
+     "markers": {
+      "impact": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "recovered": {
+       "seconds": 0.9,
+       "ticks": 18
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "blown_away",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "hold",
+     "markers": {
+      "impact": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "first_land": {
+       "seconds": 0.9,
+       "ticks": 18
+      },
+      "rest": {
+       "seconds": 1.25,
+       "ticks": 25
+      }
+     },
+     "note": "falls on its back with the body centred on the origin; the server applies the knockback distance"
+    },
+    {
+     "name": "recover",
+     "seconds": 1.8,
+     "ticks": 36,
+     "loop": "once",
+     "markers": {
+      "standing": {
+       "seconds": 1.62,
+       "ticks": 32
+      }
+     },
+     "note": "starts from the blown_away end pose and stands up at the origin"
+    },
+    {
+     "name": "stumble",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "stun",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "defeat",
+     "seconds": 2.4,
+     "ticks": 48,
+     "loop": "hold",
+     "markers": {
+      "sits": {
+       "seconds": 1.0,
+       "ticks": 20
+      },
+      "gives_up": {
+       "seconds": 2.4,
+       "ticks": 48
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "expr_normal",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_smirk",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_found_loot",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_angry",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_surprised",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_laugh",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_mouth_open",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_mochi_panic",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_hot",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_crying",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_faint",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    }
+   ],
+   "mouth": {
+    "measured_in": "mouth_open_loop",
+    "center_units": [
+     0.0,
+     24.2,
+     -8.9
+    ],
+    "center_blocks": [
+     0.0,
+     1.51,
+     -0.56
+    ],
+    "jaw_pivot_units": [
+     0.0,
+     26.26,
+     0.17
+    ],
+    "jaw_open_degrees": 40.0,
+    "width_units": 6.9,
+    "opening_units": 4.0,
+    "recommended_hit_radius_blocks": 0.22
+   }
+  },
+  {
+   "id": "winter_bandit_firewood",
+   "name_ja": "薪泥棒",
+   "file": "models/winter_bandit_firewood/winter_bandit_firewood.bbmodel",
+   "units_per_block": 16,
+   "front": "-Z",
+   "character_right": "+X",
+   "origin": "足元中央 (0,0,0)、地面 y=0",
+   "size_units": {
+    "width": 20.8,
+    "height": 39.8,
+    "depth": 28.8
+   },
+   "bounds_units": {
+    "min": [
+     -10.0,
+     0.0,
+     -11.5
+    ],
+    "max": [
+     10.8,
+     39.8,
+     17.3
+    ]
+   },
+   "hidden_until_animated": [
+    "mochi_feet_right",
+    "mochi_strand_right",
+    "zunda_feet_right",
+    "mochi_feet_left",
+    "mochi_strand_left",
+    "zunda_feet_left"
+   ],
+   "stats": {
+    "cubes": 232,
+    "bones": 69,
+    "animations": 49,
+    "keyframes": 13763,
+    "texture": [
+     512,
+     256
+    ],
+    "file_bytes": 2721962
+   },
+   "bones": [
+    {
+     "name": "root",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "thigh_right",
+     "parent": "root",
+     "pivot": [
+      3.0,
+      11.5,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "shin_right",
+     "parent": "thigh_right",
+     "pivot": [
+      3.0,
+      6.5,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "foot_right",
+     "parent": "shin_right",
+     "pivot": [
+      3.0,
+      2.5,
+      0.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "thigh_left",
+     "parent": "root",
+     "pivot": [
+      -3.0,
+      11.5,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "shin_left",
+     "parent": "thigh_left",
+     "pivot": [
+      -3.0,
+      6.5,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "foot_left",
+     "parent": "shin_left",
+     "pivot": [
+      -3.0,
+      2.5,
+      0.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "body",
+     "parent": "root",
+     "pivot": [
+      0.0,
+      11.5,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "waist",
+     "parent": "body",
+     "pivot": [
+      0.0,
+      13.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "sash_tail",
+     "parent": "waist",
+     "pivot": [
+      2.6,
+      12.0,
+      -4.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hem_front_right",
+     "parent": "waist",
+     "pivot": [
+      3.0,
+      13.0,
+      -3.25
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hem_front_left",
+     "parent": "waist",
+     "pivot": [
+      -3.0,
+      13.0,
+      -3.25
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hem_back",
+     "parent": "waist",
+     "pivot": [
+      0.0,
+      13.0,
+      3.25
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "chest",
+     "parent": "body",
+     "pivot": [
+      0.0,
+      14.0,
+      0.0
+     ],
+     "cubes": 13
+    },
+    {
+     "name": "upper_arm_right",
+     "parent": "chest",
+     "pivot": [
+      6.5,
+      20.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "forearm_right",
+     "parent": "upper_arm_right",
+     "pivot": [
+      7.25,
+      15.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hand_right",
+     "parent": "forearm_right",
+     "pivot": [
+      7.25,
+      10.75,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "item_right",
+     "parent": "hand_right",
+     "pivot": [
+      7.25,
+      9.25,
+      -0.25
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "weapon",
+     "parent": "item_right",
+     "pivot": [
+      7.25,
+      9.25,
+      -0.25
+     ],
+     "cubes": 4
+    },
+    {
+     "name": "upper_arm_left",
+     "parent": "chest",
+     "pivot": [
+      -6.5,
+      20.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "forearm_left",
+     "parent": "upper_arm_left",
+     "pivot": [
+      -7.25,
+      15.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hand_left",
+     "parent": "forearm_left",
+     "pivot": [
+      -7.25,
+      10.75,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "item_left",
+     "parent": "hand_left",
+     "pivot": [
+      -7.25,
+      9.25,
+      -0.25
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "neck",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      21.0,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "head",
+     "parent": "neck",
+     "pivot": [
+      0.0,
+      23.5,
+      -0.75
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mouth_back",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      24.88,
+      0.17
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "mouth_inner",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.26,
+      -0.75
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "upper_teeth",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.26,
+      -4.71
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "cheek_right",
+     "parent": "head",
+     "pivot": [
+      4.14,
+      25.11,
+      -2.13
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "cheek_left",
+     "parent": "head",
+     "pivot": [
+      -4.14,
+      25.11,
+      -2.13
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "jaw",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.26,
+      0.17
+     ],
+     "cubes": 8
+    },
+    {
+     "name": "lower_teeth",
+     "parent": "jaw",
+     "pivot": [
+      0.0,
+      25.57,
+      -4.43
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "tongue",
+     "parent": "jaw",
+     "pivot": [
+      0.0,
+      25.62,
+      -0.29
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eye_right",
+     "parent": "head",
+     "pivot": [
+      2.3,
+      29.02,
+      -5.35
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eye_left",
+     "parent": "head",
+     "pivot": [
+      -2.3,
+      29.02,
+      -5.35
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eyelids",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      30.49,
+      -5.63
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyebrow_right",
+     "parent": "head",
+     "pivot": [
+      2.3,
+      30.86,
+      -5.72
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eyebrow_left",
+     "parent": "head",
+     "pivot": [
+      -2.3,
+      30.86,
+      -5.72
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "nose",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.1,
+      -5.35
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_happy",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.02,
+      -4.98
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_shock",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.02,
+      -4.98
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_dizzy",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.02,
+      -4.98
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "face_red",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.1,
+      -4.94
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "tears",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.1,
+      -4.98
+     ],
+     "cubes": 4
+    },
+    {
+     "name": "sweat",
+     "parent": "head",
+     "pivot": [
+      3.68,
+      30.86,
+      -4.43
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "mochi_in_mouth",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      27.65,
+      -3.51
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mochi_stretch",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.06,
+      -3.51
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "mochi_tip",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.06,
+      -3.51
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mouth_center",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      24.19,
+      -5.35
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "mouth_forward",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      24.19,
+      -12.71
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "headband",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      31.78,
+      -0.75
+     ],
+     "cubes": 20
+    },
+    {
+     "name": "steam",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.94,
+      -0.75
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "stun_stars",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.48,
+      -0.75
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "jaw_hinge",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.26,
+      0.17
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "shoiko",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      18.0,
+      2.6
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "shoiko_shelf",
+     "parent": "shoiko",
+     "pivot": [
+      0.0,
+      10.6,
+      4.6
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "firewood_low",
+     "parent": "shoiko",
+     "pivot": [
+      0.0,
+      11.25,
+      9.6
+     ],
+     "cubes": 16
+    },
+    {
+     "name": "firewood_mid",
+     "parent": "shoiko",
+     "pivot": [
+      0.0,
+      20.5,
+      9.6
+     ],
+     "cubes": 12
+    },
+    {
+     "name": "firewood_top",
+     "parent": "shoiko",
+     "pivot": [
+      0.0,
+      29.75,
+      9.1
+     ],
+     "cubes": 7
+    },
+    {
+     "name": "loot",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "zunda_body",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mochi_body",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "effects",
+     "parent": "root",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "mochi_feet_right",
+     "parent": "effects",
+     "pivot": [
+      3.0,
+      15.0,
+      -0.5
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_strand_right",
+     "parent": "effects",
+     "pivot": [
+      3.0,
+      15.2,
+      -0.5
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "zunda_feet_right",
+     "parent": "effects",
+     "pivot": [
+      3.0,
+      15.0,
+      -0.5
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_feet_left",
+     "parent": "effects",
+     "pivot": [
+      -3.0,
+      15.0,
+      -0.5
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_strand_left",
+     "parent": "effects",
+     "pivot": [
+      -3.0,
+      15.2,
+      -0.5
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "zunda_feet_left",
+     "parent": "effects",
+     "pivot": [
+      -3.0,
+      15.0,
+      -0.5
+     ],
+     "cubes": 3
+    }
+   ],
+   "locators": [
+    {
+     "name": "mouth_attach",
+     "bone": "head",
+     "position": [
+      0.0,
+      25.11,
+      -3.97
+     ]
+    },
+    {
+     "name": "projectile_origin",
+     "bone": "head",
+     "position": [
+      0.0,
+      24.88,
+      -6.27
+     ]
+    },
+    {
+     "name": "mouth_target",
+     "bone": "mouth_center",
+     "position": [
+      0.0,
+      24.19,
+      -5.35
+     ]
+    }
+   ],
+   "animations": [
+    {
+     "name": "idle",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "idle_look_around",
+     "seconds": 4.0,
+     "ticks": 80,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "idle_shiver",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "walk",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "loop",
+     "markers": {
+      "footfall_right": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "footfall_left": {
+       "seconds": 0.5625,
+       "ticks": 11
+      }
+     },
+     "note": "ground speed 0.59 blocks/s"
+    },
+    {
+     "name": "run",
+     "seconds": 0.75,
+     "ticks": 15,
+     "loop": "loop",
+     "markers": {
+      "footfall_right": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "footfall_left": {
+       "seconds": 0.375,
+       "ticks": 8
+      }
+     },
+     "note": "ground speed 1.67 blocks/s"
+    },
+    {
+     "name": "sneak",
+     "seconds": 1.4,
+     "ticks": 28,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 0.45 blocks/s"
+    },
+    {
+     "name": "search",
+     "seconds": 3.2,
+     "ticks": 64,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "steal",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "hold",
+     "markers": {
+      "grab": {
+       "seconds": 0.65,
+       "ticks": 13
+      },
+      "loot_in_arms": {
+       "seconds": 1.35,
+       "ticks": 27
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "pickup",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "hold",
+     "markers": {
+      "grab": {
+       "seconds": 0.5,
+       "ticks": 10
+      },
+      "loot_in_arms": {
+       "seconds": 0.9,
+       "ticks": 18
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "carry_idle",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "carry_walk",
+     "seconds": 1.25,
+     "ticks": 25,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 0.58 blocks/s"
+    },
+    {
+     "name": "carry_run",
+     "seconds": 0.9,
+     "ticks": 18,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 1.61 blocks/s"
+    },
+    {
+     "name": "escape",
+     "seconds": 1.2,
+     "ticks": 24,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 2.60 blocks/s; looks back while laughing"
+    },
+    {
+     "name": "drop_loot",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "hold",
+     "markers": {
+      "release": {
+       "seconds": 0.2,
+       "ticks": 4
+      },
+      "loot_lands": {
+       "seconds": 0.6,
+       "ticks": 12
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "attack",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "once",
+     "markers": {
+      "hit": {
+       "seconds": 0.55,
+       "ticks": 11
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "attack_heavy",
+     "seconds": 1.9,
+     "ticks": 38,
+     "loop": "once",
+     "markers": {
+      "takeoff": {
+       "seconds": 0.55,
+       "ticks": 11
+      },
+      "hit": {
+       "seconds": 1.05,
+       "ticks": 21
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "laugh",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "shout",
+     "seconds": 1.3,
+     "ticks": 26,
+     "loop": "once",
+     "markers": {
+      "voice": {
+       "seconds": 0.45,
+       "ticks": 9
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mouth_open_start",
+     "seconds": 0.6,
+     "ticks": 12,
+     "loop": "hold",
+     "markers": {
+      "tell": {
+       "seconds": 0.2,
+       "ticks": 4
+      },
+      "mouth_opening": {
+       "seconds": 0.25,
+       "ticks": 5
+      },
+      "mouth_max_open": {
+       "seconds": 0.45,
+       "ticks": 9
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mouth_open_loop",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "loop",
+     "markers": {
+      "target_active": {
+       "seconds": 0.0,
+       "ticks": 0
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mouth_open_end",
+     "seconds": 0.4,
+     "ticks": 8,
+     "loop": "once",
+     "markers": {
+      "mouth_closed": {
+       "seconds": 0.2,
+       "ticks": 4
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_mouth_hit",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "hold",
+     "markers": {
+      "mochi_lands": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "eyes_wide": {
+       "seconds": 0.1,
+       "ticks": 2
+      },
+      "hands_at_mouth": {
+       "seconds": 0.65,
+       "ticks": 13
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_choke_loop",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {
+      "tug_a": {
+       "seconds": 0.25,
+       "ticks": 5
+      },
+      "tug_b": {
+       "seconds": 1.25,
+       "ticks": 25
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_spit",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "hold",
+     "markers": {
+      "inhale": {
+       "seconds": 0.35,
+       "ticks": 7
+      },
+      "spit": {
+       "seconds": 0.5,
+       "ticks": 10
+      },
+      "mochi_gone": {
+       "seconds": 0.8,
+       "ticks": 16
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_recover",
+     "seconds": 1.5,
+     "ticks": 30,
+     "loop": "once",
+     "markers": {
+      "can_act": {
+       "seconds": 1.4,
+       "ticks": 28
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_stuck",
+     "seconds": 2.4,
+     "ticks": 48,
+     "loop": "loop",
+     "markers": {},
+     "note": "feet stay glued; stop any world movement while this plays"
+    },
+    {
+     "name": "zunda_stuck",
+     "seconds": 2.4,
+     "ticks": 48,
+     "loop": "loop",
+     "markers": {},
+     "note": "green mochi: splats on body and feet, footing slips"
+    },
+    {
+     "name": "mochi_hot",
+     "seconds": 1.2,
+     "ticks": 24,
+     "loop": "loop",
+     "markers": {
+      "hop_right": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "hop_left": {
+       "seconds": 0.6,
+       "ticks": 12
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "hurt",
+     "seconds": 0.4,
+     "ticks": 8,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "knockback",
+     "seconds": 0.9,
+     "ticks": 18,
+     "loop": "once",
+     "markers": {
+      "impact": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "recovered": {
+       "seconds": 0.9,
+       "ticks": 18
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "blown_away",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "hold",
+     "markers": {
+      "impact": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "first_land": {
+       "seconds": 0.9,
+       "ticks": 18
+      },
+      "rest": {
+       "seconds": 1.25,
+       "ticks": 25
+      }
+     },
+     "note": "falls on its back with the body centred on the origin; the server applies the knockback distance"
+    },
+    {
+     "name": "recover",
+     "seconds": 1.8,
+     "ticks": 36,
+     "loop": "once",
+     "markers": {
+      "standing": {
+       "seconds": 1.62,
+       "ticks": 32
+      }
+     },
+     "note": "starts from the blown_away end pose and stands up at the origin"
+    },
+    {
+     "name": "stumble",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "stun",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "defeat",
+     "seconds": 2.4,
+     "ticks": 48,
+     "loop": "hold",
+     "markers": {
+      "sits": {
+       "seconds": 1.0,
+       "ticks": 20
+      },
+      "gives_up": {
+       "seconds": 2.4,
+       "ticks": 48
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "expr_normal",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_smirk",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_found_loot",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_angry",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_surprised",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_laugh",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_mouth_open",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_mochi_panic",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_hot",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_crying",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_faint",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "drop_firewood",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "hold",
+     "markers": {
+      "top_leaves": {
+       "seconds": 0.35,
+       "ticks": 7
+      },
+      "mid_leaves": {
+       "seconds": 0.55,
+       "ticks": 11
+      },
+      "low_leaves": {
+       "seconds": 0.75,
+       "ticks": 15
+      },
+      "load_gone": {
+       "seconds": 1.35,
+       "ticks": 27
+      }
+     },
+     "note": "play on yakimochi hit; hide firewood_* afterwards (state_unloaded) and spawn drops in game"
+    },
+    {
+     "name": "state_unloaded",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "loop",
+     "markers": {},
+     "note": "overlay: empty back frame after the firewood was lost"
+    },
+    {
+     "name": "state_loaded",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "loop",
+     "markers": {},
+     "note": "overlay: firewood present"
+    }
+   ],
+   "mouth": {
+    "measured_in": "mouth_open_loop",
+    "center_units": [
+     0.0,
+     20.3,
+     -12.5
+    ],
+    "center_blocks": [
+     0.0,
+     1.27,
+     -0.78
+    ],
+    "jaw_pivot_units": [
+     0.0,
+     26.26,
+     0.17
+    ],
+    "jaw_open_degrees": 40.0,
+    "width_units": 6.9,
+    "opening_units": 4.0,
+    "recommended_hit_radius_blocks": 0.22
+   }
+  },
+  {
+   "id": "winter_bandit_food",
+   "name_ja": "食料泥棒",
+   "file": "models/winter_bandit_food/winter_bandit_food.bbmodel",
+   "units_per_block": 16,
+   "front": "-Z",
+   "character_right": "+X",
+   "origin": "足元中央 (0,0,0)、地面 y=0",
+   "size_units": {
+    "width": 18.5,
+    "height": 38.1,
+    "depth": 31.2
+   },
+   "bounds_units": {
+    "min": [
+     -9.2,
+     0.0,
+     -15.8
+    ],
+    "max": [
+     9.2,
+     38.1,
+     15.5
+    ]
+   },
+   "hidden_until_animated": [
+    "mochi_feet_right",
+    "mochi_strand_right",
+    "zunda_feet_right",
+    "mochi_feet_left",
+    "mochi_strand_left",
+    "zunda_feet_left"
+   ],
+   "stats": {
+    "cubes": 225,
+    "bones": 69,
+    "animations": 49,
+    "keyframes": 14052,
+    "texture": [
+     512,
+     256
+    ],
+    "file_bytes": 2770947
+   },
+   "bones": [
+    {
+     "name": "root",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "thigh_right",
+     "parent": "root",
+     "pivot": [
+      3.0,
+      11.5,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "shin_right",
+     "parent": "thigh_right",
+     "pivot": [
+      3.0,
+      6.5,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "foot_right",
+     "parent": "shin_right",
+     "pivot": [
+      3.0,
+      2.5,
+      0.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "thigh_left",
+     "parent": "root",
+     "pivot": [
+      -3.0,
+      11.5,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "shin_left",
+     "parent": "thigh_left",
+     "pivot": [
+      -3.0,
+      6.5,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "foot_left",
+     "parent": "shin_left",
+     "pivot": [
+      -3.0,
+      2.5,
+      0.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "body",
+     "parent": "root",
+     "pivot": [
+      0.0,
+      11.5,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "waist",
+     "parent": "body",
+     "pivot": [
+      0.0,
+      13.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "sash_tail",
+     "parent": "waist",
+     "pivot": [
+      2.6,
+      12.0,
+      -4.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hem_front_right",
+     "parent": "waist",
+     "pivot": [
+      3.0,
+      13.0,
+      -3.25
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hem_front_left",
+     "parent": "waist",
+     "pivot": [
+      -3.0,
+      13.0,
+      -3.25
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hem_back",
+     "parent": "waist",
+     "pivot": [
+      0.0,
+      13.0,
+      3.25
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "chest",
+     "parent": "body",
+     "pivot": [
+      0.0,
+      14.0,
+      0.0
+     ],
+     "cubes": 17
+    },
+    {
+     "name": "upper_arm_right",
+     "parent": "chest",
+     "pivot": [
+      6.5,
+      20.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "forearm_right",
+     "parent": "upper_arm_right",
+     "pivot": [
+      7.25,
+      15.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hand_right",
+     "parent": "forearm_right",
+     "pivot": [
+      7.25,
+      10.75,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "item_right",
+     "parent": "hand_right",
+     "pivot": [
+      7.25,
+      9.25,
+      -0.25
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "weapon",
+     "parent": "item_right",
+     "pivot": [
+      7.25,
+      9.25,
+      -0.25
+     ],
+     "cubes": 4
+    },
+    {
+     "name": "upper_arm_left",
+     "parent": "chest",
+     "pivot": [
+      -6.5,
+      20.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "forearm_left",
+     "parent": "upper_arm_left",
+     "pivot": [
+      -7.25,
+      15.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hand_left",
+     "parent": "forearm_left",
+     "pivot": [
+      -7.25,
+      10.75,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "item_left",
+     "parent": "hand_left",
+     "pivot": [
+      -7.25,
+      9.25,
+      -0.25
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "neck",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      21.0,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "head",
+     "parent": "neck",
+     "pivot": [
+      0.0,
+      23.5,
+      -0.75
+     ],
+     "cubes": 11
+    },
+    {
+     "name": "mouth_back",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      24.88,
+      0.17
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "mouth_inner",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.26,
+      -0.75
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "upper_teeth",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.26,
+      -4.71
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "cheek_right",
+     "parent": "head",
+     "pivot": [
+      4.14,
+      25.11,
+      -2.13
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "cheek_left",
+     "parent": "head",
+     "pivot": [
+      -4.14,
+      25.11,
+      -2.13
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "jaw",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.26,
+      0.17
+     ],
+     "cubes": 8
+    },
+    {
+     "name": "lower_teeth",
+     "parent": "jaw",
+     "pivot": [
+      0.0,
+      25.57,
+      -4.43
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "tongue",
+     "parent": "jaw",
+     "pivot": [
+      0.0,
+      25.62,
+      -0.29
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eye_right",
+     "parent": "head",
+     "pivot": [
+      2.3,
+      29.02,
+      -5.35
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eye_left",
+     "parent": "head",
+     "pivot": [
+      -2.3,
+      29.02,
+      -5.35
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eyelids",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      30.49,
+      -5.63
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyebrow_right",
+     "parent": "head",
+     "pivot": [
+      2.3,
+      30.86,
+      -5.72
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eyebrow_left",
+     "parent": "head",
+     "pivot": [
+      -2.3,
+      30.86,
+      -5.72
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "nose",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.1,
+      -5.35
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_happy",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.02,
+      -4.98
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_shock",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.02,
+      -4.98
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_dizzy",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.02,
+      -4.98
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "face_red",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.1,
+      -4.94
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "tears",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.1,
+      -4.98
+     ],
+     "cubes": 4
+    },
+    {
+     "name": "sweat",
+     "parent": "head",
+     "pivot": [
+      3.68,
+      30.86,
+      -4.43
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "mochi_in_mouth",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      27.65,
+      -3.51
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mochi_stretch",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.06,
+      -3.51
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "mochi_tip",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.06,
+      -3.51
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mouth_center",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      24.19,
+      -5.35
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "mouth_forward",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      24.19,
+      -12.71
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "headband",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      31.78,
+      -0.75
+     ],
+     "cubes": 20
+    },
+    {
+     "name": "steam",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.94,
+      -0.75
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "stun_stars",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.48,
+      -0.75
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "jaw_hinge",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.26,
+      0.17
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "bundle",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      17.0,
+      3.5
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "bundle_cloth",
+     "parent": "bundle",
+     "pivot": [
+      0.0,
+      19.0,
+      4.5
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "food_daikon",
+     "parent": "bundle",
+     "pivot": [
+      -6.0,
+      19.0,
+      12.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "food_fish",
+     "parent": "bundle",
+     "pivot": [
+      5.5,
+      19.0,
+      12.0
+     ],
+     "cubes": 4
+    },
+    {
+     "name": "food_bale",
+     "parent": "bundle",
+     "pivot": [
+      0.0,
+      7.0,
+      9.0
+     ],
+     "cubes": 13
+    },
+    {
+     "name": "loot",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "zunda_body",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mochi_body",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "effects",
+     "parent": "root",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "mochi_feet_right",
+     "parent": "effects",
+     "pivot": [
+      3.0,
+      15.0,
+      -0.5
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_strand_right",
+     "parent": "effects",
+     "pivot": [
+      3.0,
+      15.2,
+      -0.5
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "zunda_feet_right",
+     "parent": "effects",
+     "pivot": [
+      3.0,
+      15.0,
+      -0.5
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_feet_left",
+     "parent": "effects",
+     "pivot": [
+      -3.0,
+      15.0,
+      -0.5
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_strand_left",
+     "parent": "effects",
+     "pivot": [
+      -3.0,
+      15.2,
+      -0.5
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "zunda_feet_left",
+     "parent": "effects",
+     "pivot": [
+      -3.0,
+      15.0,
+      -0.5
+     ],
+     "cubes": 3
+    }
+   ],
+   "locators": [
+    {
+     "name": "mouth_attach",
+     "bone": "head",
+     "position": [
+      0.0,
+      25.11,
+      -3.97
+     ]
+    },
+    {
+     "name": "projectile_origin",
+     "bone": "head",
+     "position": [
+      0.0,
+      24.88,
+      -6.27
+     ]
+    },
+    {
+     "name": "mouth_target",
+     "bone": "mouth_center",
+     "position": [
+      0.0,
+      24.19,
+      -5.35
+     ]
+    }
+   ],
+   "animations": [
+    {
+     "name": "idle",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "idle_look_around",
+     "seconds": 4.0,
+     "ticks": 80,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "idle_shiver",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "walk",
+     "seconds": 0.85,
+     "ticks": 17,
+     "loop": "loop",
+     "markers": {
+      "footfall_right": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "footfall_left": {
+       "seconds": 0.4275,
+       "ticks": 9
+      }
+     },
+     "note": "ground speed 1.02 blocks/s"
+    },
+    {
+     "name": "run",
+     "seconds": 0.55,
+     "ticks": 11,
+     "loop": "loop",
+     "markers": {
+      "footfall_right": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "footfall_left": {
+       "seconds": 0.285,
+       "ticks": 6
+      }
+     },
+     "note": "ground speed 2.88 blocks/s"
+    },
+    {
+     "name": "sneak",
+     "seconds": 1.4,
+     "ticks": 28,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 0.45 blocks/s"
+    },
+    {
+     "name": "search",
+     "seconds": 3.2,
+     "ticks": 64,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "steal",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "hold",
+     "markers": {
+      "grab": {
+       "seconds": 0.65,
+       "ticks": 13
+      },
+      "loot_in_arms": {
+       "seconds": 1.35,
+       "ticks": 27
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "pickup",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "hold",
+     "markers": {
+      "grab": {
+       "seconds": 0.5,
+       "ticks": 10
+      },
+      "loot_in_arms": {
+       "seconds": 0.9,
+       "ticks": 18
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "carry_idle",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "carry_walk",
+     "seconds": 0.95,
+     "ticks": 19,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 0.77 blocks/s"
+    },
+    {
+     "name": "carry_run",
+     "seconds": 0.65,
+     "ticks": 13,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 2.11 blocks/s"
+    },
+    {
+     "name": "escape",
+     "seconds": 1.2,
+     "ticks": 24,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 2.60 blocks/s; looks back while laughing"
+    },
+    {
+     "name": "drop_loot",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "hold",
+     "markers": {
+      "release": {
+       "seconds": 0.2,
+       "ticks": 4
+      },
+      "loot_lands": {
+       "seconds": 0.6,
+       "ticks": 12
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "attack",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "once",
+     "markers": {
+      "hit": {
+       "seconds": 0.55,
+       "ticks": 11
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "attack_heavy",
+     "seconds": 1.9,
+     "ticks": 38,
+     "loop": "once",
+     "markers": {
+      "takeoff": {
+       "seconds": 0.55,
+       "ticks": 11
+      },
+      "hit": {
+       "seconds": 1.05,
+       "ticks": 21
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "laugh",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "shout",
+     "seconds": 1.3,
+     "ticks": 26,
+     "loop": "once",
+     "markers": {
+      "voice": {
+       "seconds": 0.45,
+       "ticks": 9
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mouth_open_start",
+     "seconds": 0.6,
+     "ticks": 12,
+     "loop": "hold",
+     "markers": {
+      "tell": {
+       "seconds": 0.2,
+       "ticks": 4
+      },
+      "mouth_opening": {
+       "seconds": 0.25,
+       "ticks": 5
+      },
+      "mouth_max_open": {
+       "seconds": 0.45,
+       "ticks": 9
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mouth_open_loop",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "loop",
+     "markers": {
+      "target_active": {
+       "seconds": 0.0,
+       "ticks": 0
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mouth_open_end",
+     "seconds": 0.4,
+     "ticks": 8,
+     "loop": "once",
+     "markers": {
+      "mouth_closed": {
+       "seconds": 0.2,
+       "ticks": 4
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_mouth_hit",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "hold",
+     "markers": {
+      "mochi_lands": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "eyes_wide": {
+       "seconds": 0.1,
+       "ticks": 2
+      },
+      "hands_at_mouth": {
+       "seconds": 0.65,
+       "ticks": 13
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_choke_loop",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {
+      "tug_a": {
+       "seconds": 0.25,
+       "ticks": 5
+      },
+      "tug_b": {
+       "seconds": 1.25,
+       "ticks": 25
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_spit",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "hold",
+     "markers": {
+      "inhale": {
+       "seconds": 0.35,
+       "ticks": 7
+      },
+      "spit": {
+       "seconds": 0.5,
+       "ticks": 10
+      },
+      "mochi_gone": {
+       "seconds": 0.8,
+       "ticks": 16
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_recover",
+     "seconds": 1.5,
+     "ticks": 30,
+     "loop": "once",
+     "markers": {
+      "can_act": {
+       "seconds": 1.4,
+       "ticks": 28
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_stuck",
+     "seconds": 2.4,
+     "ticks": 48,
+     "loop": "loop",
+     "markers": {},
+     "note": "feet stay glued; stop any world movement while this plays"
+    },
+    {
+     "name": "zunda_stuck",
+     "seconds": 2.4,
+     "ticks": 48,
+     "loop": "loop",
+     "markers": {},
+     "note": "green mochi: splats on body and feet, footing slips"
+    },
+    {
+     "name": "mochi_hot",
+     "seconds": 1.2,
+     "ticks": 24,
+     "loop": "loop",
+     "markers": {
+      "hop_right": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "hop_left": {
+       "seconds": 0.6,
+       "ticks": 12
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "hurt",
+     "seconds": 0.4,
+     "ticks": 8,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "knockback",
+     "seconds": 0.9,
+     "ticks": 18,
+     "loop": "once",
+     "markers": {
+      "impact": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "recovered": {
+       "seconds": 0.9,
+       "ticks": 18
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "blown_away",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "hold",
+     "markers": {
+      "impact": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "first_land": {
+       "seconds": 0.9,
+       "ticks": 18
+      },
+      "rest": {
+       "seconds": 1.25,
+       "ticks": 25
+      }
+     },
+     "note": "falls on its back with the body centred on the origin; the server applies the knockback distance"
+    },
+    {
+     "name": "recover",
+     "seconds": 1.8,
+     "ticks": 36,
+     "loop": "once",
+     "markers": {
+      "standing": {
+       "seconds": 1.62,
+       "ticks": 32
+      }
+     },
+     "note": "starts from the blown_away end pose and stands up at the origin"
+    },
+    {
+     "name": "stumble",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "stun",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "defeat",
+     "seconds": 2.4,
+     "ticks": 48,
+     "loop": "hold",
+     "markers": {
+      "sits": {
+       "seconds": 1.0,
+       "ticks": 20
+      },
+      "gives_up": {
+       "seconds": 2.4,
+       "ticks": 48
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "expr_normal",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_smirk",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_found_loot",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_angry",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_surprised",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_laugh",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_mouth_open",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_mochi_panic",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_hot",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_crying",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_faint",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "found_food",
+     "seconds": 1.8,
+     "ticks": 36,
+     "loop": "once",
+     "markers": {
+      "notice": {
+       "seconds": 0.3,
+       "ticks": 6
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "drop_food",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "hold",
+     "markers": {
+      "daikon_leaves": {
+       "seconds": 0.2,
+       "ticks": 4
+      },
+      "fish_leaves": {
+       "seconds": 0.3,
+       "ticks": 6
+      },
+      "bale_leaves": {
+       "seconds": 0.45,
+       "ticks": 9
+      },
+      "food_lands": {
+       "seconds": 1.05,
+       "ticks": 21
+      }
+     },
+     "note": "panic drop; hide food_* afterwards (state_unloaded) and spawn item drops in game"
+    },
+    {
+     "name": "state_unloaded",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "loop",
+     "markers": {},
+     "note": "overlay: food was dropped"
+    }
+   ],
+   "mouth": {
+    "measured_in": "mouth_open_loop",
+    "center_units": [
+     0.0,
+     24.0,
+     -9.3
+    ],
+    "center_blocks": [
+     0.0,
+     1.5,
+     -0.58
+    ],
+    "jaw_pivot_units": [
+     0.0,
+     26.26,
+     0.17
+    ],
+    "jaw_open_degrees": 40.0,
+    "width_units": 6.9,
+    "opening_units": 4.0,
+    "recommended_hit_radius_blocks": 0.22
+   }
+  },
+  {
+   "id": "winter_bandit_sled",
+   "name_ja": "ソリ引き野盗",
+   "file": "models/winter_bandit_sled/winter_bandit_sled.bbmodel",
+   "units_per_block": 16,
+   "front": "-Z",
+   "character_right": "+X",
+   "origin": "足元中央 (0,0,0)、地面 y=0",
+   "size_units": {
+    "width": 20.5,
+    "height": 36.7,
+    "depth": 11.4
+   },
+   "bounds_units": {
+    "min": [
+     -10.2,
+     0.0,
+     -6.6
+    ],
+    "max": [
+     10.2,
+     36.7,
+     4.8
+    ]
+   },
+   "hidden_until_animated": [
+    "mochi_feet_right",
+    "mochi_strand_right",
+    "zunda_feet_right",
+    "mochi_feet_left",
+    "mochi_strand_left",
+    "zunda_feet_left",
+    "rope_grip",
+    "rope_tail",
+    "rope_tail_end"
+   ],
+   "stats": {
+    "cubes": 197,
+    "bones": 67,
+    "animations": 54,
+    "keyframes": 14374,
+    "texture": [
+     256,
+     256
+    ],
+    "file_bytes": 2811131
+   },
+   "bones": [
+    {
+     "name": "root",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "thigh_right",
+     "parent": "root",
+     "pivot": [
+      3.0,
+      11.5,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "shin_right",
+     "parent": "thigh_right",
+     "pivot": [
+      3.0,
+      6.5,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "foot_right",
+     "parent": "shin_right",
+     "pivot": [
+      3.0,
+      2.5,
+      0.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "thigh_left",
+     "parent": "root",
+     "pivot": [
+      -3.0,
+      11.5,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "shin_left",
+     "parent": "thigh_left",
+     "pivot": [
+      -3.0,
+      6.5,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "foot_left",
+     "parent": "shin_left",
+     "pivot": [
+      -3.0,
+      2.5,
+      0.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "body",
+     "parent": "root",
+     "pivot": [
+      0.0,
+      11.5,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "waist",
+     "parent": "body",
+     "pivot": [
+      0.0,
+      13.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "sash_tail",
+     "parent": "waist",
+     "pivot": [
+      2.6,
+      12.0,
+      -4.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hem_front_right",
+     "parent": "waist",
+     "pivot": [
+      3.0,
+      13.0,
+      -3.25
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hem_front_left",
+     "parent": "waist",
+     "pivot": [
+      -3.0,
+      13.0,
+      -3.25
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "hem_back",
+     "parent": "waist",
+     "pivot": [
+      0.0,
+      13.0,
+      3.25
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "chest",
+     "parent": "body",
+     "pivot": [
+      0.0,
+      14.0,
+      0.0
+     ],
+     "cubes": 11
+    },
+    {
+     "name": "upper_arm_right",
+     "parent": "chest",
+     "pivot": [
+      6.5,
+      20.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "forearm_right",
+     "parent": "upper_arm_right",
+     "pivot": [
+      7.25,
+      15.0,
+      0.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "hand_right",
+     "parent": "forearm_right",
+     "pivot": [
+      7.25,
+      10.75,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "item_right",
+     "parent": "hand_right",
+     "pivot": [
+      7.25,
+      9.25,
+      -0.25
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "upper_arm_left",
+     "parent": "chest",
+     "pivot": [
+      -6.5,
+      20.0,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "forearm_left",
+     "parent": "upper_arm_left",
+     "pivot": [
+      -7.25,
+      15.0,
+      0.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "hand_left",
+     "parent": "forearm_left",
+     "pivot": [
+      -7.25,
+      10.75,
+      0.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "item_left",
+     "parent": "hand_left",
+     "pivot": [
+      -7.25,
+      9.25,
+      -0.25
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "neck",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      21.0,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "head",
+     "parent": "neck",
+     "pivot": [
+      0.0,
+      23.5,
+      -0.75
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mouth_back",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      24.88,
+      0.17
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "mouth_inner",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.26,
+      -0.75
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "upper_teeth",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.26,
+      -4.71
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "cheek_right",
+     "parent": "head",
+     "pivot": [
+      4.14,
+      25.11,
+      -2.13
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "cheek_left",
+     "parent": "head",
+     "pivot": [
+      -4.14,
+      25.11,
+      -2.13
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "jaw",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.26,
+      0.17
+     ],
+     "cubes": 8
+    },
+    {
+     "name": "lower_teeth",
+     "parent": "jaw",
+     "pivot": [
+      0.0,
+      25.57,
+      -4.43
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "tongue",
+     "parent": "jaw",
+     "pivot": [
+      0.0,
+      25.62,
+      -0.29
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eye_right",
+     "parent": "head",
+     "pivot": [
+      2.3,
+      29.02,
+      -5.35
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eye_left",
+     "parent": "head",
+     "pivot": [
+      -2.3,
+      29.02,
+      -5.35
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eyelids",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      30.49,
+      -5.63
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyebrow_right",
+     "parent": "head",
+     "pivot": [
+      2.3,
+      30.86,
+      -5.72
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eyebrow_left",
+     "parent": "head",
+     "pivot": [
+      -2.3,
+      30.86,
+      -5.72
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "nose",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.1,
+      -5.35
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_happy",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.02,
+      -4.98
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_shock",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.02,
+      -4.98
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_dizzy",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.02,
+      -4.98
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "face_red",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.1,
+      -4.94
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "tears",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.1,
+      -4.98
+     ],
+     "cubes": 4
+    },
+    {
+     "name": "sweat",
+     "parent": "head",
+     "pivot": [
+      3.68,
+      30.86,
+      -4.43
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "mochi_in_mouth",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      27.65,
+      -3.51
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mochi_stretch",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.06,
+      -3.51
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "mochi_tip",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      28.06,
+      -3.51
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mouth_center",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      24.19,
+      -5.35
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "mouth_forward",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      24.19,
+      -12.71
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "headband",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      31.78,
+      -0.75
+     ],
+     "cubes": 14
+    },
+    {
+     "name": "steam",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.94,
+      -0.75
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "stun_stars",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      29.48,
+      -0.75
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "jaw_hinge",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      26.26,
+      0.17
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "rope_coil",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      18.5,
+      3.8
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "rope_grip",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      18.0,
+      -4.0
+     ],
+     "cubes": 8
+    },
+    {
+     "name": "rope_tail",
+     "parent": "rope_grip",
+     "pivot": [
+      0.0,
+      13.5,
+      4.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "rope_tail_end",
+     "parent": "rope_tail",
+     "pivot": [
+      0.0,
+      13.5,
+      8.6
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "loot",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "zunda_body",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mochi_body",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      17.0,
+      0.0
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "effects",
+     "parent": "root",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "mochi_feet_right",
+     "parent": "effects",
+     "pivot": [
+      3.0,
+      15.0,
+      -0.5
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_strand_right",
+     "parent": "effects",
+     "pivot": [
+      3.0,
+      15.2,
+      -0.5
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "zunda_feet_right",
+     "parent": "effects",
+     "pivot": [
+      3.0,
+      15.0,
+      -0.5
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_feet_left",
+     "parent": "effects",
+     "pivot": [
+      -3.0,
+      15.0,
+      -0.5
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_strand_left",
+     "parent": "effects",
+     "pivot": [
+      -3.0,
+      15.2,
+      -0.5
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "zunda_feet_left",
+     "parent": "effects",
+     "pivot": [
+      -3.0,
+      15.0,
+      -0.5
+     ],
+     "cubes": 3
+    }
+   ],
+   "locators": [
+    {
+     "name": "mouth_attach",
+     "bone": "head",
+     "position": [
+      0.0,
+      25.11,
+      -3.97
+     ]
+    },
+    {
+     "name": "projectile_origin",
+     "bone": "head",
+     "position": [
+      0.0,
+      24.88,
+      -6.27
+     ]
+    },
+    {
+     "name": "mouth_target",
+     "bone": "mouth_center",
+     "position": [
+      0.0,
+      24.19,
+      -5.35
+     ]
+    },
+    {
+     "name": "rope_end",
+     "bone": "rope_tail_end",
+     "position": [
+      0.0,
+      13.5,
+      14.7
+     ]
+    }
+   ],
+   "animations": [
+    {
+     "name": "idle",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "idle_look_around",
+     "seconds": 4.0,
+     "ticks": 80,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "idle_shiver",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "walk",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "loop",
+     "markers": {
+      "footfall_right": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "footfall_left": {
+       "seconds": 0.49500000000000005,
+       "ticks": 10
+      }
+     },
+     "note": "ground speed 0.80 blocks/s"
+    },
+    {
+     "name": "run",
+     "seconds": 0.65,
+     "ticks": 13,
+     "loop": "loop",
+     "markers": {
+      "footfall_right": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "footfall_left": {
+       "seconds": 0.33,
+       "ticks": 7
+      }
+     },
+     "note": "ground speed 2.25 blocks/s"
+    },
+    {
+     "name": "sneak",
+     "seconds": 1.4,
+     "ticks": 28,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 0.45 blocks/s"
+    },
+    {
+     "name": "search",
+     "seconds": 3.2,
+     "ticks": 64,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "steal",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "hold",
+     "markers": {
+      "grab": {
+       "seconds": 0.65,
+       "ticks": 13
+      },
+      "loot_in_arms": {
+       "seconds": 1.35,
+       "ticks": 27
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "pickup",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "hold",
+     "markers": {
+      "grab": {
+       "seconds": 0.5,
+       "ticks": 10
+      },
+      "loot_in_arms": {
+       "seconds": 0.9,
+       "ticks": 18
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "carry_idle",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "carry_walk",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 0.66 blocks/s"
+    },
+    {
+     "name": "carry_run",
+     "seconds": 0.75,
+     "ticks": 15,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 1.83 blocks/s"
+    },
+    {
+     "name": "escape",
+     "seconds": 1.2,
+     "ticks": 24,
+     "loop": "loop",
+     "markers": {},
+     "note": "ground speed 2.60 blocks/s; looks back while laughing"
+    },
+    {
+     "name": "drop_loot",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "hold",
+     "markers": {
+      "release": {
+       "seconds": 0.2,
+       "ticks": 4
+      },
+      "loot_lands": {
+       "seconds": 0.6,
+       "ticks": 12
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "attack",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "once",
+     "markers": {
+      "hit": {
+       "seconds": 0.55,
+       "ticks": 11
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "attack_heavy",
+     "seconds": 1.9,
+     "ticks": 38,
+     "loop": "once",
+     "markers": {
+      "takeoff": {
+       "seconds": 0.55,
+       "ticks": 11
+      },
+      "hit": {
+       "seconds": 1.05,
+       "ticks": 21
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "laugh",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "shout",
+     "seconds": 1.3,
+     "ticks": 26,
+     "loop": "once",
+     "markers": {
+      "voice": {
+       "seconds": 0.45,
+       "ticks": 9
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mouth_open_start",
+     "seconds": 0.6,
+     "ticks": 12,
+     "loop": "hold",
+     "markers": {
+      "tell": {
+       "seconds": 0.2,
+       "ticks": 4
+      },
+      "mouth_opening": {
+       "seconds": 0.25,
+       "ticks": 5
+      },
+      "mouth_max_open": {
+       "seconds": 0.45,
+       "ticks": 9
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mouth_open_loop",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "loop",
+     "markers": {
+      "target_active": {
+       "seconds": 0.0,
+       "ticks": 0
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mouth_open_end",
+     "seconds": 0.4,
+     "ticks": 8,
+     "loop": "once",
+     "markers": {
+      "mouth_closed": {
+       "seconds": 0.2,
+       "ticks": 4
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_mouth_hit",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "hold",
+     "markers": {
+      "mochi_lands": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "eyes_wide": {
+       "seconds": 0.1,
+       "ticks": 2
+      },
+      "hands_at_mouth": {
+       "seconds": 0.65,
+       "ticks": 13
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_choke_loop",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {
+      "tug_a": {
+       "seconds": 0.25,
+       "ticks": 5
+      },
+      "tug_b": {
+       "seconds": 1.25,
+       "ticks": 25
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_spit",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "hold",
+     "markers": {
+      "inhale": {
+       "seconds": 0.35,
+       "ticks": 7
+      },
+      "spit": {
+       "seconds": 0.5,
+       "ticks": 10
+      },
+      "mochi_gone": {
+       "seconds": 0.8,
+       "ticks": 16
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_recover",
+     "seconds": 1.5,
+     "ticks": 30,
+     "loop": "once",
+     "markers": {
+      "can_act": {
+       "seconds": 1.4,
+       "ticks": 28
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_stuck",
+     "seconds": 2.4,
+     "ticks": 48,
+     "loop": "loop",
+     "markers": {},
+     "note": "feet stay glued; stop any world movement while this plays"
+    },
+    {
+     "name": "zunda_stuck",
+     "seconds": 2.4,
+     "ticks": 48,
+     "loop": "loop",
+     "markers": {},
+     "note": "green mochi: splats on body and feet, footing slips"
+    },
+    {
+     "name": "mochi_hot",
+     "seconds": 1.2,
+     "ticks": 24,
+     "loop": "loop",
+     "markers": {
+      "hop_right": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "hop_left": {
+       "seconds": 0.6,
+       "ticks": 12
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "hurt",
+     "seconds": 0.4,
+     "ticks": 8,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "knockback",
+     "seconds": 0.9,
+     "ticks": 18,
+     "loop": "once",
+     "markers": {
+      "impact": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "recovered": {
+       "seconds": 0.9,
+       "ticks": 18
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "blown_away",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "hold",
+     "markers": {
+      "impact": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "first_land": {
+       "seconds": 0.9,
+       "ticks": 18
+      },
+      "rest": {
+       "seconds": 1.25,
+       "ticks": 25
+      }
+     },
+     "note": "falls on its back with the body centred on the origin; the server applies the knockback distance"
+    },
+    {
+     "name": "recover",
+     "seconds": 1.8,
+     "ticks": 36,
+     "loop": "once",
+     "markers": {
+      "standing": {
+       "seconds": 1.62,
+       "ticks": 32
+      }
+     },
+     "note": "starts from the blown_away end pose and stands up at the origin"
+    },
+    {
+     "name": "stumble",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "stun",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "defeat",
+     "seconds": 2.4,
+     "ticks": 48,
+     "loop": "hold",
+     "markers": {
+      "sits": {
+       "seconds": 1.0,
+       "ticks": 20
+      },
+      "gives_up": {
+       "seconds": 2.4,
+       "ticks": 48
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "expr_normal",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_smirk",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_found_loot",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_angry",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_surprised",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_laugh",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_mouth_open",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_mochi_panic",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_hot",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_crying",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_faint",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "pull_idle",
+     "seconds": 3.0,
+     "ticks": 60,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "pull_start",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "hold",
+     "markers": {
+      "sled_moves": {
+       "seconds": 0.75,
+       "ticks": 15
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "pull_walk",
+     "seconds": 1.3,
+     "ticks": 26,
+     "loop": "loop",
+     "markers": {
+      "footfall_right": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "footfall_left": {
+       "seconds": 0.65,
+       "ticks": 13
+      }
+     },
+     "note": "ground speed 0.55 blocks/s"
+    },
+    {
+     "name": "pull_run",
+     "seconds": 0.8,
+     "ticks": 16,
+     "loop": "loop",
+     "markers": {
+      "footfall_right": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "footfall_left": {
+       "seconds": 0.4,
+       "ticks": 8
+      }
+     },
+     "note": "ground speed 1.56 blocks/s"
+    },
+    {
+     "name": "pull_stop",
+     "seconds": 1.2,
+     "ticks": 24,
+     "loop": "hold",
+     "markers": {
+      "sled_bumps": {
+       "seconds": 0.45,
+       "ticks": 9
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "pull_struggle",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "release_rope",
+     "seconds": 0.9,
+     "ticks": 18,
+     "loop": "hold",
+     "markers": {
+      "rope_gone": {
+       "seconds": 0.35,
+       "ticks": 7
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "fall_down",
+     "seconds": 1.2,
+     "ticks": 24,
+     "loop": "hold",
+     "markers": {
+      "impact": {
+       "seconds": 0.62,
+       "ticks": 12
+      },
+      "rope_gone": {
+       "seconds": 0.25,
+       "ticks": 5
+      }
+     },
+     "note": "yanked over backwards, the sled takes the rope; ends in the start pose of recover"
+    }
+   ],
+   "mouth": {
+    "measured_in": "mouth_open_loop",
+    "center_units": [
+     0.0,
+     23.6,
+     -9.6
+    ],
+    "center_blocks": [
+     0.0,
+     1.47,
+     -0.6
+    ],
+    "jaw_pivot_units": [
+     0.0,
+     26.26,
+     0.17
+    ],
+    "jaw_open_degrees": 40.0,
+    "width_units": 6.9,
+    "opening_units": 4.0,
+    "recommended_hit_radius_blocks": 0.22
+   }
+  },
+  {
+   "id": "bandit_sled",
+   "name_ja": "略奪用ソリ",
+   "file": "models/bandit_sled/bandit_sled.bbmodel",
+   "units_per_block": 16,
+   "front": "-Z",
+   "character_right": "+X",
+   "origin": "足元中央 (0,0,0)、地面 y=0",
+   "size_units": {
+    "width": 20.0,
+    "height": 21.3,
+    "depth": 41.8
+   },
+   "bounds_units": {
+    "min": [
+     -10.0,
+     -0.1,
+     -23.8
+    ],
+    "max": [
+     10.0,
+     21.2,
+     18.0
+    ]
+   },
+   "hidden_until_animated": [],
+   "stats": {
+    "cubes": 109,
+    "bones": 14,
+    "animations": 12,
+    "keyframes": 1951,
+    "texture": [
+     256,
+     256
+    ],
+    "file_bytes": 440809
+   },
+   "bones": [
+    {
+     "name": "root",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "sled",
+     "parent": "root",
+     "pivot": [
+      0.0,
+      4.0,
+      0.0
+     ],
+     "cubes": 25
+    },
+    {
+     "name": "runner_right",
+     "parent": "sled",
+     "pivot": [
+      8.5,
+      1.0,
+      0.0
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "runner_left",
+     "parent": "sled",
+     "pivot": [
+      -8.5,
+      1.0,
+      0.0
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "tow_rope",
+     "parent": "sled",
+     "pivot": [
+      0.0,
+      8.25,
+      -20.5
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "cargo",
+     "parent": "sled",
+     "pivot": [
+      0.0,
+      7.25,
+      0.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "cargo_bale_a",
+     "parent": "cargo",
+     "pivot": [
+      -0.5,
+      7.25,
+      9.0
+     ],
+     "cubes": 7
+    },
+    {
+     "name": "cargo_firewood",
+     "parent": "cargo",
+     "pivot": [
+      0.0,
+      7.25,
+      -6.5
+     ],
+     "cubes": 12
+    },
+    {
+     "name": "cargo_sack",
+     "parent": "cargo",
+     "pivot": [
+      -4.0,
+      7.25,
+      2.0
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "cargo_bale_b",
+     "parent": "cargo",
+     "pivot": [
+      -0.5,
+      13.0,
+      9.5
+     ],
+     "cubes": 8
+    },
+    {
+     "name": "cargo_furoshiki",
+     "parent": "cargo",
+     "pivot": [
+      3.75,
+      7.25,
+      2.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "cargo_barrel",
+     "parent": "cargo",
+     "pivot": [
+      3.5,
+      13.75,
+      -4.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "cargo_box",
+     "parent": "cargo",
+     "pivot": [
+      -4.0,
+      13.75,
+      -6.0
+     ],
+     "cubes": 14
+    },
+    {
+     "name": "lashing",
+     "parent": "cargo",
+     "pivot": [
+      0.0,
+      7.25,
+      2.0
+     ],
+     "cubes": 6
+    }
+   ],
+   "locators": [
+    {
+     "name": "cargo_center",
+     "bone": "sled",
+     "position": [
+      0.0,
+      12.0,
+      0.0
+     ]
+    },
+    {
+     "name": "rope_attach",
+     "bone": "tow_rope",
+     "position": [
+      0.0,
+      8.25,
+      -23.8
+     ]
+    }
+   ],
+   "animations": [
+    {
+     "name": "idle",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "move",
+     "seconds": 1.2,
+     "ticks": 24,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "move_fast",
+     "seconds": 0.8,
+     "ticks": 16,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "shake",
+     "seconds": 0.8,
+     "ticks": 16,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "brake",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "hold",
+     "markers": {
+      "stop": {
+       "seconds": 0.18,
+       "ticks": 4
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "hit",
+     "seconds": 0.6,
+     "ticks": 12,
+     "loop": "once",
+     "markers": {
+      "impact": {
+       "seconds": 0.0,
+       "ticks": 0
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "overturn",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "hold",
+     "markers": {
+      "tip": {
+       "seconds": 0.45,
+       "ticks": 9
+      },
+      "cargo_leaves": {
+       "seconds": 0.45,
+       "ticks": 9
+      },
+      "rest": {
+       "seconds": 1.3,
+       "ticks": 26
+      }
+     },
+     "note": "rolls to the sled's left (-X)"
+    },
+    {
+     "name": "unload",
+     "seconds": 1.4,
+     "ticks": 28,
+     "loop": "hold",
+     "markers": {
+      "start": {
+       "seconds": 0.1,
+       "ticks": 2
+      },
+      "all_off": {
+       "seconds": 1.3,
+       "ticks": 26
+      }
+     },
+     "note": "cargo thrown to both sides; afterwards hide cargo_* and spawn item drops in game"
+    },
+    {
+     "name": "blown_away",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "hold",
+     "markers": {
+      "launch": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "land": {
+       "seconds": 1.3,
+       "ticks": 26
+      }
+     },
+     "note": "kagami mochi cannon hit; lands upside down"
+    },
+    {
+     "name": "state_empty",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "loop",
+     "markers": {},
+     "note": "overlay"
+    },
+    {
+     "name": "state_some",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "loop",
+     "markers": {},
+     "note": "overlay"
+    },
+    {
+     "name": "state_full",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "loop",
+     "markers": {},
+     "note": "overlay"
+    }
+   ]
+  },
+  {
+   "id": "yukioni",
+   "name_ja": "雪鬼",
+   "file": "models/yukioni/yukioni.bbmodel",
+   "units_per_block": 16,
+   "front": "-Z",
+   "character_right": "+X",
+   "origin": "足元中央 (0,0,0)、地面 y=0",
+   "size_units": {
+    "width": 85.6,
+    "height": 108.2,
+    "depth": 64.0
+   },
+   "bounds_units": {
+    "min": [
+     -41.0,
+     0.0,
+     -36.0
+    ],
+    "max": [
+     44.6,
+     108.2,
+     28.0
+    ]
+   },
+   "hidden_until_animated": [
+    "snowball",
+    "snow_pile",
+    "mound_top",
+    "mound_right",
+    "mound_left",
+    "mound_front",
+    "mound_back",
+    "zunda_hand",
+    "mochi_foot_right",
+    "mochi_foot_left",
+    "zunda",
+    "zunda_face",
+    "mochi_in_mouth",
+    "mochi_stretch",
+    "mochi_stretch_b",
+    "mochi_tip",
+    "yakimochi",
+    "steam",
+    "blizzard",
+    "puff_right",
+    "puff_left"
+   ],
+   "stats": {
+    "cubes": 301,
+    "bones": 79,
+    "animations": 75,
+    "keyframes": 21724,
+    "texture": [
+     512,
+     512
+    ],
+    "file_bytes": 4442150
+   },
+   "bones": [
+    {
+     "name": "root",
+     "parent": null,
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "pelvis",
+     "parent": "root",
+     "pivot": [
+      0.0,
+      36.0,
+      2.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "shimenawa",
+     "parent": "pelvis",
+     "pivot": [
+      0.0,
+      43.0,
+      1.0
+     ],
+     "cubes": 7
+    },
+    {
+     "name": "shide_1",
+     "parent": "shimenawa",
+     "pivot": [
+      -15.0,
+      40.0,
+      -16.6
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "shide_2",
+     "parent": "shimenawa",
+     "pivot": [
+      15.0,
+      40.0,
+      -16.6
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "loincloth_front",
+     "parent": "pelvis",
+     "pivot": [
+      0.0,
+      40.0,
+      -12.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "loincloth_right",
+     "parent": "pelvis",
+     "pivot": [
+      14.0,
+      40.0,
+      -10.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "loincloth_left",
+     "parent": "pelvis",
+     "pivot": [
+      -14.0,
+      40.0,
+      -10.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "loincloth_back",
+     "parent": "pelvis",
+     "pivot": [
+      0.0,
+      41.0,
+      13.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "spine",
+     "parent": "pelvis",
+     "pivot": [
+      0.0,
+      44.0,
+      2.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "chest",
+     "parent": "spine",
+     "pivot": [
+      0.0,
+      56.0,
+      2.0
+     ],
+     "cubes": 14
+    },
+    {
+     "name": "back_ice",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      82.0,
+      12.0
+     ],
+     "cubes": 12
+    },
+    {
+     "name": "neck",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      73.0,
+      -8.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "head",
+     "parent": "neck",
+     "pivot": [
+      0.0,
+      73.0,
+      -14.0
+     ],
+     "cubes": 17
+    },
+    {
+     "name": "eye_right",
+     "parent": "head",
+     "pivot": [
+      6.0,
+      74.5,
+      -31.5
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eyebrow_right",
+     "parent": "head",
+     "pivot": [
+      6.5,
+      79.0,
+      -34.5
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "cheek_right",
+     "parent": "head",
+     "pivot": [
+      9.0,
+      69.0,
+      -30.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eye_left",
+     "parent": "head",
+     "pivot": [
+      -6.0,
+      74.5,
+      -31.5
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "eyebrow_left",
+     "parent": "head",
+     "pivot": [
+      -6.5,
+      79.0,
+      -34.5
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "cheek_left",
+     "parent": "head",
+     "pivot": [
+      -9.0,
+      69.0,
+      -30.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "puff_right",
+     "parent": "head",
+     "pivot": [
+      5.0,
+      75.0,
+      -23.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "puff_left",
+     "parent": "head",
+     "pivot": [
+      -5.0,
+      75.0,
+      -23.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mouth_inner",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      67.0,
+      -24.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "mouth_back",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      63.0,
+      -18.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "upper_teeth",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      67.0,
+      -29.0
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "jaw",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      67.0,
+      -18.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "beard",
+     "parent": "jaw",
+     "pivot": [
+      0.0,
+      58.5,
+      -29.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "lower_teeth",
+     "parent": "jaw",
+     "pivot": [
+      0.0,
+      66.0,
+      -31.0
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "tongue",
+     "parent": "jaw",
+     "pivot": [
+      0.0,
+      65.0,
+      -19.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "yakimochi",
+     "parent": "tongue",
+     "pivot": [
+      0.0,
+      67.0,
+      -28.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "hair_top",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      84.0,
+      -22.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "hair_right",
+     "parent": "head",
+     "pivot": [
+      12.5,
+      83.0,
+      -20.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "hair_left",
+     "parent": "head",
+     "pivot": [
+      -12.5,
+      83.0,
+      -20.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "hair_back",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      85.0,
+      -13.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "horn_right",
+     "parent": "head",
+     "pivot": [
+      8.0,
+      84.0,
+      -26.0
+     ],
+     "cubes": 4
+    },
+    {
+     "name": "horn_left",
+     "parent": "head",
+     "pivot": [
+      -8.0,
+      84.0,
+      -26.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "eyes_shock",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      74.0,
+      -30.8
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_closed",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      74.0,
+      -30.8
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_dizzy",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      74.0,
+      -30.8
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "eyes_squeeze",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      74.0,
+      -30.8
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "mochi_in_mouth",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      73.0,
+      -23.0
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mochi_stretch",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      71.0,
+      -18.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_stretch_b",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      71.0,
+      -18.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_tip",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      71.0,
+      -18.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "steam",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      89.0,
+      -20.0
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "blizzard",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      64.0,
+      -30.0
+     ],
+     "cubes": 7
+    },
+    {
+     "name": "mouth_center",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      64.0,
+      -31.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "mouth_forward",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      64.0,
+      -47.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "zunda_face",
+     "parent": "head",
+     "pivot": [
+      0.0,
+      79.0,
+      -26.0
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "upper_arm_right",
+     "parent": "chest",
+     "pivot": [
+      27.0,
+      68.0,
+      0.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "forearm_right",
+     "parent": "upper_arm_right",
+     "pivot": [
+      31.0,
+      45.0,
+      1.0
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "hand_right",
+     "parent": "forearm_right",
+     "pivot": [
+      32.0,
+      22.0,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "fingers_right",
+     "parent": "hand_right",
+     "pivot": [
+      32.0,
+      13.0,
+      -10.0
+     ],
+     "cubes": 8
+    },
+    {
+     "name": "thumb_right",
+     "parent": "hand_right",
+     "pivot": [
+      24.0,
+      17.0,
+      -6.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "zunda_hand",
+     "parent": "hand_right",
+     "pivot": [
+      32.0,
+      16.0,
+      -1.0
+     ],
+     "cubes": 4
+    },
+    {
+     "name": "icicles_right",
+     "parent": "forearm_right",
+     "pivot": [
+      31.0,
+      40.0,
+      9.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "upper_arm_left",
+     "parent": "chest",
+     "pivot": [
+      -27.0,
+      68.0,
+      0.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "forearm_left",
+     "parent": "upper_arm_left",
+     "pivot": [
+      -31.0,
+      45.0,
+      1.0
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "hand_left",
+     "parent": "forearm_left",
+     "pivot": [
+      -32.0,
+      22.0,
+      0.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "fingers_left",
+     "parent": "hand_left",
+     "pivot": [
+      -32.0,
+      13.0,
+      -10.0
+     ],
+     "cubes": 8
+    },
+    {
+     "name": "thumb_left",
+     "parent": "hand_left",
+     "pivot": [
+      -24.0,
+      17.0,
+      -6.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "pauldron_right",
+     "parent": "chest",
+     "pivot": [
+      27.0,
+      68.0,
+      0.0
+     ],
+     "cubes": 4
+    },
+    {
+     "name": "zunda",
+     "parent": "chest",
+     "pivot": [
+      0.0,
+      62.0,
+      -6.0
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "thigh_right",
+     "parent": "pelvis",
+     "pivot": [
+      12.0,
+      36.0,
+      2.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "shin_right",
+     "parent": "thigh_right",
+     "pivot": [
+      13.0,
+      20.0,
+      2.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "foot_right",
+     "parent": "shin_right",
+     "pivot": [
+      13.0,
+      6.0,
+      2.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "thigh_left",
+     "parent": "pelvis",
+     "pivot": [
+      -12.0,
+      36.0,
+      2.0
+     ],
+     "cubes": 1
+    },
+    {
+     "name": "shin_left",
+     "parent": "thigh_left",
+     "pivot": [
+      -13.0,
+      20.0,
+      2.0
+     ],
+     "cubes": 2
+    },
+    {
+     "name": "foot_left",
+     "parent": "shin_left",
+     "pivot": [
+      -13.0,
+      6.0,
+      2.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "snowball",
+     "parent": "root",
+     "pivot": [
+      0.0,
+      44.0,
+      1.0
+     ],
+     "cubes": 5
+    },
+    {
+     "name": "effects",
+     "parent": "root",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "cubes": 0
+    },
+    {
+     "name": "snow_pile",
+     "parent": "effects",
+     "pivot": [
+      0.0,
+      -16.0,
+      -34.0
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mound_top",
+     "parent": "effects",
+     "pivot": [
+      0.0,
+      -26.0,
+      -4.0
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mound_right",
+     "parent": "effects",
+     "pivot": [
+      26.0,
+      -26.0,
+      2.0
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mound_left",
+     "parent": "effects",
+     "pivot": [
+      -26.0,
+      -26.0,
+      0.0
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mound_front",
+     "parent": "effects",
+     "pivot": [
+      2.0,
+      -26.0,
+      -28.0
+     ],
+     "cubes": 9
+    },
+    {
+     "name": "mound_back",
+     "parent": "effects",
+     "pivot": [
+      0.0,
+      -26.0,
+      25.0
+     ],
+     "cubes": 6
+    },
+    {
+     "name": "mochi_foot_right",
+     "parent": "effects",
+     "pivot": [
+      13.0,
+      -8.0,
+      -3.0
+     ],
+     "cubes": 3
+    },
+    {
+     "name": "mochi_foot_left",
+     "parent": "effects",
+     "pivot": [
+      -13.0,
+      -8.0,
+      -3.0
+     ],
+     "cubes": 3
+    }
+   ],
+   "locators": [
+    {
+     "name": "mouth_target",
+     "bone": "head",
+     "position": [
+      0.0,
+      64.0,
+      -31.0
+     ]
+    },
+    {
+     "name": "mouth_attach",
+     "bone": "head",
+     "position": [
+      0.0,
+      65.0,
+      -25.0
+     ]
+    },
+    {
+     "name": "projectile_origin",
+     "bone": "snowball",
+     "position": [
+      0.0,
+      44.0,
+      1.0
+     ]
+    }
+   ],
+   "animations": [
+    {
+     "name": "idle",
+     "seconds": 3.2,
+     "ticks": 64,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "idle_breathe",
+     "seconds": 4.0,
+     "ticks": 80,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "idle_look",
+     "seconds": 5.0,
+     "ticks": 100,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "walk",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {
+      "step_right": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "step_left": {
+       "seconds": 1.0,
+       "ticks": 20
+      }
+     },
+     "note": "ground speed 0.85 blocks/s"
+    },
+    {
+     "name": "run",
+     "seconds": 1.2,
+     "ticks": 24,
+     "loop": "loop",
+     "markers": {
+      "step_right": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "step_left": {
+       "seconds": 0.6,
+       "ticks": 12
+      }
+     },
+     "note": "ground speed 2.92 blocks/s"
+    },
+    {
+     "name": "turn_left",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "loop",
+     "markers": {},
+     "note": "stepping in place while the entity yaws left"
+    },
+    {
+     "name": "turn_right",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "loop",
+     "markers": {},
+     "note": "stepping in place while the entity yaws right"
+    },
+    {
+     "name": "spawn_start",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "hold",
+     "markers": {
+      "rumble": {
+       "seconds": 0.2,
+       "ticks": 4
+      }
+     },
+     "note": "buried under a rising snow mound"
+    },
+    {
+     "name": "spawn_emerge",
+     "seconds": 2.6,
+     "ticks": 52,
+     "loop": "hold",
+     "markers": {
+      "hands_break_snow": {
+       "seconds": 0.6,
+       "ticks": 12
+      },
+      "up": {
+       "seconds": 2.0,
+       "ticks": 40
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "spawn_roar",
+     "seconds": 2.6,
+     "ticks": 52,
+     "loop": "hold",
+     "markers": {
+      "roar": {
+       "seconds": 0.85,
+       "ticks": 17
+      },
+      "roar_end": {
+       "seconds": 2.1,
+       "ticks": 42
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "spawn_end",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "attack_left",
+     "seconds": 1.9,
+     "ticks": 38,
+     "loop": "once",
+     "markers": {
+      "telegraph": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "hit": {
+       "seconds": 0.95,
+       "ticks": 19
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "attack_right",
+     "seconds": 1.9,
+     "ticks": 38,
+     "loop": "once",
+     "markers": {
+      "telegraph": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "hit": {
+       "seconds": 0.95,
+       "ticks": 19
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "attack_combo",
+     "seconds": 3.4,
+     "ticks": 68,
+     "loop": "once",
+     "markers": {
+      "hit_1": {
+       "seconds": 0.75,
+       "ticks": 15
+      },
+      "hit_2": {
+       "seconds": 1.45,
+       "ticks": 29
+      },
+      "hit_3": {
+       "seconds": 2.65,
+       "ticks": 53
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "attack_slam",
+     "seconds": 2.4,
+     "ticks": 48,
+     "loop": "once",
+     "markers": {
+      "telegraph": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "hit": {
+       "seconds": 1.15,
+       "ticks": 23
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "attack_double_slam",
+     "seconds": 2.8,
+     "ticks": 56,
+     "loop": "once",
+     "markers": {
+      "telegraph": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "hit": {
+       "seconds": 1.5,
+       "ticks": 30
+      },
+      "hit_2": {
+       "seconds": 1.85,
+       "ticks": 37
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "attack_sweep",
+     "seconds": 2.2,
+     "ticks": 44,
+     "loop": "once",
+     "markers": {
+      "telegraph": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "hit": {
+       "seconds": 0.9,
+       "ticks": 18
+      },
+      "hit_end": {
+       "seconds": 1.2,
+       "ticks": 24
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "stomp",
+     "seconds": 1.9,
+     "ticks": 38,
+     "loop": "once",
+     "markers": {
+      "telegraph": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "hit": {
+       "seconds": 0.9,
+       "ticks": 18
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "snow_collect_start",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "hold",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "snow_collect_loop",
+     "seconds": 1.4,
+     "ticks": 28,
+     "loop": "loop",
+     "markers": {},
+     "note": "repeat while the ogre gathers"
+    },
+    {
+     "name": "snow_collect_end",
+     "seconds": 0.6,
+     "ticks": 12,
+     "loop": "hold",
+     "markers": {
+      "ball_appears": {
+       "seconds": 0.25,
+       "ticks": 5
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "snowball_form",
+     "seconds": 1.5,
+     "ticks": 30,
+     "loop": "hold",
+     "markers": {
+      "full_size": {
+       "seconds": 1.3,
+       "ticks": 26
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "snowball_lift",
+     "seconds": 1.5,
+     "ticks": 30,
+     "loop": "hold",
+     "markers": {
+      "overhead": {
+       "seconds": 1.3,
+       "ticks": 26
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "snowball_aim",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "loop",
+     "markers": {},
+     "note": "hold while turning toward the target"
+    },
+    {
+     "name": "snowball_throw",
+     "seconds": 0.9,
+     "ticks": 18,
+     "loop": "hold",
+     "markers": {
+      "release": {
+       "seconds": 0.55,
+       "ticks": 11
+      }
+     },
+     "note": "spawn the projectile at root offset (0.0, 98.0, -54.0) (units) on 'release', then hide the model ball"
+    },
+    {
+     "name": "snowball_recover",
+     "seconds": 1.1,
+     "ticks": 22,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "roar_start",
+     "seconds": 0.9,
+     "ticks": 18,
+     "loop": "hold",
+     "markers": {
+      "roar": {
+       "seconds": 0.75,
+       "ticks": 15
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "roar_loop",
+     "seconds": 1.2,
+     "ticks": 24,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "roar_end",
+     "seconds": 0.8,
+     "ticks": 16,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "blizzard_charge",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "hold",
+     "markers": {
+      "inhale_start": {
+       "seconds": 0.3,
+       "ticks": 6
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "blizzard_release",
+     "seconds": 2.6,
+     "ticks": 52,
+     "loop": "once",
+     "markers": {
+      "breath_start": {
+       "seconds": 0.25,
+       "ticks": 5
+      },
+      "breath_end": {
+       "seconds": 2.1,
+       "ticks": 42
+      }
+     },
+     "note": "cone from mouth_center toward mouth_forward; sweeps left-right about 22 degrees"
+    },
+    {
+     "name": "rage_start",
+     "seconds": 1.4,
+     "ticks": 28,
+     "loop": "hold",
+     "markers": {
+      "rage": {
+       "seconds": 1.05,
+       "ticks": 21
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "rage_loop",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "rage_end",
+     "seconds": 0.9,
+     "ticks": 18,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "mouth_open_start",
+     "seconds": 0.9,
+     "ticks": 18,
+     "loop": "hold",
+     "markers": {
+      "tell": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "open_max": {
+       "seconds": 0.7,
+       "ticks": 14
+      }
+     },
+     "note": "mouth_target is hittable from open_max"
+    },
+    {
+     "name": "mouth_open_loop",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "loop",
+     "markers": {},
+     "note": "weak point window"
+    },
+    {
+     "name": "mouth_open_end",
+     "seconds": 0.6,
+     "ticks": 12,
+     "loop": "once",
+     "markers": {
+      "closed": {
+       "seconds": 0.45,
+       "ticks": 9
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_mouth_hit",
+     "seconds": 0.6,
+     "ticks": 12,
+     "loop": "hold",
+     "markers": {
+      "impact": {
+       "seconds": 0.0,
+       "ticks": 0
+      }
+     },
+     "note": "play when a mochi shot enters the mouth; chain mochi_cheeks_expand"
+    },
+    {
+     "name": "mochi_cheeks_expand",
+     "seconds": 0.8,
+     "ticks": 16,
+     "loop": "hold",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "mochi_choke_start",
+     "seconds": 0.6,
+     "ticks": 12,
+     "loop": "hold",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "mochi_choke_loop",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": "incapacitated; big comedic window"
+    },
+    {
+     "name": "mochi_spit",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "hold",
+     "markers": {
+      "spit": {
+       "seconds": 0.36,
+       "ticks": 7
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_stagger",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "hold",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "mochi_recover",
+     "seconds": 1.4,
+     "ticks": 28,
+     "loop": "once",
+     "markers": {
+      "vulnerable_end": {
+       "seconds": 0.0,
+       "ticks": 0
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "hurt",
+     "seconds": 0.6,
+     "ticks": 12,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "hurt_heavy",
+     "seconds": 1.2,
+     "ticks": 24,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "guard",
+     "seconds": 0.5,
+     "ticks": 10,
+     "loop": "hold",
+     "markers": {
+      "guarding": {
+       "seconds": 0.3,
+       "ticks": 6
+      }
+     },
+     "note": "arms cover the mouth: mouth cannot be hit"
+    },
+    {
+     "name": "guard_break",
+     "seconds": 1.2,
+     "ticks": 24,
+     "loop": "once",
+     "markers": {
+      "open": {
+       "seconds": 0.45,
+       "ticks": 9
+      }
+     },
+     "note": "arms flung wide; mouth briefly exposed"
+    },
+    {
+     "name": "stagger",
+     "seconds": 1.6,
+     "ticks": 32,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "knockback",
+     "seconds": 1.3,
+     "ticks": 26,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "stun_start",
+     "seconds": 0.9,
+     "ticks": 18,
+     "loop": "hold",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "stun_loop",
+     "seconds": 2.4,
+     "ticks": 48,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "stun_end",
+     "seconds": 1.0,
+     "ticks": 20,
+     "loop": "once",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "mochi_stuck",
+     "seconds": 3.0,
+     "ticks": 60,
+     "loop": "loop",
+     "markers": {},
+     "note": "stop world movement while this plays"
+    },
+    {
+     "name": "zunda_stuck",
+     "seconds": 3.0,
+     "ticks": 60,
+     "loop": "once",
+     "markers": {
+      "splat": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "clear": {
+       "seconds": 2.55,
+       "ticks": 51
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "mochi_hot",
+     "seconds": 2.0,
+     "ticks": 40,
+     "loop": "loop",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "blown_away",
+     "seconds": 4.4,
+     "ticks": 88,
+     "loop": "once",
+     "markers": {
+      "impact": {
+       "seconds": 0.0,
+       "ticks": 0
+      },
+      "lands": {
+       "seconds": 1.0,
+       "ticks": 20
+      },
+      "up": {
+       "seconds": 4.0,
+       "ticks": 80
+      }
+     },
+     "note": "kagami-mochi cannon; the plugin moves the entity, the clip only tumbles in place"
+    },
+    {
+     "name": "defeat_start",
+     "seconds": 1.8,
+     "ticks": 36,
+     "loop": "hold",
+     "markers": {},
+     "note": ""
+    },
+    {
+     "name": "defeat_kneel",
+     "seconds": 1.8,
+     "ticks": 36,
+     "loop": "hold",
+     "markers": {
+      "knees_hit": {
+       "seconds": 1.0,
+       "ticks": 20
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "defeat_collapse",
+     "seconds": 2.2,
+     "ticks": 44,
+     "loop": "hold",
+     "markers": {
+      "lands": {
+       "seconds": 1.4,
+       "ticks": 28
+      }
+     },
+     "note": ""
+    },
+    {
+     "name": "defeat_end",
+     "seconds": 3.0,
+     "ticks": 60,
+     "loop": "hold",
+     "markers": {
+      "peaceful": {
+       "seconds": 1.2,
+       "ticks": 24
+      }
+     },
+     "note": "final frame: sleeping peacefully; hand over to the spring (risshun) effects here"
+    },
+    {
+     "name": "expr_normal",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_intimidate",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_angry",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_mocking",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_laugh",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_roar",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_strain",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_mouth_open",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_mochi_hit",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_panic",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_cheeks",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_faint",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_tired",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    },
+    {
+     "name": "expr_defeated",
+     "seconds": 0.1,
+     "ticks": 2,
+     "loop": "hold",
+     "markers": {},
+     "note": "face bones only; layer on top of body animations"
+    }
+   ],
+   "mouth": {
+    "measured_in": "mouth_open_loop",
+    "center_units": [
+     -1.0,
+     46.4,
+     -42.3
+    ],
+    "center_blocks": [
+     -0.06,
+     2.9,
+     -2.64
+    ],
+    "jaw_pivot_units": [
+     0.0,
+     67.0,
+     -18.0
+    ],
+    "jaw_open_degrees": 40.0,
+    "width_units": 23.0,
+    "opening_units": 9.1,
+    "recommended_hit_radius_blocks": 0.72
+   }
+  }
+ ]
+}

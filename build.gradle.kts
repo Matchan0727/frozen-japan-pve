@@ -20,6 +20,7 @@ buildscript {
 
 plugins {
     kotlin("jvm") version "2.5.0"
+    id("xyz.jpenilla.run-paper") version "3.0.2"
 }
 
 group = "jp.contest.winter"
@@ -32,13 +33,55 @@ repositories {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:26.3.build.+")
+    compileOnly("io.github.toxicity188:bettermodel-bukkit-api:3.8.0")
     testImplementation("io.papermc.paper:paper-api:26.3.build.+")
+    testCompileOnly("io.github.toxicity188:bettermodel-bukkit-api:3.8.0")
     testImplementation("org.junit.jupiter:junit-jupiter:5.12.2")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.12.2")
 }
 
 tasks.test {
     useJUnitPlatform()
+}
+
+val syncBetterModelAssets = tasks.register("syncBetterModelAssets") {
+    group = "bettermodel"
+    description = "Copy assets/bettermodel/{enemies,props}/*.bbmodel into run/plugins/BetterModel/models/ with collision checks."
+    val sourceDirs = listOf(
+        rootProject.file("assets/bettermodel/enemies"),
+        rootProject.file("assets/bettermodel/props")
+    )
+    val targetDir = rootProject.file("run/plugins/BetterModel/models")
+    inputs.files(sourceDirs.map { fileTree(it) { include("*.bbmodel") } })
+    outputs.dir(targetDir)
+
+    doLast {
+        val seen = linkedMapOf<String, File>()
+        for (dir in sourceDirs) {
+            if (!dir.exists()) continue
+            val files = dir.listFiles { f -> f.isFile && f.extension.equals("bbmodel", ignoreCase = true) }
+                ?.sortedBy { it.name }
+                ?: continue
+            for (file in files) {
+                val prev = seen.put(file.name, file)
+                if (prev != null) {
+                    throw GradleException(
+                        "BetterModel モデルファイル名が衝突しています: '${file.name}' (${prev.path} と ${file.path})"
+                    )
+                }
+            }
+        }
+        targetDir.mkdirs()
+        for ((name, src) in seen) {
+            src.copyTo(File(targetDir, name), overwrite = true)
+        }
+        logger.lifecycle("Synced ${seen.size} .bbmodel file(s) to ${targetDir.absolutePath}")
+    }
+}
+
+tasks.runServer {
+    minecraftVersion("26.3")
+    dependsOn(syncBetterModelAssets)
 }
 
 kotlin {

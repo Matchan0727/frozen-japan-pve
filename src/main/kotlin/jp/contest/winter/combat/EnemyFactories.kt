@@ -5,6 +5,7 @@ import io.papermc.paper.datacomponent.item.DyedItemColor
 import jp.contest.winter.api.EnemyFactory
 import jp.contest.winter.api.EnemyType
 import jp.contest.winter.api.PdcKeys
+import jp.contest.winter.display.bettermodel.EnemyModelDefinition
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Color
 import org.bukkit.Location
@@ -52,10 +53,59 @@ private fun dyedArmor(material: Material, rgb: Int): ItemStack =
     }
 
 /**
+ * BetterModel 未導入・未設定時のバニラフォールバック装備を付与する。
+ */
+fun applyVanillaFallbackEquipment(mob: LivingEntity, type: EnemyType) {
+    val eq = mob.equipment ?: return
+    eq.clear()
+    when (type) {
+        EnemyType.BANDIT -> eq.apply {
+            setItemInMainHand(ItemStack.of(Material.IRON_AXE))
+            setHelmet(dyedArmor(Material.LEATHER_HELMET, 0x2C3E50))
+            setChestplate(dyedArmor(Material.LEATHER_CHESTPLATE, 0x34495E))
+            setBoots(dyedArmor(Material.LEATHER_BOOTS, 0x2C3E50))
+            itemInMainHandDropChance = 0f
+            helmetDropChance = 0f
+            chestplateDropChance = 0f
+            bootsDropChance = 0f
+        }
+        EnemyType.SNOW_ONI -> {
+            val kanabo = ItemStack.of(Material.MACE).apply {
+                setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
+            }
+            eq.apply {
+                setItemInMainHand(kanabo)
+                setHelmet(ItemStack.of(Material.BLUE_ICE))
+                setChestplate(dyedArmor(Material.LEATHER_CHESTPLATE, 0x38C8E8))
+                setLeggings(dyedArmor(Material.LEATHER_LEGGINGS, 0x88E8FF))
+                setBoots(dyedArmor(Material.LEATHER_BOOTS, 0x2898C8))
+                itemInMainHandDropChance = 0f
+                helmetDropChance = 0f
+                chestplateDropChance = 0f
+                leggingsDropChance = 0f
+                bootsDropChance = 0f
+            }
+        }
+        EnemyType.ONI_MINION -> eq.apply {
+            setItemInMainHand(ItemStack.of(Material.BLUE_ICE))
+            setHelmet(ItemStack.of(Material.SNOW_BLOCK))
+            setChestplate(dyedArmor(Material.LEATHER_CHESTPLATE, 0xF0F8FF))
+            setBoots(dyedArmor(Material.LEATHER_BOOTS, 0xF0F8FF))
+            itemInMainHandDropChance = 0f
+            helmetDropChance = 0f
+            chestplateDropChance = 0f
+            bootsDropChance = 0f
+        }
+    }
+}
+
+/**
  * 吹雪の野盗（`EnemyType.BANDIT`）ファクトリ。
  * 防寒装備を着せた Vindicator ベース。
  */
-class BanditEnemyFactory : EnemyFactory {
+class BanditEnemyFactory(
+    private val preSpawnModelProvider: () -> EnemyModelDefinition? = { null }
+) : EnemyFactory {
     override fun spawn(location: Location, sessionId: String, difficultyScale: Double): LivingEntity {
         val world = requireNotNull(location.world) { "Bandit spawn location has no world" }
         val maxHp = (CombatBalance.BANDIT_BASE_HP * difficultyScale).coerceAtLeast(1.0)
@@ -74,15 +124,16 @@ class BanditEnemyFactory : EnemyFactory {
             mob.getAttribute(Attribute.MOVEMENT_SPEED)?.baseValue = CombatBalance.BANDIT_MOVE_SPEED
             mob.getAttribute(Attribute.FOLLOW_RANGE)?.baseValue = 80.0
 
-            mob.equipment.apply {
-                setItemInMainHand(ItemStack.of(Material.IRON_AXE))
-                setHelmet(dyedArmor(Material.LEATHER_HELMET, 0x2C3E50))
-                setChestplate(dyedArmor(Material.LEATHER_CHESTPLATE, 0x34495E))
-                setBoots(dyedArmor(Material.LEATHER_BOOTS, 0x2C3E50))
-                itemInMainHandDropChance = 0f
-                helmetDropChance = 0f
-                chestplateDropChance = 0f
-                bootsDropChance = 0f
+            val preModel = preSpawnModelProvider()
+            if (preModel != null) {
+                // 初期スポーンパケット送信前に透明化＆装備空にして元モブのチラつきを防止
+                mob.isInvisible = true
+                mob.equipment.clear()
+                preModel.entityScaleOverride?.let { scale ->
+                    mob.getAttribute(Attribute.SCALE)?.baseValue = scale
+                }
+            } else {
+                applyVanillaFallbackEquipment(mob, EnemyType.BANDIT)
             }
 
             EnemyNameplates.applyIfChanged(mob, EnemyType.BANDIT, null)
@@ -94,7 +145,9 @@ class BanditEnemyFactory : EnemyFactory {
  * 第3節ボス「雪鬼」（`EnemyType.SNOW_ONI`）ファクトリ。
  * 大型化した Zombie ベース（金棒としてエンチャント光沢メイスを装備）。
  */
-class SnowOniEnemyFactory : EnemyFactory {
+class SnowOniEnemyFactory(
+    private val preSpawnModelProvider: () -> EnemyModelDefinition? = { null }
+) : EnemyFactory {
     override fun spawn(location: Location, sessionId: String, difficultyScale: Double): LivingEntity {
         val world = requireNotNull(location.world) { "SnowOni spawn location has no world" }
         val maxHp = (CombatBalance.SNOW_ONI_BASE_HP * difficultyScale).coerceAtLeast(1.0)
@@ -108,7 +161,8 @@ class SnowOniEnemyFactory : EnemyFactory {
             mob.isPersistent = false
             mob.canPickupItems = false
 
-            mob.getAttribute(Attribute.SCALE)?.baseValue = CombatBalance.SNOW_ONI_SCALE
+            val preModel = preSpawnModelProvider()
+            mob.getAttribute(Attribute.SCALE)?.baseValue = preModel?.entityScaleOverride ?: CombatBalance.SNOW_ONI_SCALE
             mob.getAttribute(Attribute.STEP_HEIGHT)?.baseValue = 1.6
             mob.getAttribute(Attribute.MAX_HEALTH)?.baseValue = maxHp
             mob.health = maxHp
@@ -117,20 +171,11 @@ class SnowOniEnemyFactory : EnemyFactory {
             mob.getAttribute(Attribute.FOLLOW_RANGE)?.baseValue = 96.0
             mob.getAttribute(Attribute.KNOCKBACK_RESISTANCE)?.baseValue = 0.75
 
-            val kanabo = ItemStack.of(Material.MACE).apply {
-                setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
-            }
-            mob.equipment.apply {
-                setItemInMainHand(kanabo)
-                setHelmet(ItemStack.of(Material.BLUE_ICE))
-                setChestplate(dyedArmor(Material.LEATHER_CHESTPLATE, 0x38C8E8))
-                setLeggings(dyedArmor(Material.LEATHER_LEGGINGS, 0x88E8FF))
-                setBoots(dyedArmor(Material.LEATHER_BOOTS, 0x2898C8))
-                itemInMainHandDropChance = 0f
-                helmetDropChance = 0f
-                chestplateDropChance = 0f
-                leggingsDropChance = 0f
-                bootsDropChance = 0f
+            if (preModel != null) {
+                mob.isInvisible = true
+                mob.equipment.clear()
+            } else {
+                applyVanillaFallbackEquipment(mob, EnemyType.SNOW_ONI)
             }
 
             EnemyNameplates.applyIfChanged(mob, EnemyType.SNOW_ONI, null)
@@ -142,7 +187,9 @@ class SnowOniEnemyFactory : EnemyFactory {
  * 雪鬼の子分（`EnemyType.ONI_MINION`）ファクトリ。
  * 小型・高速の Stray ベース。近接武器（青い氷）を持たせて拠点突撃型にする。
  */
-class OniMinionEnemyFactory : EnemyFactory {
+class OniMinionEnemyFactory(
+    private val preSpawnModelProvider: () -> EnemyModelDefinition? = { null }
+) : EnemyFactory {
     override fun spawn(location: Location, sessionId: String, difficultyScale: Double): LivingEntity {
         val world = requireNotNull(location.world) { "OniMinion spawn location has no world" }
         val maxHp = (CombatBalance.ONI_MINION_BASE_HP * difficultyScale).coerceAtLeast(1.0)
@@ -154,22 +201,19 @@ class OniMinionEnemyFactory : EnemyFactory {
             mob.isPersistent = false
             mob.canPickupItems = false
 
-            mob.getAttribute(Attribute.SCALE)?.baseValue = 0.78
+            val preModel = preSpawnModelProvider()
+            mob.getAttribute(Attribute.SCALE)?.baseValue = preModel?.entityScaleOverride ?: 0.78
             mob.getAttribute(Attribute.MAX_HEALTH)?.baseValue = maxHp
             mob.health = maxHp
             mob.getAttribute(Attribute.ATTACK_DAMAGE)?.baseValue = CombatBalance.ONI_MINION_ATTACK_DAMAGE
             mob.getAttribute(Attribute.MOVEMENT_SPEED)?.baseValue = CombatBalance.ONI_MINION_MOVE_SPEED
             mob.getAttribute(Attribute.FOLLOW_RANGE)?.baseValue = 80.0
 
-            mob.equipment.apply {
-                setItemInMainHand(ItemStack.of(Material.BLUE_ICE))
-                setHelmet(ItemStack.of(Material.SNOW_BLOCK))
-                setChestplate(dyedArmor(Material.LEATHER_CHESTPLATE, 0xF0F8FF))
-                setBoots(dyedArmor(Material.LEATHER_BOOTS, 0xF0F8FF))
-                itemInMainHandDropChance = 0f
-                helmetDropChance = 0f
-                chestplateDropChance = 0f
-                bootsDropChance = 0f
+            if (preModel != null) {
+                mob.isInvisible = true
+                mob.equipment.clear()
+            } else {
+                applyVanillaFallbackEquipment(mob, EnemyType.ONI_MINION)
             }
 
             EnemyNameplates.applyIfChanged(mob, EnemyType.ONI_MINION, null)

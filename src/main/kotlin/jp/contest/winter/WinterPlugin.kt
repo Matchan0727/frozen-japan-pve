@@ -24,6 +24,11 @@ import jp.contest.winter.core.SessionServiceImpl
 import jp.contest.winter.core.SleepController
 import jp.contest.winter.core.WinterCommand
 import jp.contest.winter.display.DefaultDisplayFacade
+import jp.contest.winter.display.bettermodel.ModelBridge
+import jp.contest.winter.display.bettermodel.ModelBridgeFactory
+import jp.contest.winter.display.bettermodel.ModelConfig
+import jp.contest.winter.display.bettermodel.ModelConfigLoader
+import jp.contest.winter.display.bettermodel.NoOpModelBridge
 import jp.contest.winter.resourcepack.ResourcePackService
 import jp.contest.winter.setup.LobbyItemController
 import jp.contest.winter.setup.MapConfigManager
@@ -95,6 +100,8 @@ class WinterPlugin : JavaPlugin() {
     private lateinit var allySummonService: AllySummonService
     private lateinit var snowVehicleService: SnowVehicleService
     private lateinit var chunkTickets: ChunkTicketRegistry
+    private var modelBridge: ModelBridge = NoOpModelBridge
+    private var modelConfig: ModelConfig = ModelConfig.EMPTY
     private var disabling: Boolean = false
     override fun onEnable() {
         val mm = MiniMessage.miniMessage()
@@ -122,8 +129,17 @@ class WinterPlugin : JavaPlugin() {
             override fun forceAdvanceStage() = sessionRef.forceAdvanceStage()
         }
 
+        modelConfig = ModelConfigLoader.load(this)
+        modelBridge = ModelBridgeFactory.create(this)
+        logger.info(
+            "Loaded models.yml: enemies=${modelConfig.enemies.size}, props=${modelConfig.props.size}, " +
+                "betterModelAvailable=${modelBridge.isAvailable}"
+        )
+
         val displayFacade = DefaultDisplayFacade(this)
         displayFacade.defaultSessionIdProvider = { sessionRef.sessionId }
+        displayFacade.modelBridge = modelBridge
+        displayFacade.modelConfig = modelConfig
         chunkTickets = ChunkTicketRegistry(this)
         lateinit var hudRef: HudServiceImpl
         lateinit var allySummonRef: AllySummonService
@@ -143,7 +159,12 @@ class WinterPlugin : JavaPlugin() {
         )
         hudRef = hudService
         val mapStageService = MapStageServiceImpl(this, configProvider, hudService)
+        mapStageService.onWorldLeaving = { oldWorldName ->
+            modelBridge.purgeWorldTrackers(oldWorldName)
+        }
         val baseDefenseService = BaseDefenseServiceImpl(this, configProvider, mapStageService, skillService)
+        baseDefenseService.modelBridge = modelBridge
+        baseDefenseService.modelConfig = modelConfig
         baseDefenseRef = baseDefenseService
 
         val temperatureService = TemperatureServiceImpl(
@@ -176,6 +197,8 @@ class WinterPlugin : JavaPlugin() {
             hudService = hudService,
             displayFacade = displayFacade
         )
+        combatService.modelBridge = modelBridge
+        combatService.modelConfig = modelConfig
         allySummonService = AllySummonService(
             configProvider = configProvider,
             sessionProvider = { sessionRef },
@@ -319,6 +342,7 @@ class WinterPlugin : JavaPlugin() {
             nabeStationService.despawnAll()
             skillService.resetAllSkills()
             dialogStationController.despawnAll()
+            modelBridge.clearAll()
             chunkTickets.releaseAll()
             if (!disabling) {
                 // 前試合で作成したカスタム装備・武器・車両・設置キット等を整理してからロビーアイテムを配布
@@ -332,6 +356,7 @@ class WinterPlugin : JavaPlugin() {
             allySummonService.clearAll()
             snowVehicleService.clearAll()
             combatService.clearAllCombatEntities()
+            modelBridge.clearAll()
             chunkTickets.releaseAll()
         }
         sessionImpl.onLobbyStationsRespawn = { lobbyWorld, sid ->
@@ -416,7 +441,9 @@ class WinterPlugin : JavaPlugin() {
                 resourcePackService,
                 kotatsuTrapService,
                 allySummonService,
-                snowVehicleService
+                snowVehicleService,
+                modelBridge,
+                modelConfig
             )
         }
 
@@ -458,6 +485,7 @@ class WinterPlugin : JavaPlugin() {
         }
         serviceContainer.display.cleanupSessionEntities()
         serviceContainer.combat.despawnAllEnemies()
+        modelBridge.clearAll()
         if (::chunkTickets.isInitialized) chunkTickets.releaseAll()
         logger.info("FrozenJapanPvE disabled.")
     }

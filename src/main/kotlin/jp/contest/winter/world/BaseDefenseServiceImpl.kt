@@ -10,6 +10,9 @@ import jp.contest.winter.api.SeasonStage
 import jp.contest.winter.api.SkillService
 import jp.contest.winter.api.StationType
 import jp.contest.winter.api.TimePreset
+import jp.contest.winter.display.bettermodel.ModelBridge
+import jp.contest.winter.display.bettermodel.ModelConfig
+import jp.contest.winter.display.bettermodel.NoOpModelBridge
 import jp.contest.winter.ui.hud.UiGlyphs
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
@@ -67,6 +70,8 @@ class BaseDefenseServiceImpl(
     var onHearthDefeated: (() -> Unit)? = null
     var onBarricadeBroken: ((brokenCount: Int) -> Unit)? = null
     var onHearthDanger: ((hp: Double, maxHp: Double) -> Unit)? = null
+    var modelBridge: ModelBridge = NoOpModelBridge
+    var modelConfig: ModelConfig = ModelConfig.EMPTY
 
     var hearthUpgradeLevel: Int = 0
         private set
@@ -305,6 +310,11 @@ class BaseDefenseServiceImpl(
         repairDepotTextId = textDisplay.uniqueId
         repairDepotTextRef = textDisplay
         lastRepairDepotKey = key
+
+        val depotProp = modelConfig.resolveBoundProp("repair_depot")
+        if (depotProp != null && modelBridge.isModelLoaded(depotProp.modelId)) {
+            modelBridge.spawnPropModel("station:repair_depot", loc, depotProp.modelId, loc.yaw)
+        }
     }
 
     fun updateRepairDepotDisplayIfDirty() {
@@ -333,6 +343,7 @@ class BaseDefenseServiceImpl(
     }
 
     fun despawnRepairDepot() {
+        modelBridge.removePropModel("station:repair_depot")
         repairDepotEntityId?.let { Bukkit.getEntity(it)?.remove() }
         repairDepotEntityId = null
         repairDepotTextRef?.remove()

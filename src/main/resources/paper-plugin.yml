@@ -2,3 +2,9 @@ name: FrozenJapanPvE
 version: '0.1.0-SNAPSHOT'
 main: jp.contest.winter.WinterPlugin
 api-version: '26.3'
+dependencies:
+  server:
+    BetterModel:
+      load: BEFORE
+      required: false
+      join-classpath: true

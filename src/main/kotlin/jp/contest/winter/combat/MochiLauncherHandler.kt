@@ -10,7 +10,6 @@ import jp.contest.winter.api.WeaponHandler
 import jp.contest.winter.api.WeaponHudState
 import jp.contest.winter.api.WeaponRegistry
 import jp.contest.winter.display.DefaultDisplayFacade
-import jp.contest.winter.skill.ItemFactory
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.ui.hud.HudServiceImpl
 import net.kyori.adventure.text.minimessage.MiniMessage
@@ -114,34 +113,40 @@ class MochiLauncherHandler(
         lastFiredMillis[id] = now
         player.setCooldown(itemStack.type, CombatBalance.MOCHI_COOLDOWN_TICKS)
 
-        val dir = player.eyeLocation.direction.normalize().multiply(CombatBalance.MOCHI_PROJECTILE_SPEED)
-        val snowball = player.launchProjectile(Snowball::class.java, dir)
-        snowball.item = ItemFactory.createItem(ammoType.itemId)
-        snowball.persistentDataContainer.set(
-            PdcKeys.SESSION_ID,
-            PersistentDataType.STRING,
-            sessionService.sessionId
-        )
-        snowball.persistentDataContainer.set(
-            PdcKeys.PROJECTILE_ID,
-            PersistentDataType.STRING,
-            CombatBalance.PROJECTILE_MOCHI
-        )
-        snowball.persistentDataContainer.set(
-            PdcKeys.WEAPON_ID,
-            PersistentDataType.STRING,
-            weaponItemId.key
-        )
-        snowball.persistentDataContainer.set(
-            CombatBalance.KEY_MOCHI_SHOOTER_TYPE,
-            PersistentDataType.STRING,
-            MochiShooterType.PLAYER.name
-        )
-        snowball.persistentDataContainer.set(
-            CombatBalance.KEY_MOCHI_AMMO_TYPE,
-            PersistentDataType.STRING,
-            ammoType.name
-        )
+        val eye = player.eyeLocation
+        val velocity = eye.direction.normalize().multiply(CombatBalance.MOCHI_PROJECTILE_SPEED)
+        val launchLoc = eye.clone().subtract(0.0, 0.1, 0.0)
+        // クライアントにバニラ雪玉／アイテム餅を出さずモデル表示のみにするため、スポーン前から非表示に設定する
+        val snowball = player.world.spawn(launchLoc, Snowball::class.java) { proj ->
+            proj.shooter = player
+            proj.velocity = velocity
+            proj.isVisibleByDefault = false
+            proj.persistentDataContainer.set(
+                PdcKeys.SESSION_ID,
+                PersistentDataType.STRING,
+                sessionService.sessionId
+            )
+            proj.persistentDataContainer.set(
+                PdcKeys.PROJECTILE_ID,
+                PersistentDataType.STRING,
+                CombatBalance.PROJECTILE_MOCHI
+            )
+            proj.persistentDataContainer.set(
+                PdcKeys.WEAPON_ID,
+                PersistentDataType.STRING,
+                weaponItemId.key
+            )
+            proj.persistentDataContainer.set(
+                CombatBalance.KEY_MOCHI_SHOOTER_TYPE,
+                PersistentDataType.STRING,
+                MochiShooterType.PLAYER.name
+            )
+            proj.persistentDataContainer.set(
+                CombatBalance.KEY_MOCHI_AMMO_TYPE,
+                PersistentDataType.STRING,
+                ammoType.name
+            )
+        }
 
         if (ammoType == MochiAmmoType.ROASTED) {
             displayFacade.attachProjectileDisplay(
@@ -150,7 +155,8 @@ class MochiLauncherHandler(
                 scale = 0.30f,
                 sessionId = sessionService.sessionId,
                 trailSnow = false,
-                trailFlame = true
+                trailFlame = true,
+                modelBindingKey = "mochi_projectile_roasted"
             )
         } else {
             displayFacade.attachProjectileDisplay(
@@ -159,7 +165,8 @@ class MochiLauncherHandler(
                 scale = 0.28f,
                 sessionId = sessionService.sessionId,
                 trailSnow = true,
-                trailFlame = false
+                trailFlame = false,
+                modelBindingKey = "mochi_projectile_fresh"
             )
         }
 
