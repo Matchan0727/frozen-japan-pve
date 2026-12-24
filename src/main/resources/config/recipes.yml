@@ -2,6 +2,12 @@
 # 鍋調理（cooking-recipes）は投入順不同のマルチセット一致で判定されます。
 # 定義にない組み合わせは「温かい闇鍋」として完成します。
 
+# 餅つき臼では設定された素材を1個消費します。空手開始も許可する場合は true にします。
+mochi-usu:
+  ingredient: SNOW_VEGETABLE
+  allow-empty-hand: false
+  exp-reward: 35
+
 cooking-recipes:
   - id: roasted_sweet_potato
     result-item: ROASTED_SWEET_POTATO

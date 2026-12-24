@@ -29,6 +29,12 @@ data class CraftOutcome(
     val recipe: ExtendedRecipeEntry? = null
 )
 
+internal data class MochiUsuRecipe(
+    val ingredient: ItemId = ItemId.SNOW_VEGETABLE,
+    val allowEmptyHand: Boolean = false,
+    val expReward: Int = 35
+)
+
 /**
  * 料理/技術スキル・DataComponentアイテム生成/識別・レシピ管理・技術クラフトサービス。
  */
@@ -44,6 +50,8 @@ class SkillServiceImpl(
     private val mm = MiniMessage.miniMessage()
     private val progressMap = mutableMapOf<Pair<UUID, SkillId>, SkillProgress>()
     private val extendedRecipes = mutableListOf<ExtendedRecipeEntry>()
+    internal var mochiUsuRecipe = MochiUsuRecipe()
+        private set
 
     override fun onEnable() {
         loadRecipes()
@@ -57,6 +65,17 @@ class SkillServiceImpl(
         parseRecipeSection(yaml.getMapList("tech-recipes"), SkillId.TECH, loaded)
 
         val bundledYaml = loadBundledRecipesYaml()
+        val usu = yaml.getConfigurationSection("mochi-usu")
+            ?: bundledYaml?.getConfigurationSection("mochi-usu")
+        val defaults = MochiUsuRecipe()
+        val ingredientId = usu?.getString("ingredient")
+        mochiUsuRecipe = MochiUsuRecipe(
+            ingredient = ItemId.entries.firstOrNull { it.name.equals(ingredientId, ignoreCase = true) }
+                ?: ItemId.fromKey(ingredientId)
+                ?: defaults.ingredient,
+            allowEmptyHand = usu?.getBoolean("allow-empty-hand", defaults.allowEmptyHand) ?: defaults.allowEmptyHand,
+            expReward = (usu?.getInt("exp-reward", defaults.expReward) ?: defaults.expReward).coerceAtLeast(0)
+        )
         if (bundledYaml != null) {
             val defaults = mutableListOf<ExtendedRecipeEntry>()
             parseRecipeSection(bundledYaml.getMapList("cooking-recipes"), SkillId.COOKING, defaults)

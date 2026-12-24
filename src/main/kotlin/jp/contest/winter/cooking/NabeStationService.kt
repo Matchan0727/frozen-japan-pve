@@ -33,7 +33,8 @@ class NabeStationService(
     private val sessionProvider: () -> SessionService,
     private val mapStageService: MapStageService,
     private val baseDefenseService: BaseDefenseService,
-    private val skillService: SkillServiceImpl
+    private val skillService: SkillServiceImpl,
+    private val mochiUsuStation: MochiUsuStation
 ) : WinterService, Listener {
 
     private val config: GameConfig get() = configProvider()
@@ -162,6 +163,7 @@ class NabeStationService(
 
     private fun tickLoop() {
         tickCounter++
+        mochiUsuStation.tick(NabeLayout.TICK_INTERVAL)
         val activeWorld = mapStageService.getWorld(sessionProvider().currentStage) ?: return
         val maxHp = baseDefenseService.hearthMaxHp
         val hpRatio = if (maxHp > 0.0) (baseDefenseService.hearthHp / maxHp).coerceIn(0.0, 1.0) else 0.0

@@ -1,0 +1,103 @@
+package jp.contest.winter.cooking
+
+import java.util.UUID
+
+enum class MochiUsuStatus { IDLE, POUNDING, READY }
+enum class MochiUsuPhase { POUND, TURN }
+enum class MochiUsuHit { IGNORED, MISS, JUST, COOPERATIVE_JUST }
+
+/**
+ * 餅つきの進行状態。時刻はステーション共通スケジューラの経過 tick で扱う。
+ */
+class MochiUsuState {
+    companion object {
+        const val BEAT_TICKS = 25L
+        const val JUST_TICKS = 10L
+        const val BASE_AMOUNT = 8
+        const val MAX_AMOUNT = 16
+    }
+
+    var status = MochiUsuStatus.IDLE
+        private set
+    var phase = MochiUsuPhase.POUND
+        private set
+    var progressPercent = 0
+        private set
+    val progress: Double get() = progressPercent / 100.0
+    var combo = 0
+        private set
+    private var bonusAmount = 0
+    val qualityMultiplier: Double get() = completedAmount.toDouble() / BASE_AMOUNT
+    val completedAmount: Int get() = BASE_AMOUNT + bonusAmount
+    var lastOperatorId: UUID? = null
+        private set
+
+    private var firstBeatTick = 0L
+    private var acceptedBeat = -1L
+    private var successfulHits = 0
+    private var cooperationUntilTick = 0L
+
+    fun start(now: Long) {
+        if (status != MochiUsuStatus.IDLE) return
+        status = MochiUsuStatus.POUNDING
+        firstBeatTick = now + BEAT_TICKS
+    }
+
+    fun isJustWindow(now: Long): Boolean {
+        val elapsed = now - firstBeatTick
+        return status == MochiUsuStatus.POUNDING && elapsed >= 0 &&
+            elapsed % BEAT_TICKS < JUST_TICKS && elapsed / BEAT_TICKS != acceptedBeat
+    }
+
+    fun isCooperationVisible(now: Long): Boolean = now < cooperationUntilTick
+
+    fun operate(playerId: UUID, input: MochiUsuPhase, now: Long): MochiUsuHit {
+        if (status != MochiUsuStatus.POUNDING) return MochiUsuHit.IGNORED
+        val elapsed = now - firstBeatTick
+        val beat = elapsed / BEAT_TICKS
+        // 同じ拍の追加入力は、成功やミスとして再判定しない。
+        if (elapsed >= 0 && beat == acceptedBeat) return MochiUsuHit.IGNORED
+        val previousOperator = lastOperatorId
+        lastOperatorId = playerId
+        if (input != phase || !isJustWindow(now)) {
+            combo = 0
+            cooperationUntilTick = 0
+            return MochiUsuHit.MISS
+        }
+
+        val cooperative = combo > 0 && previousOperator != null && previousOperator != playerId
+        acceptedBeat = beat
+        successfulHits++
+        combo++
+        var gain = 10
+        if (combo % 3 == 0) bonusAmount++
+        if (cooperative) {
+            gain += 4
+            bonusAmount += 2
+            cooperationUntilTick = now + BEAT_TICKS
+        }
+        bonusAmount = bonusAmount.coerceAtMost(MAX_AMOUNT - BASE_AMOUNT)
+        progressPercent = (progressPercent + gain).coerceAtMost(100)
+        phase = if (successfulHits % 3 == 2) MochiUsuPhase.TURN else MochiUsuPhase.POUND
+        if (progressPercent == 100) complete()
+        return if (cooperative) MochiUsuHit.COOPERATIVE_JUST else MochiUsuHit.JUST
+    }
+
+    fun complete() {
+        status = MochiUsuStatus.READY
+        progressPercent = 100
+    }
+
+    fun reset() {
+        status = MochiUsuStatus.IDLE
+        phase = MochiUsuPhase.POUND
+        progressPercent = 0
+        combo = 0
+        bonusAmount = 0
+        lastOperatorId = null
+        firstBeatTick = 0
+        acceptedBeat = -1
+        successfulHits = 0
+        cooperationUntilTick = 0
+    }
+}

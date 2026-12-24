@@ -83,6 +83,15 @@ class SetupDialog(
             },
             btn("<white>設定チェック実行</white>", "<gray>不足している必須・推奨項目を一覧表示</gray>") { p ->
                 sendValidationReport(p)
+            },
+            btn(
+                "<gold>門前交渉イベント：${if (configManager.gateNegotiationEnabled) "ON" else "OFF"}</gold>",
+                "<gray>クリックで設定を切り替えて保存します</gray>"
+            ) { p ->
+                if (!configManager.setGateNegotiationEnabled(!configManager.gateNegotiationEnabled)) {
+                    p.sendMessage(mm.deserialize("<red>門前交渉イベントの設定を保存できませんでした。</red>"))
+                }
+                openMain(p)
             }
         )
 
@@ -138,6 +147,12 @@ class SetupDialog(
                 val loc = resolveTargetAnchor(p)
                 configManager.setNabe(loc, p.world)
                 notifySaved(p, "調理鍋", loc)
+                openStations(p)
+            },
+            btn("<gold>餅つき臼</gold> ${fmt(configManager.mochiUsuAnchor)}", "<gray>即座に臼を配置・再生成</gray>") { p ->
+                val loc = resolveTargetAnchor(p)
+                configManager.setMochiUsu(loc, p.world)
+                notifySaved(p, "餅つき臼", loc)
                 openStations(p)
             },
             btn("<yellow>修復資材置き場</yellow> ${fmt(a.repairDepot)}", "<gray>資材納品ポイントを配置</gray>") { p ->

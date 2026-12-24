@@ -1,6 +1,10 @@
 # BetterModel 連携設定（モデルID・ボーン名・アニメーション名）
 # すべての値は assets/bettermodel/{enemies,props}/*.bbmodel および docs/bettermodel-inventory.md の実データに完全一致。
 
+auto-deploy-models: true
+# 展開先の上書き。相対パスはサーバーの plugins ディレクトリ基準。
+# model-deploy-path: BetterModel/models
+
 enemy-bindings:
   BANDIT:
     variants:

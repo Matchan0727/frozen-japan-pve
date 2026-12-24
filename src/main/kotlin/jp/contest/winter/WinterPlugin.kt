@@ -19,11 +19,13 @@ import jp.contest.winter.combat.DefaultWeaponRegistry
 import jp.contest.winter.combat.KotatsuTrapService
 import jp.contest.winter.combat.MochiLauncherHandler
 import jp.contest.winter.combat.WeaponUseListener
+import jp.contest.winter.cooking.MochiUsuStation
 import jp.contest.winter.cooking.NabeStationService
 import jp.contest.winter.core.SessionServiceImpl
 import jp.contest.winter.core.SleepController
 import jp.contest.winter.core.WinterCommand
 import jp.contest.winter.display.DefaultDisplayFacade
+import jp.contest.winter.display.bettermodel.BetterModelAssetDeployer
 import jp.contest.winter.display.bettermodel.ModelBridge
 import jp.contest.winter.display.bettermodel.ModelBridgeFactory
 import jp.contest.winter.display.bettermodel.ModelConfig
@@ -88,6 +90,7 @@ class WinterPlugin : JavaPlugin() {
     private lateinit var hudImpl: HudServiceImpl
     private lateinit var skillImpl: SkillServiceImpl
     private lateinit var nabeStationService: NabeStationService
+    private lateinit var mochiUsuStation: MochiUsuStation
     private lateinit var dialogService: DialogService
     private lateinit var dialogStationController: DialogStationController
     private lateinit var sleepController: SleepController
@@ -100,9 +103,17 @@ class WinterPlugin : JavaPlugin() {
     private lateinit var allySummonService: AllySummonService
     private lateinit var snowVehicleService: SnowVehicleService
     private lateinit var chunkTickets: ChunkTicketRegistry
+    private lateinit var modelAssetDeployer: BetterModelAssetDeployer
+    private var startupChangedModelIds: Set<String> = emptySet()
     private var modelBridge: ModelBridge = NoOpModelBridge
     private var modelConfig: ModelConfig = ModelConfig.EMPTY
     private var disabling: Boolean = false
+
+    override fun onLoad() {
+        modelAssetDeployer = BetterModelAssetDeployer(this)
+        startupChangedModelIds = modelAssetDeployer.deploy().changedModelIds
+    }
+
     override fun onEnable() {
         val mm = MiniMessage.miniMessage()
         mapConfigManager = MapConfigManager(this)
@@ -197,6 +208,8 @@ class WinterPlugin : JavaPlugin() {
             hudService = hudService,
             displayFacade = displayFacade
         )
+        combatService.setGateNegotiationEnabled(mapConfigManager.gateNegotiationEnabled)
+        mapConfigManager.onGateNegotiationChanged = combatService::setGateNegotiationEnabled
         combatService.modelBridge = modelBridge
         combatService.modelConfig = modelConfig
         allySummonService = AllySummonService(
@@ -250,15 +263,26 @@ class WinterPlugin : JavaPlugin() {
         sleepController = SleepController(configProvider, sessionImpl, temperatureService)
         sessionImpl.sleepController = sleepController
 
+        mochiUsuStation = MochiUsuStation(
+            anchorProvider = { mapConfigManager.mochiUsuAnchor },
+            sessionProvider = { sessionImpl },
+            mapStageService = mapStageService,
+            skillService = skillService,
+            chunkTickets = chunkTickets
+        )
         nabeStationService = NabeStationService(
             plugin = this,
             configProvider = configProvider,
             sessionProvider = { sessionImpl },
             mapStageService = mapStageService,
             baseDefenseService = baseDefenseService,
-            skillService = skillService
+            skillService = skillService,
+            mochiUsuStation = mochiUsuStation
         )
         dialogService = DialogService(
+            plugin = this,
+            combat = combatService,
+            configManager = mapConfigManager,
             sessionProvider = { sessionImpl },
             baseDefenseProvider = { baseDefenseService },
             temperatureProvider = { temperatureService },
@@ -292,6 +316,7 @@ class WinterPlugin : JavaPlugin() {
             val world = targetWorld ?: mapStageService.getWorld(sessionImpl.currentStage)
             if (world != null) {
                 nabeStationService.syncAnchorsAndRespawn(world, sessionImpl.sessionId)
+                mochiUsuStation.spawn(world, sessionImpl.sessionId)
                 dialogStationController.spawnAll(world, sessionImpl.sessionId)
                 baseDefenseService.spawnRepairDepotInteraction(world)
                 sleepController.spawnFutonInteractions(world, sessionImpl.sessionId)
@@ -317,6 +342,7 @@ class WinterPlugin : JavaPlugin() {
         fun spawnAllBaseStations(world: World, sid: String) {
             baseDefenseService.bindSessionContext(sid) { mapStageService.getWorld(sessionImpl.currentStage) }
             nabeStationService.syncAnchorsAndRespawn(world, sid)
+            mochiUsuStation.spawn(world, sid)
             dialogStationController.spawnAll(world, sid)
             baseDefenseService.spawnRepairDepotInteraction(world)
             sleepController.spawnFutonInteractions(world, sid)
@@ -327,8 +353,10 @@ class WinterPlugin : JavaPlugin() {
             lobbyItemController.removeFromAllOnline()
             // 前試合の大鍋の具材・完成品、料理/技術スキル Lv を持ち越さない
             nabeStationService.resetAll()
+            mochiUsuStation.reset()
             skillService.resetAllSkills()
             nabeStationService.syncAnchorsAndRespawn(startWorld, sid)
+            mochiUsuStation.spawn(startWorld, sid)
             dialogStationController.spawnAll(startWorld, sid)
             snowVehicleService.spawnGarageStation(startWorld, sid)
         }
@@ -340,6 +368,8 @@ class WinterPlugin : JavaPlugin() {
             combatService.clearAllCombatEntities()
             nabeStationService.resetAll()
             nabeStationService.despawnAll()
+            mochiUsuStation.reset()
+            mochiUsuStation.despawn()
             skillService.resetAllSkills()
             dialogStationController.despawnAll()
             modelBridge.clearAll()
@@ -356,6 +386,7 @@ class WinterPlugin : JavaPlugin() {
             allySummonService.clearAll()
             snowVehicleService.clearAll()
             combatService.clearAllCombatEntities()
+            mochiUsuStation.despawn()
             modelBridge.clearAll()
             chunkTickets.releaseAll()
         }
@@ -400,6 +431,7 @@ class WinterPlugin : JavaPlugin() {
         allySummonService.onEnable()
         snowVehicleService.onEnable()
         nabeStationService.onEnable()
+        mochiUsuStation.onEnable()
         dialogStationController.onEnable()
         setupWandController.onEnable()
         resourcePackService.onEnable()
@@ -417,6 +449,7 @@ class WinterPlugin : JavaPlugin() {
         server.pluginManager.registerEvents(allySummonService, this)
         server.pluginManager.registerEvents(snowVehicleService, this)
         server.pluginManager.registerEvents(nabeStationService, this)
+        server.pluginManager.registerEvents(mochiUsuStation, this)
         server.pluginManager.registerEvents(dialogStationController, this)
         server.pluginManager.registerEvents(setupWandController, this)
         server.pluginManager.registerEvents(lobbyItemController, this)
@@ -433,6 +466,7 @@ class WinterPlugin : JavaPlugin() {
                 sleepController,
                 skillImpl,
                 nabeStationService,
+                mochiUsuStation,
                 dialogService,
                 mapConfigManager,
                 setupWandController,
@@ -443,7 +477,9 @@ class WinterPlugin : JavaPlugin() {
                 allySummonService,
                 snowVehicleService,
                 modelBridge,
-                modelConfig
+                modelConfig,
+                modelAssetDeployer,
+                ::requestBetterModelReload
             )
         }
 
@@ -460,7 +496,31 @@ class WinterPlugin : JavaPlugin() {
             }
         )
 
+        val changedModelIds = startupChangedModelIds
+        startupChangedModelIds = emptySet()
+        if (changedModelIds.isNotEmpty() && server.pluginManager.isPluginEnabled("BetterModel")) {
+            server.scheduler.runTaskLater(this, Runnable {
+                val missingIds = changedModelIds - modelBridge.getLoadedModelIds()
+                if (missingIds.isNotEmpty()) {
+                    logger.info("BetterModel の起動時読み込みを再試行します。未ロード: ${missingIds.joinToString()}")
+                    requestBetterModelReload()
+                }
+            }, 40L)
+        }
+
         logger.info("FrozenJapanPvE enabled. (preset=${mapConfigManager.currentConfig.presets.defaultPreset})")
+    }
+
+    private fun requestBetterModelReload(): Boolean {
+        if (!server.pluginManager.isPluginEnabled("BetterModel")) return false
+        return try {
+            server.dispatchCommand(server.consoleSender, "bm reload").also { dispatched ->
+                if (!dispatched) logger.warning("BetterModel の再読み込みコマンドを実行できませんでした。")
+            }
+        } catch (e: Exception) {
+            logger.warning("BetterModel の再読み込みコマンドを実行できませんでした: ${e.message}")
+            false
+        }
     }
 
     override fun onDisable() {
@@ -471,6 +531,7 @@ class WinterPlugin : JavaPlugin() {
         // 2. 拡張サービスを停止
         if (::setupWandController.isInitialized) setupWandController.onDisable()
         if (::nabeStationService.isInitialized) nabeStationService.onDisable()
+        if (::mochiUsuStation.isInitialized) mochiUsuStation.onDisable()
         if (::dialogStationController.isInitialized) dialogStationController.onDisable()
         if (::resourcePackService.isInitialized) resourcePackService.onDisable()
         if (::kotatsuTrapService.isInitialized) kotatsuTrapService.onDisable()

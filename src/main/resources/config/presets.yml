@@ -3,6 +3,10 @@
 
 default-preset: STANDARD
 
+events:
+  gate-negotiation:
+    enabled: true
+
 presets:
   QUICK:
     # サクッと（短時間テスト・体験向け）

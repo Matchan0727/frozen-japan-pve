@@ -10,15 +10,23 @@ import jp.contest.winter.api.StationType
 import jp.contest.winter.api.ZoneId
 import org.bukkit.Bukkit
 import org.bukkit.World
+import org.bukkit.configuration.InvalidConfigurationException
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.plugin.java.JavaPlugin
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.logging.Level
 
 /**
  * ゲーム内セットアップからの設定変更をメモリへ即時反映し、
  * YAML ファイル（`map-anchors.yml` / `destructibles.yml` / `presets.yml`）へ永続化するマネージャ。
  */
 class MapConfigManager(private val plugin: JavaPlugin) {
+    private companion object {
+        const val GATE_NEGOTIATION_ENABLED = "events.gate-negotiation.enabled"
+    }
 
     var currentConfig: GameConfig = GameConfig.load(plugin)
         private set
@@ -29,6 +37,9 @@ class MapConfigManager(private val plugin: JavaPlugin) {
     var garageAnchor: AnchorPoint? = null
         private set
 
+    var mochiUsuAnchor: AnchorPoint? = null
+        private set
+
     var namedDestructibles: MutableList<NamedDestructibleRegion> = mutableListOf()
         private set
 
@@ -36,6 +47,10 @@ class MapConfigManager(private val plugin: JavaPlugin) {
         private set
 
     var onConfigChanged: ((World?) -> Unit)? = null
+    var onGateNegotiationChanged: ((Boolean) -> Unit)? = null
+    var gateNegotiationEnabled: Boolean =
+        YamlConfiguration.loadConfiguration(presetsFile()).getBoolean(GATE_NEGOTIATION_ENABLED, true)
+        private set
 
     init {
         loadExtras()
@@ -51,6 +66,7 @@ class MapConfigManager(private val plugin: JavaPlugin) {
             val yaml = YamlConfiguration.loadConfiguration(af)
             dashboardAnchor = MapConfigCodec.readDashboardAnchor(yaml)
             garageAnchor = MapConfigCodec.readGarageAnchor(yaml)
+            mochiUsuAnchor = MapConfigCodec.readMochiUsuAnchor(yaml)
             forceLoadChunkRadius = yaml.getInt("force-load-chunk-radius", 2).coerceIn(0, 6)
         }
         val df = destructiblesFile()
@@ -80,7 +96,8 @@ class MapConfigManager(private val plugin: JavaPlugin) {
             currentConfig.mapAnchors,
             dashboardAnchor,
             forceLoadChunkRadius,
-            garageAnchor
+            garageAnchor,
+            mochiUsuAnchor
         )
         yaml.save(file)
     }
@@ -98,7 +115,34 @@ class MapConfigManager(private val plugin: JavaPlugin) {
         file.parentFile?.mkdirs()
         val yaml = if (file.exists()) YamlConfiguration.loadConfiguration(file) else YamlConfiguration()
         MapConfigCodec.writePresets(yaml, currentConfig.presets)
+        yaml.set(GATE_NEGOTIATION_ENABLED, gateNegotiationEnabled)
         yaml.save(file)
+    }
+
+    fun setGateNegotiationEnabled(enabled: Boolean): Boolean {
+        val file = presetsFile()
+        try {
+            Files.createDirectories(file.parentFile.toPath())
+            val yaml = YamlConfiguration()
+            if (file.exists()) yaml.load(file)
+            yaml.set(GATE_NEGOTIATION_ENABLED, enabled)
+            val temporary = Files.createTempFile(file.parentFile.toPath(), "presets-", ".yml")
+            try {
+                yaml.save(temporary.toFile())
+                Files.move(temporary, file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                Files.deleteIfExists(temporary)
+            }
+        } catch (exception: IOException) {
+            plugin.logger.log(Level.WARNING, "門前交渉イベントの設定を保存できませんでした。", exception)
+            return false
+        } catch (exception: InvalidConfigurationException) {
+            plugin.logger.log(Level.WARNING, "presets.yml の構文エラーのため門前交渉イベントの設定を保存できませんでした。", exception)
+            return false
+        }
+        gateNegotiationEnabled = enabled
+        onGateNegotiationChanged?.invoke(enabled)
+        return true
     }
 
     fun setHearth(anchor: AnchorPoint, world: World) =
@@ -124,6 +168,12 @@ class MapConfigManager(private val plugin: JavaPlugin) {
 
     fun setGarage(anchor: AnchorPoint, world: World) {
         garageAnchor = anchor
+        saveAnchors()
+        onConfigChanged?.invoke(world)
+    }
+
+    fun setMochiUsu(anchor: AnchorPoint, world: World) {
+        mochiUsuAnchor = anchor
         saveAnchors()
         onConfigChanged?.invoke(world)
     }

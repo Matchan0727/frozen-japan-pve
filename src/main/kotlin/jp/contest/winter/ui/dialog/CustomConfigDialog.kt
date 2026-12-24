@@ -22,9 +22,12 @@ object CustomConfigDialog {
 
     fun create(
         session: SessionService,
+        gateEnabled: Boolean,
+        draft: PresetEntry?,
+        onToggleGate: (Player, PresetEntry) -> Unit,
         onBackToLobby: (Player) -> Unit
     ): Dialog {
-        val current = session.activePresetEntry
+        val current = draft ?: session.activePresetEntry
 
         val shiwasuSlider = DialogInput.numberRange(
             "shiwasu_min",
@@ -109,6 +112,24 @@ object CustomConfigDialog {
             )
             .build()
 
+        val toggleBtn = ActionButton.builder(mm.deserialize(
+            "<gold>門前交渉イベント：${if (gateEnabled) "ON" else "OFF"}</gold>"
+        ))
+            .tooltip(mm.deserialize("<gray>クリックで設定を切り替えて保存します</gray>"))
+            .width(DialogLayout.BUTTON_WIDTH_WIDE)
+            .action(DialogAction.customClick(
+                { view, audience ->
+                    val player = audience as? Player ?: return@customClick
+                    onToggleGate(player, current.copy(
+                        shiwasuSeconds = view.getFloat("shiwasu_min")?.roundToInt()?.times(60) ?: current.shiwasuSeconds,
+                        shogatsuSeconds = view.getFloat("shogatsu_min")?.roundToInt()?.times(60) ?: current.shogatsuSeconds,
+                        coldSeverityMultiplier = view.getFloat("cold_mult")?.toDouble() ?: current.coldSeverityMultiplier
+                    ))
+                },
+                DialogLayout.freshOptions()
+            ))
+            .build()
+
         return Dialog.create { builder ->
             builder.empty()
                 .base(
@@ -126,7 +147,7 @@ object CustomConfigDialog {
                         .inputs(listOf(shiwasuSlider, shogatsuSlider, coldSlider))
                         .build()
                 )
-                .type(DialogType.confirmation(applyBtn, cancelBtn))
+                .type(DialogType.multiAction(listOf(applyBtn, toggleBtn)).exitAction(cancelBtn).columns(1).build())
         }
     }
 }

@@ -81,6 +81,7 @@ class CombatServiceImpl(
 
     private val config: GameConfig get() = configProvider()
     private val mm = MiniMessage.miniMessage()
+    internal val gateNegotiation = GateNegotiation(enabled = true)
 
     private data class EnemyRuntimeState(
         val type: EnemyType,
@@ -292,6 +293,8 @@ class CombatServiceImpl(
     }
 
     override fun startStageSpawning(stage: SeasonStage, playerCount: Int) {
+        gateNegotiation.syncSession(sessionService.sessionId)
+        gateNegotiation.leaveStage()
         stageElapsedTicks = 0L
         lastAnnouncedEscalationTier = 0
         snowOniSpawnedThisStage = false
@@ -304,6 +307,7 @@ class CombatServiceImpl(
         }
 
         activeSpawningStage = stage
+        if (stage == SeasonStage.SHOGATSU) gateNegotiation.enterShogatsu(stageElapsedTicks)
         activePlayerCount = playerCount.coerceAtLeast(1)
         spawningActive = true
         fallbackNoticeLoggedForStage = null
@@ -317,6 +321,69 @@ class CombatServiceImpl(
 
     override fun stopSpawning() {
         spawningActive = false
+        gateNegotiation.leaveStage()
+    }
+
+    private fun isShogatsuRaidActive(): Boolean =
+        spawningActive && activeSpawningStage == SeasonStage.SHOGATSU &&
+            sessionService.phase == GamePhase.ACTIVE && sessionService.currentStage == SeasonStage.SHOGATSU
+
+    internal fun gateRound(player: Player): Long? =
+        gateNegotiation.openRound.takeIf {
+            isShogatsuRaidActive() && player.uniqueId in sessionService.getParticipants()
+        }
+
+    internal fun gateStatus(): GateStatus {
+        gateNegotiation.syncSession(sessionService.sessionId)
+        return gateNegotiation.status
+    }
+
+    internal fun setGateNegotiationEnabled(enabled: Boolean) {
+        val cancelled = gateNegotiation.setEnabled(enabled)
+        if (cancelled && isShogatsuRaidActive()) {
+            announceGate("<yellow>門前交渉は中止。通常通り、野盗の襲撃が始まります。</yellow>")
+        }
+    }
+
+    internal fun resetGateNegotiation() {
+        gateNegotiation.syncSession(sessionService.sessionId)
+        gateNegotiation.reset()
+        if (isShogatsuRaidActive()) {
+            gateNegotiation.enterShogatsu(stageElapsedTicks)
+            if (gateNegotiation.enabled) {
+                nextWaveTick = min(nextWaveTick, stageElapsedTicks + GateNegotiation.START_DELAY)
+            }
+        }
+    }
+
+    internal fun selectGateChoice(
+        player: Player,
+        round: Long,
+        choice: GateChoice,
+        consume: () -> Boolean
+    ): GateSelection {
+        if (gateRound(player) != round) return GateSelection.CLOSED
+        val result = gateNegotiation.select(round, choice, stageElapsedTicks, consume)
+        if (result != GateSelection.ACCEPTED) return result
+        when (choice) {
+            GateChoice.OFFER_FOOD -> announceGate("<gold>頭目は料理を受け取った。襲撃が35秒遅れ、襲撃開始から60秒間、野盗の柵破壊が弱まります。</gold>")
+            GateChoice.INTIMIDATE -> announceGate("<gold>威嚇に応じ、野盗が増員して襲撃開始！ 正月の野盗から強化資材が多く手に入ります。</gold>")
+            GateChoice.THROW_MOCHI -> announceGate(
+                "<gold>べちっ！ 餅が頭目の顔面に直撃！ 最初の野盗一団は足が鈍り、口を開けた状態で接近します。</gold>",
+                Sound.ENTITY_SLIME_SQUISH
+            )
+        }
+        return result
+    }
+
+    private fun announceGate(message: String, sound: Sound? = null) {
+        hudService.pushToast(mm.deserialize(message), ToastPriority.EVENT, 100L)
+        if (sound != null) {
+            val participants = sessionService.getParticipants()
+            for (player in Bukkit.getOnlinePlayers()) {
+                if (player.uniqueId in participants) player.playSound(player.location, sound, 1.0f, 0.85f)
+            }
+        }
     }
 
     override fun isBossAlive(): Boolean = getActiveEnemyCount(EnemyType.SNOW_ONI) > 0
@@ -501,10 +568,24 @@ class CombatServiceImpl(
 
     private fun tickWaveSpawning(activeWorld: World?, activeEnemies: List<LivingEntity>) {
         if (!spawningActive || sessionService.phase != GamePhase.ACTIVE) return
-        val world = mapStageService.getWorld(activeSpawningStage) ?: return
+        val shogatsuRaid = isShogatsuRaidActive()
+        val world = mapStageService.getWorld(activeSpawningStage)
+        if (world == null && !shogatsuRaid) return
+        stageElapsedTicks += CombatBalance.AI_TICK_INTERVAL
+        if (shogatsuRaid) {
+            when (gateNegotiation.advance(stageElapsedTicks)) {
+                GateStatus.OPEN -> announceGate(
+                    "<gold>門前に吹雪の野盗の頭目が現れた！拠点管理盤または /winter negotiate で交渉せよ！</gold>",
+                    Sound.BLOCK_BELL_RESONATE
+                )
+                GateStatus.TIMED_OUT -> announceGate("<yellow>交渉時間切れ。通常通り、野盗の襲撃が始まります。</yellow>")
+                else -> Unit
+            }
+            if (!gateNegotiation.allowsWave(stageElapsedTicks)) return
+        }
+        if (world == null) return
         val useSnapshot = activeWorld == world
 
-        stageElapsedTicks += CombatBalance.AI_TICK_INTERVAL
         val elapsedSeconds = (stageElapsedTicks / 20L).toInt()
         val plan = CombatLogic.computeStageSpawnPlan(
             stage = activeSpawningStage,
@@ -573,21 +654,30 @@ class CombatServiceImpl(
                 )
                 if (safeLocs.isEmpty()) return
                 val activeBandits = if (useSnapshot) countInSnapshot(activeEnemies, EnemyType.BANDIT) else getActiveEnemyCount(EnemyType.BANDIT)
-                val toSpawn = min(plan.waveBanditCount, (plan.maxConcurrentBandits - activeBandits).coerceAtLeast(0))
+                val extraBandits = if (gateNegotiation.bonusBandits) 1 else 0
+                val toSpawn = min(plan.waveBanditCount + extraBandits, (plan.maxConcurrentBandits + extraBandits - activeBandits).coerceAtLeast(0))
+                val ambush = gateNegotiation.firstWaveAmbush
                 if (toSpawn > 0) {
                     var spawnedCount = 0
                     var lastLoc: Location? = null
                     repeat(toSpawn) {
                         val loc = snapToSafeGround(jitterLocation(safeLocs.random(), 1.6), config.mapAnchors.hearth.y)
-                        if (spawnEnemy(EnemyType.BANDIT, loc) != null) {
+                        val enemy = spawnEnemy(EnemyType.BANDIT, loc)
+                        if (enemy != null) {
                             spawnedCount++
                             lastLoc = loc
+                            if (ambush && enemy is Mob) {
+                                enemyRuntimeStates[enemy.uniqueId]?.let {
+                                    enterMouthOpen(enemy, EnemyType.BANDIT, it, durationTicks = 70L)
+                                }
+                            }
                         }
                     }
                     lastLoc?.let {
                         plugin.logger.info("[CombatService] ウェーブ出現: stage=SHOGATSU type=BANDIT count=$spawnedCount loc=(${it.blockX},${it.blockY},${it.blockZ})")
                     }
                     if (spawnedCount > 0) {
+                        gateNegotiation.markFirstWaveSpawned()
                         hudService.pushToast(
                             mm.deserialize("<yellow>野盗の一団が橋から接近！（${spawnedCount}体）</yellow>"),
                             ToastPriority.EVENT,
@@ -812,7 +902,8 @@ class CombatServiceImpl(
                                 type = type,
                                 state = state,
                                 hearthLoc = hearthLoc,
-                                hitsToBreak = CombatBalance.BANDIT_BLOCK_HITS_TO_BREAK,
+                                hitsToBreak = CombatBalance.BANDIT_BLOCK_HITS_TO_BREAK *
+                                    if (currentStage == SeasonStage.SHOGATSU && gateNegotiation.weakFenceAttacks(stageElapsedTicks)) 2 else 1,
                                 hearthRange = 3.2,
                                 hearthDamage = CombatBalance.BANDIT_HEARTH_DAMAGE,
                                 playerAggroRange = 8.5,
@@ -1744,10 +1835,17 @@ class CombatServiceImpl(
 
         when (type) {
             EnemyType.BANDIT -> {
-                val scrapCount = if (Random.nextDouble() < 0.5) 2 else 1
+                val bonus = isShogatsuRaidActive() && gateNegotiation.bonusBandits &&
+                    entity.persistentDataContainer.get(PdcKeys.SESSION_ID, PersistentDataType.STRING) == sessionService.sessionId &&
+                    mapStageService.getWorld(SeasonStage.SHOGATSU) == world
+                val scrapCount = if (bonus) {
+                    if (Random.nextDouble() < 0.9) 4 else 2
+                } else {
+                    if (Random.nextDouble() < 0.5) 2 else 1
+                }
                 dropEnemyItem(world, loc, skillService.createItem(ItemId.SCRAP, scrapCount))
-                if (Random.nextDouble() < 0.65) {
-                    dropEnemyItem(world, loc, skillService.createItem(ItemId.FIREWOOD, 1))
+                if (Random.nextDouble() < if (bonus) 0.95 else 0.65) {
+                    dropEnemyItem(world, loc, skillService.createItem(ItemId.FIREWOOD, if (bonus) 3 else 1))
                 }
                 if (Random.nextDouble() < 0.45) {
                     dropEnemyItem(world, loc, skillService.createItem(ItemId.SNOW_VEGETABLE, 1))

@@ -24,12 +24,15 @@ import jp.contest.winter.combat.AllySummonService
 import jp.contest.winter.combat.AllyType
 import jp.contest.winter.combat.CombatServiceImpl
 import jp.contest.winter.combat.KotatsuTrapService
+import jp.contest.winter.cooking.MochiUsuStation
 import jp.contest.winter.cooking.NabeStationService
+import jp.contest.winter.display.bettermodel.BetterModelAssetDeployer
 import jp.contest.winter.display.bettermodel.ModelBridge
 import jp.contest.winter.display.bettermodel.ModelConfig
 import jp.contest.winter.resourcepack.ResourcePackService
 import jp.contest.winter.setup.MapConfigManager
 import jp.contest.winter.setup.SetupDialog
+import jp.contest.winter.combat.GateChoice
 import jp.contest.winter.setup.SetupWandController
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.temp.TemperatureServiceImpl
@@ -38,6 +41,7 @@ import jp.contest.winter.ui.dialog.DialogTestScreens
 import jp.contest.winter.ui.hud.HudServiceImpl
 import jp.contest.winter.world.BaseDefenseServiceImpl
 import jp.contest.winter.world.SnowVehicleService
+import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
 import org.bukkit.attribute.Attribute
@@ -57,6 +61,7 @@ object WinterCommand {
         sleepController: SleepController,
         skillImpl: SkillServiceImpl,
         nabeStationService: NabeStationService,
+        mochiUsuStation: MochiUsuStation,
         dialogService: DialogService,
         mapConfigManager: MapConfigManager,
         setupWandController: SetupWandController,
@@ -67,9 +72,32 @@ object WinterCommand {
         allySummonService: AllySummonService,
         snowVehicleService: SnowVehicleService,
         modelBridge: ModelBridge,
-        modelConfig: ModelConfig
+        modelConfig: ModelConfig,
+        modelAssetDeployer: BetterModelAssetDeployer,
+        requestBetterModelReload: () -> Boolean
     ) {
         val root = Commands.literal("winter")
+            .then(
+                Commands.literal("model")
+                    .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+                    .then(
+                        Commands.literal("deploy")
+                            .executes { ctx ->
+                                val sender = ctx.source.sender
+                                val result = modelAssetDeployer.deploy(force = true)
+                                sender.sendMessage(Component.text(result.summary()))
+                                if (result.changedModelIds.isNotEmpty()) {
+                                    val message = if (requestBetterModelReload()) {
+                                        "BetterModel にモデルの再読み込みを要求しました。"
+                                    } else {
+                                        "BetterModel の再読み込みを要求できませんでした。BetterModel の稼働状況を確認してください。"
+                                    }
+                                    sender.sendMessage(Component.text(message))
+                                }
+                                if (result.error || result.failedFiles > 0) 0 else Command.SINGLE_SUCCESS
+                            }
+                    )
+            )
             .then(
                 Commands.literal("status")
                     .executes { ctx -> showStatus(ctx, services, baseDefenseImpl) }
@@ -551,7 +579,37 @@ object WinterCommand {
                     )
             )
             .then(
+                Commands.literal("negotiate")
+                    .executes { ctx -> openDialogWith(ctx) { dialogService.openGateNegotiation(it) } }
+                    .then(Commands.literal("status").executes { ctx ->
+                        val enabled = if (mapConfigManager.gateNegotiationEnabled) "ON" else "OFF"
+                        val status = combatImpl.gateStatus().label
+                        val result = when (combatImpl.gateNegotiation.choice) {
+                            GateChoice.OFFER_FOOD -> "（懐柔）"
+                            GateChoice.INTIMIDATE -> "（正面突破）"
+                            GateChoice.THROW_MOCHI -> "（先制奇襲）"
+                            null -> ""
+                        }
+                        ctx.source.sender.sendMessage(miniMessage.deserialize("<gold>門前交渉イベント：$enabled</gold> ／ $status$result"))
+                        Command.SINGLE_SUCCESS
+                    })
+                    .then(gateToggle("enable", true, mapConfigManager))
+                    .then(gateToggle("disable", false, mapConfigManager))
+                    .then(Commands.literal("reset")
+                        .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+                        .executes { ctx ->
+                            combatImpl.resetGateNegotiation()
+                            ctx.source.sender.sendMessage(miniMessage.deserialize("<yellow>門前交渉の進行状況を初期化しました。</yellow>"))
+                            Command.SINGLE_SUCCESS
+                        }
+                    )
+            )
+            .then(
                 Commands.literal("dialog")
+                    .then(Commands.literal("negotiate")
+                        .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+                        .executes { ctx -> openDialogWith(ctx) { dialogService.openGateNegotiation(it, debug = true) } }
+                    )
                     .then(Commands.literal("lobby").executes { ctx -> openDialogWith(ctx) { dialogService.openLobby(it) } })
                     .then(Commands.literal("custom").executes { ctx -> openDialogWith(ctx) { dialogService.openCustomConfig(it) } })
                     .then(Commands.literal("base").executes { ctx -> openDialogWith(ctx) { dialogService.openBaseDashboard(it) } })
@@ -591,6 +649,32 @@ object WinterCommand {
                                 Command.SINGLE_SUCCESS
                             }
                     )
+            )
+            .then(
+                Commands.literal("usu")
+                    .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+                    .then(Commands.literal("spawn").executes { ctx ->
+                        val player = requirePlayer(ctx) ?: return@executes 0
+                        if (!mochiUsuStation.spawn(player.world, sessionImpl.sessionId)) {
+                            player.sendMessage(miniMessage.deserialize("<red>先に /winter setup set mochi_usu で臼の座標を登録してください。</red>"))
+                            return@executes 0
+                        }
+                        player.sendMessage(miniMessage.deserialize("<green>餅つき臼を配置しました。</green>"))
+                        Command.SINGLE_SUCCESS
+                    })
+                    .then(Commands.literal("reset").executes { ctx ->
+                        mochiUsuStation.reset()
+                        ctx.source.sender.sendMessage(miniMessage.deserialize("<yellow>餅つき臼を初期化しました。</yellow>"))
+                        Command.SINGLE_SUCCESS
+                    })
+                    .then(Commands.literal("complete").executes { ctx ->
+                        if (!mochiUsuStation.forceComplete()) {
+                            ctx.source.sender.sendMessage(miniMessage.deserialize("<gray>すでに完成済みか臼が未配置です。</gray>"))
+                            return@executes 0
+                        }
+                        ctx.source.sender.sendMessage(miniMessage.deserialize("<gold>餅を完成させました！</gold>"))
+                        Command.SINGLE_SUCCESS
+                    })
             )
             .then(
                 Commands.literal("lobby")
@@ -721,6 +805,7 @@ object WinterCommand {
                         Commands.literal("set")
                             .then(Commands.literal("hearth").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "hearth") })
                             .then(Commands.literal("nabe").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "nabe") })
+                            .then(Commands.literal("mochi_usu").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "mochi_usu") })
                             .then(Commands.literal("repair").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "repair") })
                             .then(Commands.literal("dashboard").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "dashboard") })
                             .then(Commands.literal("garage").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "garage") })
@@ -872,6 +957,20 @@ object WinterCommand {
         commands.register(root, "極寒ニッポン防衛記 デバッグコマンド")
     }
 
+    private fun gateToggle(command: String, enabled: Boolean, configManager: MapConfigManager) =
+        Commands.literal(command)
+            .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+            .executes { ctx ->
+                val sender = ctx.source.sender
+                if (!configManager.setGateNegotiationEnabled(enabled)) {
+                    sender.sendMessage(miniMessage.deserialize("<red>門前交渉イベントの設定を保存できませんでした。</red>"))
+                    return@executes 0
+                }
+                val state = if (enabled) "ON" else "OFF"
+                sender.sendMessage(miniMessage.deserialize("<gold>門前交渉イベント：$state</gold>（設定を保存しました）"))
+                Command.SINGLE_SUCCESS
+            }
+
     private fun startWithPreset(
         ctx: CommandContext<CommandSourceStack>,
         sessionImpl: SessionServiceImpl,
@@ -1020,6 +1119,7 @@ object WinterCommand {
         when (target) {
             "hearth" -> mapConfigManager.setHearth(anchor, p.world)
             "nabe" -> mapConfigManager.setNabe(anchor, p.world)
+            "mochi_usu" -> mapConfigManager.setMochiUsu(anchor, p.world)
             "repair" -> mapConfigManager.setRepairDepot(anchor, p.world)
             "dashboard" -> mapConfigManager.setDashboard(anchor, p.world)
             "garage" -> mapConfigManager.setGarage(anchor, p.world)

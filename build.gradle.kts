@@ -44,39 +44,45 @@ tasks.test {
     useJUnitPlatform()
 }
 
-val syncBetterModelAssets = tasks.register("syncBetterModelAssets") {
-    group = "bettermodel"
-    description = "Copy assets/bettermodel/{enemies,props}/*.bbmodel into run/plugins/BetterModel/models/ with collision checks."
-    val sourceDirs = listOf(
-        rootProject.file("assets/bettermodel/enemies"),
-        rootProject.file("assets/bettermodel/props")
-    )
-    val targetDir = rootProject.file("run/plugins/BetterModel/models")
-    inputs.files(sourceDirs.map { fileTree(it) { include("*.bbmodel") } })
-    outputs.dir(targetDir)
+val betterModelSources = listOf("enemies", "props").map { category ->
+    fileTree("assets/bettermodel/$category") {
+        include { it.relativePath.segments.size == 1 && it.name.endsWith(".bbmodel", ignoreCase = true) }
+    }
+}
+val betterModelManifest = layout.buildDirectory.file("generated/bettermodel/manifest.txt")
+val generateBetterModelManifest = tasks.register("generateBetterModelManifest") {
+    inputs.files(betterModelSources)
+    outputs.file(betterModelManifest)
 
     doLast {
-        val seen = linkedMapOf<String, File>()
-        for (dir in sourceDirs) {
-            if (!dir.exists()) continue
-            val files = dir.listFiles { f -> f.isFile && f.extension.equals("bbmodel", ignoreCase = true) }
-                ?.sortedBy { it.name }
-                ?: continue
-            for (file in files) {
-                val prev = seen.put(file.name, file)
-                if (prev != null) {
-                    throw GradleException(
-                        "BetterModel モデルファイル名が衝突しています: '${file.name}' (${prev.path} と ${file.path})"
-                    )
-                }
-            }
+        val sources = betterModelSources.flatMap { it.files }
+        val collision = sources.groupBy { it.name.lowercase() }.values.firstOrNull { it.size > 1 }
+        if (collision != null) {
+            throw GradleException("BetterModel のモデルファイル名が重複しています: ${collision.joinToString()}")
         }
-        targetDir.mkdirs()
-        for ((name, src) in seen) {
-            src.copyTo(File(targetDir, name), overwrite = true)
-        }
-        logger.lifecycle("Synced ${seen.size} .bbmodel file(s) to ${targetDir.absolutePath}")
+        val names = sources.map { it.name }.sorted()
+        val manifest = betterModelManifest.get().asFile
+        manifest.parentFile.mkdirs()
+        manifest.writeText(names.joinToString(separator = "") { "$it\n" }, Charsets.UTF_8)
     }
+}
+
+tasks.processResources {
+    from(betterModelSources) {
+        into("bettermodel/models")
+        duplicatesStrategy = DuplicatesStrategy.FAIL
+    }
+    from(generateBetterModelManifest) {
+        into("bettermodel")
+    }
+}
+
+val syncBetterModelAssets = tasks.register<Copy>("syncBetterModelAssets") {
+    group = "bettermodel"
+    description = "Copy bundled .bbmodel files into run/plugins/BetterModel/models/."
+    dependsOn(generateBetterModelManifest)
+    from(betterModelSources)
+    into(layout.projectDirectory.dir("run/plugins/BetterModel/models"))
 }
 
 tasks.runServer {

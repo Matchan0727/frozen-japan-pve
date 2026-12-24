@@ -38,6 +38,7 @@ object BaseDashboardDialog {
         onOpenAllySummon: (Player) -> Unit,
         onSummonVehicleAtGarage: (Player) -> Unit = {},
         onReopen: (Player) -> Unit,
+        onOpenNegotiation: ((Player) -> Unit)? = null,
         allyCounts: Pair<Int, Int> = 0 to 0
     ): Dialog {
         val hp = baseDefense.hearthHp.roundToInt()
@@ -221,6 +222,18 @@ object BaseDashboardDialog {
             .width(DialogLayout.BUTTON_WIDTH_SMALL)
             .build()
 
+        val buttons = buildList {
+            if (onOpenNegotiation != null) {
+                add(ActionButton.builder(mm.deserialize("<gold><bold>【発生中】野盗と門前交渉</bold></gold>"))
+                    .width(DialogLayout.BUTTON_WIDTH_MEDIUM)
+                    .action(DialogAction.customClick(
+                        { _, audience -> (audience as? Player)?.let(onOpenNegotiation) },
+                        DialogLayout.freshOptions()
+                    ))
+                    .build())
+            }
+            addAll(listOf(depositBtn, coldBtn, recipeBtn, upgradeBtn, summonBtn, garageBtn))
+        }
         return Dialog.create { builder ->
             builder.empty()
                 .base(
@@ -232,7 +245,7 @@ object BaseDashboardDialog {
                         .build()
                 )
                 .type(
-                    DialogType.multiAction(listOf(depositBtn, coldBtn, recipeBtn, upgradeBtn, summonBtn, garageBtn))
+                    DialogType.multiAction(buttons)
                         .exitAction(closeBtn)
                         .columns(DialogLayout.COLUMNS_TWO)
                         .build()
