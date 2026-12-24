@@ -389,7 +389,7 @@ class AllySummonService(
         val sessionId = sessionProvider().sessionId
         val launchLoc = origin.clone().add(raw.clone().normalize().multiply(0.65))
         val snowball = world.spawn(launchLoc, Snowball::class.java) { proj ->
-            proj.item = ItemStack.of(Material.SNOWBALL)
+            proj.item = ItemFactory.createItem(ItemId.FRESH_MOCHI)
             proj.velocity = velocity
             proj.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
             proj.persistentDataContainer.set(PdcKeys.PROJECTILE_ID, PersistentDataType.STRING, CombatBalance.PROJECTILE_MOCHI)

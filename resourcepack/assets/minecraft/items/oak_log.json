@@ -1,0 +1,19 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "cases": [
+      {
+        "when": "winter:firewood",
+        "model": {
+          "type": "minecraft:model",
+          "model": "winter:item/firewood"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "minecraft:block/oak_log"
+    }
+  }
+}

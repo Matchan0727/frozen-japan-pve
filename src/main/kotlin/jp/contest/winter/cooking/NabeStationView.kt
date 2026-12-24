@@ -2,6 +2,7 @@ package jp.contest.winter.cooking
 
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.ItemId
+import jp.contest.winter.skill.ItemFactory
 import jp.contest.winter.api.PdcKeys
 import jp.contest.winter.api.StationType
 import jp.contest.winter.ui.hud.UiGlyphs
@@ -125,7 +126,7 @@ class NabeStationView(
             val oz = sin(angle) * NabeLayout.ITEM_RING_RADIUS
             val itemLoc = baseLoc.clone().add(ox, NabeLayout.ITEM_BASE_Y, oz)
             val display = world.spawn(itemLoc, ItemDisplay::class.java) { entity ->
-                entity.setItemStack(ItemStack.of(itemId.baseMaterial))
+                entity.setItemStack(ItemFactory.createItem(itemId))
                 entity.transformation = Transformation(
                     Vector3f(0f, 0f, 0f),
                     Quaternionf(),
