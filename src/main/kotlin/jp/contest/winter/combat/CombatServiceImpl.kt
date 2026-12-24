@@ -298,6 +298,7 @@ class CombatServiceImpl(
 
     private fun dropEnemyItem(world: World, location: Location, item: ItemStack): Item {
         val dropped = world.dropItemNaturally(location, item)
+        dropped.isPersistent = false
         dropped.persistentDataContainer.set(
             PdcKeys.SESSION_ID,
             PersistentDataType.STRING,
@@ -360,15 +361,27 @@ class CombatServiceImpl(
     }
 
     private fun tickCombatLoop() {
-        tickWaveSpawning()
+        // 試合中（ACTIVE）以外は敵AI・ウェーブ・味方温かさ減衰を停止する
+        if (sessionService.phase != GamePhase.ACTIVE) return
+        val activeWorld = mapStageService.getWorld(sessionService.currentStage)
+        val activeEnemies = if (activeWorld != null) {
+            activeWorld.livingEntities.filter { !it.isDead && resolveEnemyType(it) != null }
+        } else {
+            emptyList()
+        }
+        tickWaveSpawning(activeWorld, activeEnemies)
         kotatsuTrapService?.tickTraps(CombatBalance.AI_TICK_INTERVAL)
-        allySummonService?.tickAllies(CombatBalance.AI_TICK_INTERVAL)
-        tickEnemyAi()
+        allySummonService?.tickAllies(CombatBalance.AI_TICK_INTERVAL, activeEnemies)
+        tickEnemyAi(activeWorld, activeEnemies)
     }
 
-    private fun tickWaveSpawning() {
+    private fun countInSnapshot(enemies: List<LivingEntity>, type: EnemyType): Int =
+        enemies.count { !it.isDead && resolveEnemyType(it) == type }
+
+    private fun tickWaveSpawning(activeWorld: World?, activeEnemies: List<LivingEntity>) {
         if (!spawningActive || sessionService.phase != GamePhase.ACTIVE) return
         val world = mapStageService.getWorld(activeSpawningStage) ?: return
+        val useSnapshot = activeWorld == world
 
         stageElapsedTicks += CombatBalance.AI_TICK_INTERVAL
         val elapsedSeconds = (stageElapsedTicks / 20L).toInt()
@@ -413,7 +426,7 @@ class CombatServiceImpl(
                     defaultDistFromHearth = 34.0
                 )
                 if (safeLocs.isEmpty()) return
-                val activeBandits = getActiveEnemyCount(EnemyType.BANDIT)
+                val activeBandits = if (useSnapshot) countInSnapshot(activeEnemies, EnemyType.BANDIT) else getActiveEnemyCount(EnemyType.BANDIT)
                 val toSpawn = min(plan.waveBanditCount, (plan.maxConcurrentBandits - activeBandits).coerceAtLeast(0))
                 if (toSpawn > 0) {
                     var spawnedCount = 0
@@ -438,7 +451,7 @@ class CombatServiceImpl(
                     defaultDistFromHearth = 24.0
                 )
                 if (safeLocs.isEmpty()) return
-                val activeBandits = getActiveEnemyCount(EnemyType.BANDIT)
+                val activeBandits = if (useSnapshot) countInSnapshot(activeEnemies, EnemyType.BANDIT) else getActiveEnemyCount(EnemyType.BANDIT)
                 val toSpawn = min(plan.waveBanditCount, (plan.maxConcurrentBandits - activeBandits).coerceAtLeast(0))
                 if (toSpawn > 0) {
                     var spawnedCount = 0
@@ -466,7 +479,8 @@ class CombatServiceImpl(
                 }
             }
             SeasonStage.SETSUBUN -> {
-                if (!isBossAlive()) return
+                val bossAlive = if (useSnapshot) countInSnapshot(activeEnemies, EnemyType.SNOW_ONI) > 0 else isBossAlive()
+                if (!bossAlive) return
                 if (plan.escalationTier > lastAnnouncedEscalationTier) {
                     lastAnnouncedEscalationTier = plan.escalationTier
                     hudService.pushToast(
@@ -482,7 +496,7 @@ class CombatServiceImpl(
                     secondary = config.mapAnchors.enemySpawns.cityBandits,
                     defaultDistFromHearth = 24.0
                 )
-                val activeBandits = getActiveEnemyCount(EnemyType.BANDIT)
+                val activeBandits = if (useSnapshot) countInSnapshot(activeEnemies, EnemyType.BANDIT) else getActiveEnemyCount(EnemyType.BANDIT)
                 val banditsToSpawn = min(
                     plan.waveBanditCount,
                     (plan.maxConcurrentBandits - activeBandits).coerceAtLeast(0)
@@ -501,7 +515,7 @@ class CombatServiceImpl(
                     secondary = config.mapAnchors.enemySpawns.raidBandits,
                     defaultDistFromHearth = 24.0
                 )
-                val activeMinions = getActiveEnemyCount(EnemyType.ONI_MINION)
+                val activeMinions = if (useSnapshot) countInSnapshot(activeEnemies, EnemyType.ONI_MINION) else getActiveEnemyCount(EnemyType.ONI_MINION)
                 val minionsToSpawn = min(
                     plan.waveMinionCount,
                     (plan.maxConcurrentMinions - activeMinions).coerceAtLeast(0)
@@ -518,7 +532,7 @@ class CombatServiceImpl(
         }
     }
 
-    private fun tickEnemyAi() {
+    private fun tickEnemyAi(activeWorld: World?, activeEnemies: List<LivingEntity>) {
         // 死去・消滅した敵のランタイム状態を掃除
         enemyRuntimeStates.keys.removeIf { uuid ->
             val entity = Bukkit.getEntity(uuid)
@@ -526,21 +540,21 @@ class CombatServiceImpl(
         }
 
         val currentStage = sessionService.currentStage
-        for (world in Bukkit.getWorlds()) {
-            val hearthLoc = config.mapAnchors.hearth.toLocation(world)
-            for (entity in world.livingEntities) {
-                if (entity.isDead) continue
-                val type = resolveEnemyType(entity) ?: continue
-                val state = enemyRuntimeStates.getOrPut(entity.uniqueId) {
-                    EnemyRuntimeState(type = type, homeLocation = entity.location.clone())
-                }
+        val world = activeWorld ?: return
+        val hearthLoc = config.mapAnchors.hearth.toLocation(world)
+        for (entity in activeEnemies) {
+            if (entity.isDead) continue
+            val type = resolveEnemyType(entity) ?: continue
+            val state = enemyRuntimeStates.getOrPut(entity.uniqueId) {
+                EnemyRuntimeState(type = type, homeLocation = entity.location.clone())
+            }
 
-                state.lastNameplate = EnemyNameplates.applyIfChanged(entity, type, state.lastNameplate)
-                val mob = entity as? Mob ?: continue
+            state.lastNameplate = EnemyNameplates.applyIfChanged(entity, type, state.lastNameplate)
+            val mob = entity as? Mob ?: continue
 
-                if (kotatsuTrapService?.isEnemySleeping(mob.uniqueId) == true) {
-                    continue
-                }
+            if (kotatsuTrapService?.isEnemySleeping(mob.uniqueId) == true) {
+                continue
+            }
 
                 if (state.actionState == EnemyActionState.MOUTH_STUFFED_STUN) {
                     state.stateRemainingTicks -= CombatBalance.AI_TICK_INTERVAL
@@ -657,7 +671,6 @@ class CombatServiceImpl(
                         tickSnowOniAi(mob, state, hearthLoc)
                     }
                 }
-            }
         }
     }
 
@@ -816,6 +829,7 @@ class CombatServiceImpl(
             if (type != EnemyType.BANDIT && type != EnemyType.SNOW_ONI) continue
             if (entity.location.distanceSquared(origin) > radiusSq) continue
             val mob = entity as? Mob ?: continue
+            if (kotatsuTrapService?.isEnemySleeping(mob.uniqueId) == true) continue
             val state = enemyRuntimeStates.getOrPut(entity.uniqueId) {
                 EnemyRuntimeState(type = type, homeLocation = entity.location.clone())
             }
@@ -1412,7 +1426,7 @@ class CombatServiceImpl(
             }
             updateNameplate(target, targetType)
 
-            if (!target.isDead && target.health > 0.0) {
+            if (!target.isDead && target.health > 0.0 && kotatsuTrapService?.isEnemySleeping(target.uniqueId) != true) {
                 val anchor = resolveGroundAnchor(target.location)
                 if (targetType == EnemyType.SNOW_ONI) {
                     if (displayFacade.canApplyMochiToBoss(target.uniqueId)) {

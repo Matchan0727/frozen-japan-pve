@@ -135,7 +135,10 @@ class DefaultDisplayFacade(
         val targetId: UUID,
         val displayId: UUID,
         val sessionId: String,
-        val yOffset: Double
+        val yOffset: Double,
+        var lastX: Double = Double.NaN,
+        var lastY: Double = Double.NaN,
+        var lastZ: Double = Double.NaN
     )
 
     private data class MochiCheekVisual(
@@ -157,6 +160,7 @@ class DefaultDisplayFacade(
 
     private var interpTask: BukkitTask? = null
     var twoTickFollowerHook: (() -> Unit)? = null
+    var defaultSessionIdProvider: (() -> String)? = null
 
     override fun onEnable() {
         startInterpolationTask()
@@ -193,7 +197,8 @@ class DefaultDisplayFacade(
             RealStationView(state.stationId, state.type)
         }
         if (view.lastAnchor != anchor) {
-            view.spawn(world, anchor, "station", state)
+            val sid = defaultSessionIdProvider?.invoke() ?: "station"
+            view.spawn(world, anchor, sid, state)
         } else {
             view.updateStatus(state)
         }
@@ -233,6 +238,11 @@ class DefaultDisplayFacade(
     }
 
     fun getActiveStretchingMochiCount(): Int = activeMochis.size
+
+    fun removeStretchingMochi(targetId: UUID) {
+        val old = activeMochis.remove(targetId) ?: return
+        Bukkit.getEntity(old.displayId)?.remove()
+    }
 
     override fun spawnStretchingMochi(origin: Location, targetEntity: Entity, durationTicks: Int, sessionId: String) {
         val world = origin.world ?: return
@@ -379,7 +389,10 @@ class DefaultDisplayFacade(
             targetId = target.uniqueId,
             displayId = display.uniqueId,
             sessionId = sessionId,
-            yOffset = yOffset
+            yOffset = yOffset,
+            lastX = spawnLoc.x,
+            lastY = spawnLoc.y,
+            lastZ = spawnLoc.z
         )
     }
 
@@ -621,7 +634,18 @@ class DefaultDisplayFacade(
                 iterator.remove()
                 continue
             }
-            display.teleport(target.location.clone().add(0.0, plate.yOffset, 0.0))
+            val nextX = target.location.x
+            val nextY = target.location.y + plate.yOffset
+            val nextZ = target.location.z
+            val dx = nextX - plate.lastX
+            val dy = nextY - plate.lastY
+            val dz = nextZ - plate.lastZ
+            if (plate.lastX.isNaN() || (dx * dx + dy * dy + dz * dz) > 1.0e-4) {
+                plate.lastX = nextX
+                plate.lastY = nextY
+                plate.lastZ = nextZ
+                display.teleport(Location(target.world, nextX, nextY, nextZ, 0f, 0f))
+            }
         }
     }
 

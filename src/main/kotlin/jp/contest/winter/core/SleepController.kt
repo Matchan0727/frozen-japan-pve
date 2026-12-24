@@ -149,6 +149,10 @@ class SleepController(
             player.sendMessage(mm.deserialize("<aqua>氷漬け中のため就寝できません。</aqua>"))
             return false
         }
+        if (player.isInsideVehicle) {
+            player.sendMessage(mm.deserialize("<yellow>乗り物に乗ったままでは就寝できません。降りてから操作してください。</yellow>"))
+            return false
+        }
 
         if (sessionService.isSleeping(player.uniqueId)) {
             return true

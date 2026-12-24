@@ -116,6 +116,9 @@ class SetupWandController(
         configManager.dashboardAnchor?.let {
             points.add("<aqua>拠点管理盤</aqua>" to it.toLocation(world))
         }
+        configManager.garageAnchor?.let {
+            points.add("<aqua>拠点車庫</aqua>" to it.toLocation(world))
+        }
         points.add("<white>ロビー待機所</white>" to anchors.lobbySpawn.toLocation(world))
         anchors.playerSpawns.firstOrNull()?.let {
             points.add("<green>拠点スポーン</green>" to it.toLocation(world))

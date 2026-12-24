@@ -296,7 +296,17 @@ tasks.register("deploy") {
             val channel = session.openChannel("sftp") as ChannelSftp
             channel.connect(15_000)
             try {
-                channel.put(jarFile.absolutePath, remotePath, ChannelSftp.OVERWRITE)
+                // 起動中のJVMが開いているJARをインプレース上書きするとZIPオフセットが壊れ
+                // onDisable時の遅延クラスロードでNoClassDefFoundErrorが発生するため、
+                // 一時ファイルへアップロードしてからアトミック置換（新inodeへ切替）する。
+                val tmpPath = "$remotePath.tmp"
+                channel.put(jarFile.absolutePath, tmpPath, ChannelSftp.OVERWRITE)
+                try {
+                    channel.rename(tmpPath, remotePath)
+                } catch (_: Exception) {
+                    runCatching { channel.rm(remotePath) }
+                    channel.rename(tmpPath, remotePath)
+                }
                 logger.lifecycle("Deploy completed: $remotePath (${jarFile.length()} bytes)")
             } finally {
                 channel.disconnect()

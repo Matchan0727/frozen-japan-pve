@@ -15,10 +15,11 @@ data class ColdResistanceBreakdown(
     val foodBuffBonusC: Double,
     val offhandBonusC: Double,
     val huddleBonusC: Double,
-    val foodBuffRemainingSeconds: Int
+    val foodBuffRemainingSeconds: Int,
+    val vehicleBonusC: Double = 0.0
 ) {
     val totalResistanceC: Double
-        get() = baseResistanceC + armorBonusC + foodBuffBonusC + offhandBonusC + huddleBonusC
+        get() = baseResistanceC + armorBonusC + foodBuffBonusC + offhandBonusC + huddleBonusC + vehicleBonusC
 }
 
 /**
@@ -150,14 +151,16 @@ object TemperatureLogic {
         foodBuffBonusC: Double,
         foodBuffRemainingSeconds: Int,
         offhandBonusC: Double,
-        nearbyUnfrozenCount: Int
+        nearbyUnfrozenCount: Int,
+        vehicleBonusC: Double = 0.0
     ): ColdResistanceBreakdown = ColdResistanceBreakdown(
         baseResistanceC = BASE_RESISTANCE_C,
         armorBonusC = armorBonusC.coerceAtLeast(0.0),
         foodBuffBonusC = foodBuffBonusC.coerceAtLeast(0.0),
         offhandBonusC = offhandBonusC.coerceAtLeast(0.0),
         huddleBonusC = calculateHuddleBonus(nearbyUnfrozenCount),
-        foodBuffRemainingSeconds = foodBuffRemainingSeconds.coerceAtLeast(0)
+        foodBuffRemainingSeconds = foodBuffRemainingSeconds.coerceAtLeast(0),
+        vehicleBonusC = vehicleBonusC.coerceAtLeast(0.0)
     )
 
     fun calculateBodyTempDelta(

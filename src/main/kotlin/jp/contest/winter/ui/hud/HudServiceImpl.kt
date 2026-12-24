@@ -158,6 +158,14 @@ class HudServiceImpl(
         }
     }
 
+    /**
+     * 特定プレイヤー1名のみの ActionBar を即時差分更新する（武器連射時の全プレイヤー走査を回避）。
+     */
+    fun updatePlayerActionBar(player: Player) {
+        val state = playerStates[player.uniqueId] ?: return
+        renderActionBar(player, state, temperatureProvider())
+    }
+
     private fun scheduledTick() {
         tickCounter += HudLayout.HUD_TICK_INTERVAL
         val (activeToast, newlyActivated) = toastQueue.tick(HudLayout.HUD_TICK_INTERVAL)

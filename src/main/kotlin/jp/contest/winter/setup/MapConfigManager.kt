@@ -26,6 +26,9 @@ class MapConfigManager(private val plugin: JavaPlugin) {
     var dashboardAnchor: AnchorPoint? = null
         private set
 
+    var garageAnchor: AnchorPoint? = null
+        private set
+
     var namedDestructibles: MutableList<NamedDestructibleRegion> = mutableListOf()
         private set
 
@@ -47,6 +50,7 @@ class MapConfigManager(private val plugin: JavaPlugin) {
         if (af.exists()) {
             val yaml = YamlConfiguration.loadConfiguration(af)
             dashboardAnchor = MapConfigCodec.readDashboardAnchor(yaml)
+            garageAnchor = MapConfigCodec.readGarageAnchor(yaml)
             forceLoadChunkRadius = yaml.getInt("force-load-chunk-radius", 2).coerceIn(0, 6)
         }
         val df = destructiblesFile()
@@ -71,7 +75,13 @@ class MapConfigManager(private val plugin: JavaPlugin) {
         val file = anchorsFile()
         file.parentFile?.mkdirs()
         val yaml = if (file.exists()) YamlConfiguration.loadConfiguration(file) else YamlConfiguration()
-        MapConfigCodec.writeMapAnchors(yaml, currentConfig.mapAnchors, dashboardAnchor, forceLoadChunkRadius)
+        MapConfigCodec.writeMapAnchors(
+            yaml,
+            currentConfig.mapAnchors,
+            dashboardAnchor,
+            forceLoadChunkRadius,
+            garageAnchor
+        )
         yaml.save(file)
     }
 
@@ -108,6 +118,12 @@ class MapConfigManager(private val plugin: JavaPlugin) {
 
     fun setDashboard(anchor: AnchorPoint, world: World) {
         dashboardAnchor = anchor
+        saveAnchors()
+        onConfigChanged?.invoke(world)
+    }
+
+    fun setGarage(anchor: AnchorPoint, world: World) {
+        garageAnchor = anchor
         saveAnchors()
         onConfigChanged?.invoke(world)
     }

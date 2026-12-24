@@ -17,9 +17,14 @@ import jp.contest.winter.world.BaseDefenseServiceImpl
 import jp.contest.winter.world.MapStageServiceImpl
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
+import org.bukkit.Location
 import org.bukkit.Sound
 import org.bukkit.World
 import org.bukkit.entity.Player
+import org.bukkit.event.EventHandler
+import org.bukkit.event.EventPriority
+import org.bukkit.event.Listener
+import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.plugin.java.JavaPlugin
 import org.bukkit.scheduler.BukkitTask
 import java.util.UUID
@@ -36,7 +41,7 @@ class SessionServiceImpl(
     private val combatService: CombatService,
     private val hudService: HudService,
     private val displayFacade: DisplayFacade
-) : SessionService {
+) : SessionService, Listener {
 
     private val config: GameConfig get() = configProvider()
 
@@ -52,7 +57,7 @@ class SessionServiceImpl(
     private var tickTask: BukkitTask? = null
     private var halfSecondCounter: Int = 0
     private var sleepNoticeSent: Boolean = false
-
+    private var shutdownCompleted: Boolean = false
     val isSleepNoticeActive: Boolean
         get() = sleepNoticeSent
 
@@ -102,10 +107,23 @@ class SessionServiceImpl(
     }
 
     override fun onDisable() {
-        stopSession()
+        // WinterPlugin.onDisable が先に shutdownForDisable() を呼んでいれば二重停止しない
+        if (!shutdownCompleted) {
+            stopSession(respawnLobbyStations = false)
+        }
         mapStageService.unregisterBlackoutHook("winter_core_sync")
         mapStageService.preTeleportHook = null
         baseDefenseService.onHearthDefeated = null
+    }
+
+    /**
+     * プラグイン無効化時専用の停止処理。他サービスがまだ有効なうちに呼び出し、
+     * ロビー用拠点ステーションの再生成（孤児エンティティ化）を行わずに終了する。
+     */
+    fun shutdownForDisable() {
+        if (shutdownCompleted) return
+        stopSession(respawnLobbyStations = false)
+        shutdownCompleted = true
     }
 
     override fun selectPreset(preset: TimePreset) {
@@ -174,12 +192,18 @@ class SessionServiceImpl(
         return true
     }
 
-    fun stopSession() {
+    fun stopSession(respawnLobbyStations: Boolean = true) {
+        mapStageService.cancelPendingTransition()
         stopTickScheduler()
         combatService.stopSpawning()
         combatService.despawnAllEnemies(sessionId)
         sleepController?.wakeAll()
         sleepController?.despawnFutonInteractions()
+        // 氷漬け・体温・バフ状態を全員分リセット（ロビーでの透明拘束を防止）
+        val resetTargets = linkedSetOf<UUID>()
+        resetTargets.addAll(participants)
+        Bukkit.getOnlinePlayers().forEach { resetTargets.add(it.uniqueId) }
+        resetTargets.forEach { temperatureService.resetPlayerState(it) }
         onSessionStopped?.invoke()
         baseDefenseService.reset()
         displayFacade.cleanupSessionEntities(sessionId)
@@ -195,13 +219,33 @@ class SessionServiceImpl(
         currentStage = SeasonStage.SHIWASU
         phase = GamePhase.LOBBY
         sessionId = newSessionId()
+        if (!respawnLobbyStations) return
         mapStageService.getWorld(SeasonStage.SHIWASU)?.let { lobbyWorld ->
+            returnPlayersToLobby(lobbyWorld)
             onLobbyStationsRespawn?.invoke(lobbyWorld, sessionId)
+        }
+    }
+
+    /**
+     * 第2・第3節・立春ワールドに残っているプレイヤーをロビー（world_shiwasu）の待機所へ戻す。
+     */
+    private fun returnPlayersToLobby(lobbyWorld: World) {
+        val stageWorldNames = SeasonStage.entries
+            .mapNotNull { mapStageService.getDedicatedWorld(it)?.name }
+            .toSet()
+        val lobbyLoc = config.mapAnchors.lobbySpawn.toLocation(lobbyWorld)
+        for (player in Bukkit.getOnlinePlayers()) {
+            if (player.world == lobbyWorld) continue
+            if (player.world.name !in stageWorldNames) continue
+            if (player.isInsideVehicle) player.leaveVehicle()
+            player.teleport(lobbyLoc)
         }
     }
 
     override fun endSession(resultPhase: GamePhase) {
         if (phase == resultPhase) return
+        // 暗転フェード待機中の遷移を破棄（敗北後に次ワールドで試合が復活するのを防止）
+        mapStageService.cancelPendingTransition()
         phase = resultPhase
         remainingSeconds = null
         sleepNoticeSent = false
@@ -210,7 +254,9 @@ class SessionServiceImpl(
         baseDefenseService.stopAutoRepairTask()
         baseDefenseService.restoreAllDestructiblesAcrossWorlds()
         mapStageService.clearAllWorldsWeather()
+        mapStageService.releaseAllForceLoadedChunks()
         onSessionEnded?.invoke(resultPhase)
+        sleepController?.updateFutonDisplaysIfDirty()
         if (resultPhase == GamePhase.FAILED) {
             stopTickScheduler()
         }
@@ -233,7 +279,12 @@ class SessionServiceImpl(
     override fun isSleeping(playerId: UUID): Boolean = playerId in sleepingPlayers
 
     override fun getSleepStatus(): SleepStatus {
-        val onlineIds = Bukkit.getOnlinePlayers().map { it.uniqueId }.toSet()
+        // アクティブステージのワールドにいない参加者（旧ワールド取り残し等）は分母から除外する
+        val activeWorldName = mapStageService.getWorld(currentStage)?.name
+        val onlineIds = Bukkit.getOnlinePlayers()
+            .filter { activeWorldName == null || it.world.name == activeWorldName }
+            .map { it.uniqueId }
+            .toSet()
         val frozenIds = participants.filter { temperatureService.isFrozen(it) }.toSet()
         return StageProgressionLogic.computeSleepStatus(
             participants = participants,
@@ -281,13 +332,18 @@ class SessionServiceImpl(
             targetStage = targetStage,
             fadeStyle = fadeStyle,
             onBlackout = {
-                currentStage = targetStage
-                sleepingPlayers.clear()
-                sleepNoticeSent = false
-                remainingSeconds = StageProgressionLogic.initialRemainingSeconds(targetStage, activePresetEntry)
+                if (phase == GamePhase.TRANSITIONING) {
+                    currentStage = targetStage
+                    sleepingPlayers.clear()
+                    sleepNoticeSent = false
+                    remainingSeconds = StageProgressionLogic.initialRemainingSeconds(targetStage, activePresetEntry)
+                }
             },
             onComplete = {
-                if (targetStage == SeasonStage.RISSHUN) {
+                if (phase != GamePhase.TRANSITIONING) {
+                    // 遷移中に敗北・強制終了した場合は試合を再開しない
+                    plugin.logger.info("[SessionService] 遷移完了時に phase=$phase のため試合再開をスキップしました。")
+                } else if (targetStage == SeasonStage.RISSHUN) {
                     combatService.stopSpawning()
                     combatService.despawnAllEnemies(sessionId)
                     baseDefenseService.stopAutoRepairTask()
@@ -350,6 +406,39 @@ class SessionServiceImpl(
         playGlobalSound(Sound.BLOCK_ANVIL_USE, 0.9f, 0.6f)
     }
 
+    /**
+     * 試合中に切断した参加者が再接続した際、旧ワールドに取り残されないようアクティブステージのワールドへ合流させる。
+     * （HUD 再表示は HudServiceImpl、氷漬け見た目の再生成は TemperatureServiceImpl の join ハンドラが担当）
+     */
+    @EventHandler(priority = EventPriority.LOW)
+    fun onParticipantRejoin(event: PlayerJoinEvent) {
+        if (phase != GamePhase.ACTIVE && phase != GamePhase.TRANSITIONING) return
+        val player = event.player
+        if (player.uniqueId !in participants) return
+        sleepingPlayers.remove(player.uniqueId)
+        val activeWorld = mapStageService.getWorld(currentStage) ?: return
+        if (player.world == activeWorld) return
+
+        val stageWorldNames = SeasonStage.entries
+            .mapNotNull { mapStageService.getDedicatedWorld(it)?.name }
+            .toSet()
+        val loc = player.location
+        val destination = if (player.world.name in stageWorldNames) {
+            Location(activeWorld, loc.x, loc.y, loc.z, loc.yaw, loc.pitch)
+        } else {
+            val spawns = config.mapAnchors.playerSpawns
+            if (spawns.isEmpty()) {
+                config.mapAnchors.hearth.toLocation(activeWorld).add(0.0, 0.0, 1.8)
+            } else {
+                spawns[Math.floorMod(player.uniqueId.hashCode(), spawns.size)].toLocation(activeWorld)
+            }
+        }
+        player.teleport(destination)
+        player.sendMessage(
+            mm.deserialize("<aqua>[再接続]</aqua> 現在の節 <yellow>${currentStage.displayName}</yellow> のワールドへ合流しました。")
+        )
+    }
+
     private fun startTickScheduler() {
         stopTickScheduler()
         tickTask = Bukkit.getScheduler().runTaskTimer(
@@ -366,7 +455,7 @@ class SessionServiceImpl(
     }
 
     private fun tickLoop() {
-        hudService.tickUpdate()
+        // HUD は HudServiceImpl の 5tick 単一スケジューラで描画されるため、ここでは呼ばない
         if (phase != GamePhase.ACTIVE) return
 
         // 全員就寝チェック（10tick ごと）

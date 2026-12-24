@@ -6,6 +6,7 @@ import jp.contest.winter.setup.SetupValidationReport
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.temp.TemperatureServiceImpl
 import jp.contest.winter.world.BaseDefenseServiceImpl
+import jp.contest.winter.world.SnowVehicleService
 import org.bukkit.entity.Player
 
 /**
@@ -17,6 +18,7 @@ class DialogService(
     private val temperatureProvider: () -> TemperatureServiceImpl,
     private val skillProvider: () -> SkillServiceImpl,
     private val allySummonProvider: () -> AllySummonService,
+    private val snowVehicleProvider: () -> SnowVehicleService,
     private val setupValidator: () -> SetupValidationReport = { SetupValidationReport(emptyList(), emptyList()) }
 ) {
     fun openLobby(player: Player) {
@@ -47,6 +49,7 @@ class DialogService(
             onOpenCold = { openColdDiagnosis(it) },
             onOpenRecipe = { openRecipeCraft(it) },
             onOpenAllySummon = { openAllySummon(it) },
+            onSummonVehicleAtGarage = { p -> snowVehicleProvider().trySummonAtGarage(p) },
             onReopen = { openBaseDashboard(it) },
             allyCounts = allySummonProvider().getActiveCounts()
         )
@@ -56,6 +59,7 @@ class DialogService(
     fun openAllySummon(player: Player) {
         val dialog = AllySummonDialog.create(
             player = player,
+            session = sessionProvider(),
             allySummon = allySummonProvider(),
             skill = skillProvider(),
             onReopen = { openAllySummon(it) },
@@ -77,6 +81,7 @@ class DialogService(
     fun openRecipeCraft(player: Player) {
         val dialog = RecipeCraftDialog.create(
             player = player,
+            session = sessionProvider(),
             skill = skillProvider(),
             temperature = temperatureProvider(),
             onReopen = { openRecipeCraft(it) },
@@ -91,6 +96,17 @@ class DialogService(
             temperature = temperatureProvider(),
             onReopen = { openFrozenSos(it) }
         )
+        player.showDialog(dialog)
+    }
+
+    fun openVehicleCargo(player: Player, vehicleId: String) {
+        val dialog = VehicleCargoDialog.create(
+            player = player,
+            vehicleId = vehicleId,
+            vehicleService = snowVehicleProvider(),
+            temperature = temperatureProvider(),
+            onReopen = { p, vid -> openVehicleCargo(p, vid) }
+        ) ?: return
         player.showDialog(dialog)
     }
 }

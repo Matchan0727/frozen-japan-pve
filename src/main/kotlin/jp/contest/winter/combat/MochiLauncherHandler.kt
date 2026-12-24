@@ -11,6 +11,7 @@ import jp.contest.winter.api.WeaponHudState
 import jp.contest.winter.api.WeaponRegistry
 import jp.contest.winter.display.DefaultDisplayFacade
 import jp.contest.winter.skill.SkillServiceImpl
+import jp.contest.winter.ui.hud.HudServiceImpl
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.GameMode
 import org.bukkit.Material
@@ -70,7 +71,7 @@ class MochiLauncherHandler(
                 "<white>[弾種切替]</white> <gray>つきたて餅を優先</gray>"
             }
             player.sendActionBar(mm.deserialize(msg))
-            hudService.tickUpdate()
+            refreshShooterHud(player)
             return true
         }
 
@@ -98,7 +99,7 @@ class MochiLauncherHandler(
                     mm.deserialize("<red>[弾切れ]</red> <gray>つきたて餅・焼き餅弾がありません！大鍋で補充しよう。</gray>")
                 )
             }
-            hudService.tickUpdate()
+            refreshShooterHud(player)
             return true
         }
 
@@ -175,8 +176,17 @@ class MochiLauncherHandler(
             player.world.spawnParticle(Particle.CLOUD, muzzleLoc, 4, 0.1, 0.1, 0.1, 0.02)
         }
 
-        hudService.tickUpdate()
+        refreshShooterHud(player)
         return true
+    }
+
+    private fun refreshShooterHud(player: Player) {
+        val impl = hudService as? HudServiceImpl
+        if (impl != null) {
+            impl.updatePlayerActionBar(player)
+        } else {
+            hudService.tickUpdate()
+        }
     }
 
     override fun onSecondaryUse(player: Player, itemStack: ItemStack): Boolean = false

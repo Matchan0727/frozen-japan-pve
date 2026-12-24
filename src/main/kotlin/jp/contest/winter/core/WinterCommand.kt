@@ -35,6 +35,7 @@ import jp.contest.winter.ui.dialog.DialogService
 import jp.contest.winter.ui.dialog.DialogTestScreens
 import jp.contest.winter.ui.hud.HudServiceImpl
 import jp.contest.winter.world.BaseDefenseServiceImpl
+import jp.contest.winter.world.SnowVehicleService
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
 import org.bukkit.attribute.Attribute
@@ -61,7 +62,8 @@ object WinterCommand {
         combatImpl: CombatServiceImpl,
         resourcePackService: ResourcePackService,
         kotatsuTrapService: KotatsuTrapService,
-        allySummonService: AllySummonService
+        allySummonService: AllySummonService,
+        snowVehicleService: SnowVehicleService
     ) {
         val root = Commands.literal("winter")
             .then(
@@ -717,6 +719,7 @@ object WinterCommand {
                             .then(Commands.literal("nabe").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "nabe") })
                             .then(Commands.literal("repair").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "repair") })
                             .then(Commands.literal("dashboard").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "dashboard") })
+                            .then(Commands.literal("garage").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "garage") })
                             .then(Commands.literal("thermometer").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "thermometer") })
                             .then(Commands.literal("lobby").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "lobby") })
                             .then(Commands.literal("base_spawn").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "base_spawn") })
@@ -790,6 +793,65 @@ object WinterCommand {
                                         Command.SINGLE_SUCCESS
                                     }
                             )
+                    )
+            )
+            .then(
+                Commands.literal("vehicle")
+                    .then(
+                        Commands.literal("spawn")
+                            .executes { ctx ->
+                                val player = requirePlayer(ctx) ?: return@executes 0
+                                val anchor = setupDialog.resolveTargetAnchor(player)
+                                val loc = anchor.toLocation(player.world)
+                                if (snowVehicleService.spawnVehicle(loc, player) != null) Command.SINGLE_SUCCESS else 0
+                            }
+                            .then(
+                                Commands.literal("garage")
+                                    .executes { ctx ->
+                                        val player = requirePlayer(ctx) ?: return@executes 0
+                                        val anchor = snowVehicleService.resolveGarageSpawnAnchor()
+                                        val loc = anchor.toLocation(player.world)
+                                        if (snowVehicleService.spawnVehicle(loc, player) != null) Command.SINGLE_SUCCESS else 0
+                                    }
+                            )
+                    )
+                    .then(
+                        Commands.literal("clear")
+                            .executes { ctx ->
+                                val count = snowVehicleService.clearAll()
+                                ctx.source.sender.sendMessage(
+                                    miniMessage.deserialize("<yellow>[Vehicle]</yellow> 稼働中の雪上軽トラを一括撤去しました（撤去数: <white>$count</white>）。")
+                                )
+                                Command.SINGLE_SUCCESS
+                            }
+                    )
+                    .then(
+                        Commands.literal("status")
+                            .executes { ctx ->
+                                val list = snowVehicleService.getAllStates()
+                                val garage = mapConfigManager.garageAnchor
+                                val garageText = if (garage != null) {
+                                    "<green>(${garage.x.toInt()}, ${garage.y.toInt()}, ${garage.z.toInt()})</green>"
+                                } else {
+                                    "<gray>未設定（拠点スポーン付近を使用）</gray>"
+                                }
+                                val sb = StringBuilder()
+                                sb.append("<aqua><bold>[雪上軽トラ ステータス]</bold></aqua>\n")
+                                sb.append("<gray>車庫アンカー:</gray> $garageText / <gray>稼働数:</gray> <white>${list.size}</white>\n")
+                                if (list.isEmpty()) {
+                                    sb.append("<gray>現在稼働中の車両はありません。</gray>")
+                                } else {
+                                    list.forEachIndexed { idx, v ->
+                                        val driverText = v.driverId?.let { Bukkit.getPlayer(it)?.name ?: "乗車中" } ?: "無人"
+                                        sb.append(
+                                            "<white>#${idx + 1}</white> <gray>(${v.x.toInt()},${v.y.toInt()},${v.z.toInt()}) " +
+                                                "速度:${v.speedKmh()}km/h 荷台:${v.totalCargoCount()}個 運転:$driverText</gray>\n"
+                                        )
+                                    }
+                                }
+                                ctx.source.sender.sendMessage(miniMessage.deserialize(sb.toString().trimEnd()))
+                                Command.SINGLE_SUCCESS
+                            }
                     )
             )
             .build()
@@ -947,6 +1009,7 @@ object WinterCommand {
             "nabe" -> mapConfigManager.setNabe(anchor, p.world)
             "repair" -> mapConfigManager.setRepairDepot(anchor, p.world)
             "dashboard" -> mapConfigManager.setDashboard(anchor, p.world)
+            "garage" -> mapConfigManager.setGarage(anchor, p.world)
             "thermometer" -> mapConfigManager.setThermometer(anchor, p.world)
             "lobby" -> mapConfigManager.setLobbySpawn(anchor)
             "base_spawn" -> mapConfigManager.setBaseSpawn(anchor)

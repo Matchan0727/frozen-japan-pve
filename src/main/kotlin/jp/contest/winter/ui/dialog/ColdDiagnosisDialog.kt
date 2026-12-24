@@ -58,6 +58,7 @@ object ColdDiagnosisDialog {
                         "<gray>(残${breakdown.foodBuffRemainingSeconds}秒)</gray> / " +
                         "<gray>オフハンド:</gray> <gold>+${breakdown.offhandBonusC.roundToInt()}℃</gold>\n" +
                         "<gray>おしくらまんじゅう:</gray> <light_purple>+${breakdown.huddleBonusC.roundToInt()}℃</light_purple>\n" +
+                        "<gray>車内防寒（軽トラ乗車）:</gray> <aqua>+${breakdown.vehicleBonusC.roundToInt()}℃</aqua>\n" +
                         "<white>――――――――――――――</white>\n" +
                         "<gray>実効体感温度:</gray> <white><bold>${snap.effectiveTempC.roundToInt()}℃</bold></white>\n\n" +
                         warningLine

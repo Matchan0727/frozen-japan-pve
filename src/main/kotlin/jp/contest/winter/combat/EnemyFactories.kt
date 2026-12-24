@@ -63,6 +63,7 @@ class BanditEnemyFactory : EnemyFactory {
             mob.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
             mob.persistentDataContainer.set(PdcKeys.ENEMY_TYPE, PersistentDataType.STRING, EnemyType.BANDIT.name)
             mob.removeWhenFarAway = false
+            mob.isPersistent = false
             mob.canPickupItems = false
             mob.isPatrolLeader = false
             mob.setCanJoinRaid(false)
@@ -104,6 +105,7 @@ class SnowOniEnemyFactory : EnemyFactory {
             mob.setShouldBurnInDay(false)
             mob.setCanBreakDoors(false)
             mob.removeWhenFarAway = false
+            mob.isPersistent = false
             mob.canPickupItems = false
 
             mob.getAttribute(Attribute.SCALE)?.baseValue = CombatBalance.SNOW_ONI_SCALE
@@ -149,6 +151,7 @@ class OniMinionEnemyFactory : EnemyFactory {
             mob.persistentDataContainer.set(PdcKeys.ENEMY_TYPE, PersistentDataType.STRING, EnemyType.ONI_MINION.name)
             mob.setShouldBurnInDay(false)
             mob.removeWhenFarAway = false
+            mob.isPersistent = false
             mob.canPickupItems = false
 
             mob.getAttribute(Attribute.SCALE)?.baseValue = 0.78

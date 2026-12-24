@@ -40,23 +40,26 @@ class MapConfigCodecTest {
     )
 
     @Test
-    fun `map anchors and dashboard round trip through yaml`() {
+    fun `map anchors, dashboard, and garage round trip through yaml`() {
         val original = sampleAnchors()
         val dashboard = AnchorPoint(2.5, 65.0, -2.5, 180f, 0f)
+        val garage = AnchorPoint(8.5, 65.0, 6.5, 90f, 0f)
 
         val yaml = YamlConfiguration()
-        MapConfigCodec.writeMapAnchors(yaml, original, dashboard, forceLoadChunkRadius = 3)
+        MapConfigCodec.writeMapAnchors(yaml, original, dashboard, forceLoadChunkRadius = 3, garageAnchor = garage)
         val raw = yaml.saveToString()
 
         val reloadedYaml = YamlConfiguration().apply { loadFromString(raw) }
         val reloaded = GameConfig.parseMapAnchors(reloadedYaml)
         val reloadedDashboard = MapConfigCodec.readDashboardAnchor(reloadedYaml)
+        val reloadedGarage = MapConfigCodec.readGarageAnchor(reloadedYaml)
 
         assertEquals(original.worlds, reloaded.worlds)
         assertEquals(original.lobbySpawn, reloaded.lobbySpawn)
         assertEquals(original.nabePots.first().point, reloaded.nabePots.first().point)
         assertEquals(original.zones[ZoneId.MOUNTAIN], reloaded.zones[ZoneId.MOUNTAIN])
         assertEquals(dashboard, reloadedDashboard)
+        assertEquals(garage, reloadedGarage)
         assertEquals(3, reloadedYaml.getInt("force-load-chunk-radius"))
     }
 

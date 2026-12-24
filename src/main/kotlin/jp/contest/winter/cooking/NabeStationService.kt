@@ -114,7 +114,8 @@ class NabeStationService(
 
     fun forceComplete(stationId: String = states.keys.firstOrNull() ?: "nabe_main"): Boolean {
         val state = states[stationId] ?: return false
-        val completed = state.forceComplete { skillService.matchCookingRecipe(it) }
+        val teamCookLv = resolveTeamMaxCookingLevel()
+        val completed = state.forceComplete { skillService.matchCookingRecipe(it, teamCookLv) }
         if (completed) {
             val view = views[stationId]
             val world = mapStageService.getWorld(sessionProvider().currentStage)
@@ -130,6 +131,19 @@ class NabeStationService(
     }
 
     fun getState(stationId: String): NabeState? = states[stationId]
+
+    /**
+     * オンライン参加者（未開始時は全オンラインプレイヤー）の中で最大の料理スキルLvを返す。
+     */
+    private fun resolveTeamMaxCookingLevel(): Int {
+        val participants = sessionProvider().getParticipants()
+        val ids = if (participants.isNotEmpty()) {
+            participants.filter { Bukkit.getPlayer(it) != null }
+        } else {
+            Bukkit.getOnlinePlayers().map { it.uniqueId }
+        }
+        return ids.maxOfOrNull { skillService.getSkillLevel(it, SkillId.COOKING) } ?: 1
+    }
 
     private fun startTickScheduler() {
         stopTickScheduler()
@@ -152,12 +166,13 @@ class NabeStationService(
         val maxHp = baseDefenseService.hearthMaxHp
         val hpRatio = if (maxHp > 0.0) (baseDefenseService.hearthHp / maxHp).coerceIn(0.0, 1.0) else 0.0
 
+        val teamCookLv = resolveTeamMaxCookingLevel()
         for ((id, state) in states) {
             val view = views[id] ?: continue
             if (!view.isSpawned()) continue
 
             val event = state.tick(NabeLayout.TICK_INTERVAL, hpRatio) {
-                skillService.matchCookingRecipe(it)
+                skillService.matchCookingRecipe(it, teamCookLv)
             }
 
             if (state.ingredients.isNotEmpty() && !state.completed && tickCounter % 2L == 0L) {

@@ -6,6 +6,7 @@ import io.papermc.paper.registry.data.dialog.DialogBase
 import io.papermc.paper.registry.data.dialog.action.DialogAction
 import io.papermc.paper.registry.data.dialog.body.DialogBody
 import io.papermc.paper.registry.data.dialog.type.DialogType
+import jp.contest.winter.api.GamePhase
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.SessionService
 import jp.contest.winter.api.TemperatureService
@@ -35,6 +36,7 @@ object BaseDashboardDialog {
         onOpenCold: (Player) -> Unit,
         onOpenRecipe: (Player) -> Unit,
         onOpenAllySummon: (Player) -> Unit,
+        onSummonVehicleAtGarage: (Player) -> Unit = {},
         onReopen: (Player) -> Unit,
         allyCounts: Pair<Int, Int> = 0 to 0
     ): Dialog {
@@ -82,6 +84,10 @@ object BaseDashboardDialog {
                 DialogAction.customClick(
                     { _, audience ->
                         val p = audience as? Player ?: return@customClick
+                        if (session.phase != GamePhase.ACTIVE) {
+                            p.sendMessage(mm.deserialize("<gray>試合中のみ操作できます。</gray>"))
+                            return@customClick
+                        }
                         if (temperature.isFrozen(p.uniqueId)) {
                             p.sendMessage(mm.deserialize("<aqua>氷漬け中のため操作できません。</aqua>"))
                             return@customClick
@@ -146,6 +152,10 @@ object BaseDashboardDialog {
                 DialogAction.customClick(
                     { _, audience ->
                         val p = audience as? Player ?: return@customClick
+                        if (session.phase != GamePhase.ACTIVE) {
+                            p.sendMessage(mm.deserialize("<gray>試合中のみ操作できます。</gray>"))
+                            return@customClick
+                        }
                         if (temperature.isFrozen(p.uniqueId)) {
                             p.sendMessage(mm.deserialize("<aqua>氷漬け中のため強化できません。</aqua>"))
                             return@customClick
@@ -188,6 +198,25 @@ object BaseDashboardDialog {
             )
             .build()
 
+        val garageBtn = ActionButton.builder(mm.deserialize("<aqua>車庫へ軽トラ配備</aqua>"))
+            .tooltip(mm.deserialize("<gray>車両アイテム所持 または 技術Lv.2＋薪×3・スクラップ×5 で車庫へ配備</gray>"))
+            .width(DialogLayout.BUTTON_WIDTH_MEDIUM)
+            .action(
+                DialogAction.customClick(
+                    { _, audience ->
+                        val p = audience as? Player ?: return@customClick
+                        if (session.phase != GamePhase.ACTIVE) {
+                            p.sendMessage(mm.deserialize("<gray>試合中のみ操作できます。</gray>"))
+                            return@customClick
+                        }
+                        onSummonVehicleAtGarage(p)
+                        onReopen(p)
+                    },
+                    DialogLayout.freshOptions()
+                )
+            )
+            .build()
+
         val closeBtn = ActionButton.builder(Component.text("閉じる", NamedTextColor.GRAY))
             .width(DialogLayout.BUTTON_WIDTH_SMALL)
             .build()
@@ -203,7 +232,7 @@ object BaseDashboardDialog {
                         .build()
                 )
                 .type(
-                    DialogType.multiAction(listOf(depositBtn, coldBtn, recipeBtn, upgradeBtn, summonBtn))
+                    DialogType.multiAction(listOf(depositBtn, coldBtn, recipeBtn, upgradeBtn, summonBtn, garageBtn))
                         .exitAction(closeBtn)
                         .columns(DialogLayout.COLUMNS_TWO)
                         .build()

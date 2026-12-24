@@ -66,17 +66,20 @@ object SkillExpLogic {
  */
 object RecipeMatcher {
     /**
-     * 投入された食材リスト [slots] に完全一致（順序不同）する料理レシピを返す。
-     * 一致しない場合は null（呼び出し側で「温かい闇鍋」へフォールバック）。
+     * 投入された食材リスト [slots] に完全一致（順序不同）し、かつ必要料理Lvを満たす料理レシピを返す。
+     * 一致しない場合やレベル不足の場合は null（呼び出し側で「温かい闇鍋」へフォールバック）。
      */
     fun matchCookingRecipe(
         slots: List<ItemId>,
-        recipes: List<ExtendedRecipeEntry>
+        recipes: List<ExtendedRecipeEntry>,
+        availableCookingLevel: Int = Int.MAX_VALUE
     ): ExtendedRecipeEntry? {
         if (slots.isEmpty()) return null
         val counts = slots.groupingBy { it }.eachCount()
         return recipes.firstOrNull { ext ->
-            ext.entry.requiredSkill == SkillId.COOKING && ext.entry.ingredients == counts
+            ext.entry.requiredSkill == SkillId.COOKING &&
+                ext.entry.requiredLevel <= availableCookingLevel &&
+                ext.entry.ingredients == counts
         }
     }
 

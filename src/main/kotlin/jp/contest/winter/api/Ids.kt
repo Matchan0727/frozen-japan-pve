@@ -105,7 +105,8 @@ enum class ItemId(
     REPAIR_KIT("repair_kit", "応急修復材", Material.IRON_INGOT, ItemCategory.TOOL),
     KOTATSU_TRAP("kotatsu_trap", "魔性のこたつ", Material.RED_CARPET, ItemCategory.TOOL),
     KARAKURI_SNOWMAN_KIT("karakuri_snowman_kit", "カラクリ雪だるまキット", Material.CARVED_PUMPKIN, ItemCategory.TOOL),
-    RESCUE_DOG_WHISTLE("rescue_dog_whistle", "町内会の救助犬笛", Material.BONE, ItemCategory.TOOL);
+    RESCUE_DOG_WHISTLE("rescue_dog_whistle", "町内会の救助犬笛", Material.BONE, ItemCategory.TOOL),
+    SNOW_VEHICLE("snow_vehicle", "雪上軽トラ", Material.MINECART, ItemCategory.TOOL);
 
     companion object {
         private val byKey: Map<String, ItemId> = entries.associateBy { it.key }

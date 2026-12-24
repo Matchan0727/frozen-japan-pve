@@ -38,6 +38,7 @@ class MapStageServiceImpl(
     )
 
     private val blackoutHooks = mutableListOf<HookEntry>()
+    private val preTeleportHooks = linkedMapOf<String, () -> Unit>()
     private val warnedMissingWorlds = mutableSetOf<String>()
     private val forceLoadedChunks = linkedMapOf<String, MutableSet<Pair<Int, Int>>>()
 
@@ -79,6 +80,20 @@ class MapStageServiceImpl(
 
     fun onConfigReloaded() {
         warnedMissingWorlds.clear()
+    }
+
+    /**
+     * 暗転フェード中（遅延実行待ち）の遷移を破棄する。
+     * 敗北・強制終了が暗転待機中に起きた場合に、終了済み試合が次ワールドで再開するのを防ぐ。
+     * @return 待機中の遷移を破棄した場合 true
+     */
+    fun cancelPendingTransition(): Boolean {
+        val task = pendingBlackoutTask ?: return false
+        task.cancel()
+        pendingBlackoutTask = null
+        participantTeleportOverride = null
+        isTransitioning = false
+        return true
     }
 
     fun getDedicatedWorld(stage: SeasonStage): World? {
@@ -137,6 +152,14 @@ class MapStageServiceImpl(
 
     override fun unregisterBlackoutHook(id: String) {
         blackoutHooks.removeAll { it.id == id }
+    }
+
+    fun registerPreTeleportHook(id: String, hook: () -> Unit) {
+        preTeleportHooks[id] = hook
+    }
+
+    fun unregisterPreTeleportHook(id: String) {
+        preTeleportHooks.remove(id)
     }
 
     fun updateForceLoadedChunks(targetWorld: World) {
@@ -272,6 +295,7 @@ class MapStageServiceImpl(
             pendingBlackoutTask = null
             try {
                 preTeleportHook?.invoke()
+                preTeleportHooks.values.toList().forEach { it.invoke() }
 
                 val targetWorld = getWorld(targetStage)
                 if (targetWorld != null) {
@@ -297,9 +321,10 @@ class MapStageServiceImpl(
                         }
                     }
 
-                    blackoutHooks.forEach { it.hook(fromStage, targetStage, targetWorld) }
+                    // 先にステージ状態を確定させ、各 blackoutHook が新ステージを参照できるようにする
                     onBlackout?.invoke(targetWorld)
                     activeStage = targetStage
+                    blackoutHooks.forEach { it.hook(fromStage, targetStage, targetWorld) }
                 }
             } finally {
                 participantTeleportOverride = null

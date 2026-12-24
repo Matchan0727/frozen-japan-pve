@@ -36,7 +36,9 @@ import jp.contest.winter.ui.dialog.DialogService
 import jp.contest.winter.ui.dialog.DialogStationController
 import jp.contest.winter.ui.hud.HudServiceImpl
 import jp.contest.winter.world.BaseDefenseServiceImpl
+import jp.contest.winter.world.ChunkTicketRegistry
 import jp.contest.winter.world.MapStageServiceImpl
+import jp.contest.winter.world.SnowVehicleService
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
 import org.bukkit.World
@@ -91,7 +93,9 @@ class WinterPlugin : JavaPlugin() {
     private lateinit var resourcePackService: ResourcePackService
     private lateinit var kotatsuTrapService: KotatsuTrapService
     private lateinit var allySummonService: AllySummonService
-
+    private lateinit var snowVehicleService: SnowVehicleService
+    private lateinit var chunkTickets: ChunkTicketRegistry
+    private var disabling: Boolean = false
     override fun onEnable() {
         val mm = MiniMessage.miniMessage()
         mapConfigManager = MapConfigManager(this)
@@ -119,6 +123,8 @@ class WinterPlugin : JavaPlugin() {
         }
 
         val displayFacade = DefaultDisplayFacade(this)
+        displayFacade.defaultSessionIdProvider = { sessionRef.sessionId }
+        chunkTickets = ChunkTicketRegistry(this)
         lateinit var hudRef: HudServiceImpl
         lateinit var allySummonRef: AllySummonService
         val skillService = SkillServiceImpl(this) { hudRef }
@@ -184,7 +190,25 @@ class WinterPlugin : JavaPlugin() {
         allySummonService.isSleepingInKotatsuProvider = { enemyId -> kotatsuTrapService.isEnemySleeping(enemyId) }
         combatService.kotatsuTrapService = kotatsuTrapService
         combatService.allySummonService = allySummonService
+        kotatsuTrapService.chunkTickets = chunkTickets
+        allySummonService.chunkTickets = chunkTickets
         temperatureService.extraHeatProvider = { loc -> kotatsuTrapService.getWarmthBonusAt(loc) }
+
+        snowVehicleService = SnowVehicleService(
+            plugin = this,
+            configProvider = configProvider,
+            garageAnchorProvider = { mapConfigManager.garageAnchor },
+            sessionProvider = { sessionRef },
+            mapStageService = mapStageService,
+            baseDefenseService = baseDefenseService,
+            temperatureService = temperatureService,
+            skillService = skillService,
+            hudService = hudService
+        )
+        temperatureService.extraPlayerResistanceProvider = { player ->
+            snowVehicleService.getWarmthBonusForPlayer(player.uniqueId)
+        }
+        snowVehicleService.chunkTickets = chunkTickets
 
         sessionImpl = SessionServiceImpl(
             plugin = this,
@@ -217,8 +241,12 @@ class WinterPlugin : JavaPlugin() {
             temperatureProvider = { temperatureService },
             skillProvider = { skillService },
             allySummonProvider = { allySummonService },
+            snowVehicleProvider = { snowVehicleService },
             setupValidator = { mapConfigManager.validate() }
         )
+        snowVehicleService.openCargoDialogCallback = { player, vehicleId ->
+            dialogService.openVehicleCargo(player, vehicleId)
+        }
         dialogStationController = DialogStationController(
             plugin = this,
             configProvider = configProvider,
@@ -244,6 +272,7 @@ class WinterPlugin : JavaPlugin() {
                 dialogStationController.spawnAll(world, sessionImpl.sessionId)
                 baseDefenseService.spawnRepairDepotInteraction(world)
                 sleepController.spawnFutonInteractions(world, sessionImpl.sessionId)
+                snowVehicleService.spawnGarageStation(world, sessionImpl.sessionId)
             }
         }
 
@@ -268,24 +297,42 @@ class WinterPlugin : JavaPlugin() {
             dialogStationController.spawnAll(world, sid)
             baseDefenseService.spawnRepairDepotInteraction(world)
             sleepController.spawnFutonInteractions(world, sid)
+            snowVehicleService.spawnGarageStation(world, sid)
         }
 
         sessionImpl.onSessionStarted = { startWorld, sid ->
             lobbyItemController.removeFromAllOnline()
+            // 前試合の大鍋の具材・完成品、料理/技術スキル Lv を持ち越さない
+            nabeStationService.resetAll()
+            skillService.resetAllSkills()
             nabeStationService.syncAnchorsAndRespawn(startWorld, sid)
             dialogStationController.spawnAll(startWorld, sid)
+            snowVehicleService.spawnGarageStation(startWorld, sid)
         }
         sessionImpl.onSessionStopped = {
             mochiLauncherHandler.resetAll()
             kotatsuTrapService.clearAll()
             allySummonService.clearAll()
+            snowVehicleService.clearAll()
             combatService.clearAllCombatEntities()
+            nabeStationService.resetAll()
             nabeStationService.despawnAll()
+            skillService.resetAllSkills()
             dialogStationController.despawnAll()
-            lobbyItemController.giveToAllOnline()
+            chunkTickets.releaseAll()
+            if (!disabling) {
+                // 前試合で作成したカスタム装備・武器・車両・設置キット等を整理してからロビーアイテムを配布
+                Bukkit.getOnlinePlayers().forEach { skillService.removeSessionItems(it) }
+                lobbyItemController.giveToAllOnline()
+            }
         }
         sessionImpl.onSessionEnded = {
+            // 敗北・クリア後は味方NPC・こたつ・車両も撤去し、試合外でのトースト継続を防ぐ
+            kotatsuTrapService.clearAll()
+            allySummonService.clearAll()
+            snowVehicleService.clearAll()
             combatService.clearAllCombatEntities()
+            chunkTickets.releaseAll()
         }
         sessionImpl.onLobbyStationsRespawn = { lobbyWorld, sid ->
             spawnAllBaseStations(lobbyWorld, sid)
@@ -326,12 +373,14 @@ class WinterPlugin : JavaPlugin() {
         serviceContainer.orderedServices().forEach { it.onEnable() }
         kotatsuTrapService.onEnable()
         allySummonService.onEnable()
+        snowVehicleService.onEnable()
         nabeStationService.onEnable()
         dialogStationController.onEnable()
         setupWandController.onEnable()
         resourcePackService.onEnable()
 
         server.pluginManager.registerEvents(displayFacade, this)
+        server.pluginManager.registerEvents(sessionImpl, this)
         server.pluginManager.registerEvents(baseDefenseImpl, this)
         server.pluginManager.registerEvents(sleepController, this)
         server.pluginManager.registerEvents(temperatureImpl, this)
@@ -341,6 +390,7 @@ class WinterPlugin : JavaPlugin() {
         server.pluginManager.registerEvents(combatService, this)
         server.pluginManager.registerEvents(kotatsuTrapService, this)
         server.pluginManager.registerEvents(allySummonService, this)
+        server.pluginManager.registerEvents(snowVehicleService, this)
         server.pluginManager.registerEvents(nabeStationService, this)
         server.pluginManager.registerEvents(dialogStationController, this)
         server.pluginManager.registerEvents(setupWandController, this)
@@ -365,7 +415,8 @@ class WinterPlugin : JavaPlugin() {
                 combatService,
                 resourcePackService,
                 kotatsuTrapService,
-                allySummonService
+                allySummonService,
+                snowVehicleService
             )
         }
 
@@ -387,15 +438,27 @@ class WinterPlugin : JavaPlugin() {
 
     override fun onDisable() {
         if (!::serviceContainer.isInitialized) return
+        disabling = true
+        // 1. 他サービスがまだ有効なうちにセッションを停止（ロビー用ステーションの再生成は行わない）
+        if (::sessionImpl.isInitialized) sessionImpl.shutdownForDisable()
+        // 2. 拡張サービスを停止
         if (::setupWandController.isInitialized) setupWandController.onDisable()
         if (::nabeStationService.isInitialized) nabeStationService.onDisable()
         if (::dialogStationController.isInitialized) dialogStationController.onDisable()
         if (::resourcePackService.isInitialized) resourcePackService.onDisable()
         if (::kotatsuTrapService.isInitialized) kotatsuTrapService.onDisable()
         if (::allySummonService.isInitialized) allySummonService.onDisable()
+        if (::snowVehicleService.isInitialized) snowVehicleService.onDisable()
+        if (::sleepController.isInitialized) sleepController.despawnFutonInteractions()
+        if (::baseDefenseImpl.isInitialized) baseDefenseImpl.despawnRepairDepot()
+        // 3. コアサービスを逆順停止した後、最後に残留エンティティを一括掃除
+        val ordered = serviceContainer.orderedServices()
+        for (i in ordered.lastIndex downTo 0) {
+            ordered[i].onDisable()
+        }
         serviceContainer.display.cleanupSessionEntities()
         serviceContainer.combat.despawnAllEnemies()
-        serviceContainer.orderedServices().asReversed().forEach { it.onDisable() }
+        if (::chunkTickets.isInitialized) chunkTickets.releaseAll()
         logger.info("FrozenJapanPvE disabled.")
     }
 }

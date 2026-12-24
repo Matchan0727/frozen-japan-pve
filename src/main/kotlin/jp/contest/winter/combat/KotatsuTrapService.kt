@@ -12,6 +12,7 @@ import jp.contest.winter.api.WinterService
 import jp.contest.winter.display.DefaultDisplayFacade
 import jp.contest.winter.display.KotatsuView
 import jp.contest.winter.skill.SkillServiceImpl
+import jp.contest.winter.world.ChunkTicketRegistry
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
 import org.bukkit.GameMode
@@ -55,6 +56,7 @@ class KotatsuTrapService(
     private val views = linkedMapOf<String, KotatsuView>()
     private var tickAccumulator: Long = 0L
     private var trapCounter: Int = 0
+    var chunkTickets: ChunkTicketRegistry? = null
 
     override fun onEnable() {
         mapStageService.registerBlackoutHook(
@@ -79,6 +81,7 @@ class KotatsuTrapService(
             state.seatAssignments.clear()
             state.cooldowns.clear()
             state.worldName = targetWorld.name
+            chunkTickets?.hold("kotatsu:$trapId", targetWorld, state.anchor.x, state.anchor.z, 2.0)
             views[trapId]?.spawn(targetWorld, sessionId, state)
         }
     }
@@ -152,6 +155,7 @@ class KotatsuTrapService(
 
         states[trapId] = state
         views[trapId] = view
+        chunkTickets?.hold("kotatsu:$trapId", targetBlock.world, anchor.x, anchor.z, 2.0)
         view.spawn(targetBlock.world, sessionId, state)
 
         if (player.gameMode != GameMode.CREATIVE) {
@@ -250,6 +254,7 @@ class KotatsuTrapService(
                 view?.playExpireEffects(world, state, destroyedByOni = false)
                 view?.despawn()
                 views.remove(trapId)
+                chunkTickets?.release("kotatsu:$trapId")
                 iterator.remove()
             } else {
                 view?.updateStatusIfDirty(state)
@@ -284,6 +289,8 @@ class KotatsuTrapService(
         val trapLoc = bestLoc ?: return false
 
         if (KotatsuTrapLogic.tryCaptureToSleep(trap, mob.uniqueId, type, bestDist)) {
+            // 伸びるお餅拘束が残っていると2tickゴム引き戻しと座席固定が競合するため解除する
+            displayFacade.removeStretchingMochi(mob.uniqueId)
             val slot = trap.seatAssignments[mob.uniqueId] ?: 0
             val (ox, oz) = KotatsuTrapLogic.computeSeatOffset(slot)
             val seatLoc = Location(world, trapLoc.x + ox, trapLoc.y, trapLoc.z + oz)
@@ -339,6 +346,7 @@ class KotatsuTrapService(
                 views[trapId]?.playExpireEffects(world, state, destroyedByOni = true)
                 views[trapId]?.despawn()
                 views.remove(trapId)
+                chunkTickets?.release("kotatsu:$trapId")
                 iterator.remove()
                 smashedAny = true
             }
@@ -403,6 +411,9 @@ class KotatsuTrapService(
             state.sleepingEnemies.clear()
             state.seatAssignments.clear()
             state.cooldowns.clear()
+        }
+        for (trapId in states.keys) {
+            chunkTickets?.release("kotatsu:$trapId")
         }
         views.values.forEach { it.despawn() }
         views.clear()

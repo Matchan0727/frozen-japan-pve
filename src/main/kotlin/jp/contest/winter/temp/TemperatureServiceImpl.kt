@@ -17,6 +17,7 @@ import jp.contest.winter.api.TemperatureService
 import jp.contest.winter.api.ThawSource
 import jp.contest.winter.api.ToastPriority
 import jp.contest.winter.world.BaseDefenseServiceImpl
+import jp.contest.winter.world.MapStageServiceImpl
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
 import org.bukkit.Color
@@ -38,6 +39,7 @@ import org.bukkit.event.entity.EntityDismountEvent
 import org.bukkit.event.player.PlayerInputEvent
 import org.bukkit.event.player.PlayerInteractEntityEvent
 import org.bukkit.event.player.PlayerItemConsumeEvent
+import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerMoveEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.inventory.EquipmentSlot
@@ -88,10 +90,16 @@ class TemperatureServiceImpl(
 
     private var debugTempOverride: Double? = null
     var extraHeatProvider: ((Location) -> Double)? = null
+    var extraPlayerResistanceProvider: ((Player) -> Double)? = null
     private var tickTask: BukkitTask? = null
     private var tickCounter: Long = 0L
 
     override fun onEnable() {
+        // ワールド間テレポート前に氷漬けシートへの騎乗を解除する（降車キャンセルで teleport が失敗するのを防ぐ）。
+        // frozenStates は保持したままなので、続く blackoutHook で新ワールド側の解凍／レスキューを行う。
+        (mapStageService as? MapStageServiceImpl)?.registerPreTeleportHook(PRE_TELEPORT_HOOK_ID) {
+            despawnAllFrozenEntities()
+        }
         mapStageService.registerBlackoutHook(
             id = "winter_temp_sync",
             priority = 50
@@ -103,6 +111,7 @@ class TemperatureServiceImpl(
 
     override fun onDisable() {
         stopTickScheduler()
+        (mapStageService as? MapStageServiceImpl)?.unregisterPreTeleportHook(PRE_TELEPORT_HOOK_ID)
         mapStageService.unregisterBlackoutHook("winter_temp_sync")
         despawnAllFrozenEntities()
     }
@@ -172,12 +181,15 @@ class TemperatureServiceImpl(
                 other.location.distanceSquared(player.location) <= radiusSq
         }
 
+        val vehicleBonus = extraPlayerResistanceProvider?.invoke(player) ?: 0.0
+
         return TemperatureLogic.calculateResistanceBreakdown(
             armorBonusC = armorBonus,
             foodBuffBonusC = buffBonus,
             foodBuffRemainingSeconds = buffRemainingSeconds,
             offhandBonusC = offhandBonus,
-            nearbyUnfrozenCount = nearbyUnfrozenCount
+            nearbyUnfrozenCount = nearbyUnfrozenCount,
+            vehicleBonusC = vehicleBonus
         )
     }
 
@@ -265,7 +277,7 @@ class TemperatureServiceImpl(
 
         return ColdDiagnosisSnapshot(
             ambientTempC = ambientNoHearth,
-            baseResistanceC = resistance.baseResistanceC + resistance.offhandBonusC + resistance.huddleBonusC,
+            baseResistanceC = resistance.baseResistanceC + resistance.offhandBonusC + resistance.huddleBonusC + resistance.vehicleBonusC,
             armorBonusC = resistance.armorBonusC,
             foodBuffBonusC = resistance.foodBuffBonusC,
             hearthProximityBonusC = hearthBonus,
@@ -714,6 +726,27 @@ class TemperatureServiceImpl(
         return runCatching { UUID.fromString(raw) }.getOrNull()
     }
 
+    /**
+     * 他の Interaction（軽トラの運転席等）と当たり判定が重なった場合に、
+     * クリック地点付近の氷漬けプレイヤーへの救出操作を優先する。
+     * @return 救出操作を実行した場合 true
+     */
+    fun tryRescueNear(helper: Player, location: Location, isRightClick: Boolean, radius: Double = 1.6): Boolean {
+        if (frozenStates.isEmpty()) return false
+        if (isFrozen(helper.uniqueId)) return false
+        val world = location.world ?: return false
+        val radiusSq = radius * radius
+        val target = frozenStates.keys
+            .asSequence()
+            .filter { it != helper.uniqueId }
+            .mapNotNull { Bukkit.getPlayer(it) }
+            .filter { it.world == world && it.location.distanceSquared(location) <= radiusSq }
+            .minByOrNull { it.location.distanceSquared(location) }
+            ?: return false
+        handleRescueInteraction(helper, target.uniqueId, isRightClick)
+        return true
+    }
+
     @EventHandler
     fun onPlayerInput(event: PlayerInputEvent) {
         val player = event.player
@@ -790,5 +823,31 @@ class TemperatureServiceImpl(
     @EventHandler
     fun onQuit(event: PlayerQuitEvent) {
         despawnFrozenVisuals(event.player.uniqueId)
+    }
+
+    /**
+     * 氷漬け中に切断したプレイヤーが再接続した場合、氷座席・氷塊・救助判定を再生成する。
+     * セッション外であれば状態ごと破棄して透明拘束を防ぐ。
+     * SessionServiceImpl のワールド合流テレポート後に生成するため 2tick 遅延させる。
+     */
+    @EventHandler
+    fun onJoin(event: PlayerJoinEvent) {
+        val playerId = event.player.uniqueId
+        if (!isFrozen(playerId)) return
+        val phase = sessionService.phase
+        if (phase != GamePhase.ACTIVE && phase != GamePhase.TRANSITIONING) {
+            resetPlayerState(playerId)
+            return
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, Runnable {
+            val player = Bukkit.getPlayer(playerId) ?: return@Runnable
+            val state = frozenStates[playerId] ?: return@Runnable
+            if (frozenEntities.containsKey(playerId)) return@Runnable
+            spawnFrozenVisuals(player, state)
+        }, 2L)
+    }
+
+    private companion object {
+        const val PRE_TELEPORT_HOOK_ID = "winter_temp_pre_tp"
     }
 }

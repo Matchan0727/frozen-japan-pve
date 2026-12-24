@@ -94,7 +94,7 @@ class TemperatureLogicTest {
     }
 
     @Test
-    fun `cold resistance breakdown sums armor, food buff, offhand, and capped huddle bonus`() {
+    fun `cold resistance breakdown sums armor, food buff, offhand, huddle, and vehicle bonus`() {
         val armor = ColdItemValues.armorResistance(ItemId.WINTER_COAT_T2)
         val offhand = ColdItemValues.offhandResistance(ItemId.ROASTED_SWEET_POTATO)
 
@@ -103,7 +103,8 @@ class TemperatureLogicTest {
             foodBuffBonusC = 7.5,
             foodBuffRemainingSeconds = 45,
             offhandBonusC = offhand,
-            nearbyUnfrozenCount = 5 // 上限6.0にキャップされる
+            nearbyUnfrozenCount = 5, // 上限6.0にキャップされる
+            vehicleBonusC = 9.0
         )
 
         assertEquals(5.0, breakdown.baseResistanceC, 0.001)
@@ -112,7 +113,8 @@ class TemperatureLogicTest {
         assertEquals(45, breakdown.foodBuffRemainingSeconds)
         assertEquals(5.0, breakdown.offhandBonusC, 0.001)
         assertEquals(6.0, breakdown.huddleBonusC, 0.001)
-        assertEquals(39.5, breakdown.totalResistanceC, 0.001)
+        assertEquals(9.0, breakdown.vehicleBonusC, 0.001)
+        assertEquals(48.5, breakdown.totalResistanceC, 0.001)
 
         assertTrue(ColdItemValues.isHotSoupForInstantThaw(ItemId.TONJIRU))
         assertFalse(ColdItemValues.isHotSoupForInstantThaw(ItemId.FIREWOOD))

@@ -38,7 +38,8 @@ object MapConfigCodec {
         yaml: YamlConfiguration,
         anchors: MapAnchorsConfig,
         dashboardAnchor: AnchorPoint?,
-        forceLoadChunkRadius: Int = 2
+        forceLoadChunkRadius: Int = 2,
+        garageAnchor: AnchorPoint? = null
     ) {
         yaml.set("worlds", null)
         SeasonStage.entries.forEach { stage ->
@@ -55,6 +56,11 @@ object MapConfigCodec {
             writeAnchor(yaml, "stations.base-dashboard", dashboardAnchor)
         } else {
             yaml.set("stations.base-dashboard", null)
+        }
+        if (garageAnchor != null) {
+            writeAnchor(yaml, "stations.garage", garageAnchor)
+        } else {
+            yaml.set("stations.garage", null)
         }
         yaml.set("stations.nabe-pots", anchors.nabePots.map(::stationToMap))
         yaml.set("stations.gate-thermometers", anchors.gateThermometers.map(::stationToMap))
@@ -76,6 +82,17 @@ object MapConfigCodec {
 
     fun readDashboardAnchor(yaml: YamlConfiguration): AnchorPoint? {
         val sec = yaml.getConfigurationSection("stations.base-dashboard") ?: return null
+        return AnchorPoint(
+            x = sec.getDouble("x", 0.0),
+            y = sec.getDouble("y", 65.0),
+            z = sec.getDouble("z", 0.0),
+            yaw = sec.getDouble("yaw", 0.0).toFloat(),
+            pitch = sec.getDouble("pitch", 0.0).toFloat()
+        )
+    }
+
+    fun readGarageAnchor(yaml: YamlConfiguration): AnchorPoint? {
+        val sec = yaml.getConfigurationSection("stations.garage") ?: return null
         return AnchorPoint(
             x = sec.getDouble("x", 0.0),
             y = sec.getDouble("y", 65.0),

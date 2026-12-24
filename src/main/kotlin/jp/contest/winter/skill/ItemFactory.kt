@@ -54,6 +54,7 @@ object ItemFactory {
             ItemId.KOTATSU_TRAP -> "<red><bold>"
             ItemId.KARAKURI_SNOWMAN_KIT -> "<aqua><bold>"
             ItemId.RESCUE_DOG_WHISTLE -> "<gold><bold>"
+            ItemId.SNOW_VEHICLE -> "<aqua><bold>"
         }
 
         val closeTag = if (nameColor.contains("<bold>")) "</bold></${nameColor.substringAfter('<').substringBefore('>')}>" else "</${nameColor.substringAfter('<').substringBefore('>')}>"
@@ -139,6 +140,9 @@ object ItemFactory {
                 stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
             }
             ItemId.RESCUE_DOG_WHISTLE -> {
+                stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
+            }
+            ItemId.SNOW_VEHICLE -> {
                 stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
             }
             else -> Unit
@@ -283,6 +287,12 @@ object ItemFactory {
                 "<gold>右クリックで町内会の救助犬を召喚（同時上限 1体）</gold>",
                 "<gray>氷漬け救助 → ドロップ資材回収 → 索敵吠え(発光)</gray>",
                 "<yellow>温かい料理・飲み物を右クリックで差し入れて延長可</yellow>"
+            )
+            ItemId.SNOW_VEHICLE -> listOf(
+                "<aqua>地面を右クリックで雪上軽トラを召喚（同時上限 2台）</aqua>",
+                "<gray>運転席右クリックで乗車 / WASD運転・Spaceブレーキ・Sneak降車</gray>",
+                "<yellow>乗車中は車内防寒ボーナス (+9℃) ＆ 除雪バンパー突撃判定</yellow>",
+                "<green>荷台右クリックで倉庫Dialog（一括積載・取り出し・拠点直接納品）</green>"
             )
         }
         return if (qualityTier > 1 && itemId.category == jp.contest.winter.api.ItemCategory.FOOD) {

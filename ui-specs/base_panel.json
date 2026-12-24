@@ -1,0 +1,111 @@
+{
+  "namespace": "winter",
+  "screen_id": "base_panel",
+  "pua_start": 57344,
+  "output": {
+    "resource_pack_dir": "resourcepack",
+    "preview_dir": "ui-specs/previews"
+  },
+  "kotlin": {
+    "package": "com.example.ui.generated",
+    "output_dir": "src/main/kotlin/com/example/ui/generated"
+  },
+  "canvas": {
+    "width": 320,
+    "height": 176,
+    "texture_scale": 2,
+    "corner_radius": 8,
+    "top_ascent": 12
+  },
+  "theme": {
+    "panel_bg_top": "#162138F2",
+    "panel_bg_bottom": "#0D1426F6",
+    "border_primary": "#C99648FF",
+    "border_secondary": "#546380AA",
+    "card_bg": "#1B2842D8",
+    "card_border": "#485C7ECC",
+    "corner_ornaments": true
+  },
+  "header": {
+    "width": 170,
+    "height": 20,
+    "y": 4,
+    "bg": "#4A1E18EE",
+    "sample_title": "【拠点管理盤】山麓の町"
+  },
+  "cards": [
+    {
+      "id": "hearth",
+      "x": 14,
+      "y": 32,
+      "width": 142,
+      "height": 64,
+      "sample_label": "大囲炉裏HP",
+      "sample_value": "840 / 1000",
+      "sample_sub": "状態: 安定"
+    },
+    {
+      "id": "temp",
+      "x": 164,
+      "y": 32,
+      "width": 142,
+      "height": 64,
+      "sample_label": "外気温",
+      "sample_value": "-18℃",
+      "sample_sub": "第2節【正月】残り 03:42"
+    },
+    {
+      "id": "materials",
+      "x": 14,
+      "y": 102,
+      "width": 142,
+      "height": 64,
+      "sample_label": "修復資材",
+      "sample_value": "24 / 50",
+      "sample_sub": "破損 2箇所・自動修復中"
+    },
+    {
+      "id": "sleep",
+      "x": 164,
+      "y": 102,
+      "width": 142,
+      "height": 64,
+      "sample_label": "就寝状況",
+      "sample_value": "2 / 4人",
+      "sample_sub": "全員就寝で次節へ進行"
+    }
+  ],
+  "gauges": [
+    {
+      "id": "hearth_hp",
+      "width": 124,
+      "height": 8,
+      "steps": 20,
+      "segments": 20,
+      "fill_start": "#E64A2EFF",
+      "fill_end": "#F5A623FF"
+    },
+    {
+      "id": "materials",
+      "width": 124,
+      "height": 8,
+      "steps": 20,
+      "segments": 20,
+      "fill_start": "#B88A3CFF",
+      "fill_end": "#E2BE68FF"
+    }
+  ],
+  "big_font": {
+    "chars": "0123456789-/.%℃+",
+    "height": 16,
+    "ascent": 14,
+    "color": "#FFFFFF"
+  },
+  "button_style": {
+    "override_vanilla_widgets": true,
+    "bg": "#1B263EE8",
+    "border": "#C99648FF",
+    "hover_bg": "#273758F5",
+    "hover_border": "#F0C978FF"
+  }
+}

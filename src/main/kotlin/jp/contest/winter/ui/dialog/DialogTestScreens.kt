@@ -8,11 +8,9 @@ import io.papermc.paper.registry.data.dialog.action.DialogAction
 import io.papermc.paper.registry.data.dialog.body.DialogBody
 import io.papermc.paper.registry.data.dialog.input.DialogInput
 import io.papermc.paper.registry.data.dialog.type.DialogType
-import net.kyori.adventure.text.event.ClickCallback
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Material
 import org.bukkit.inventory.ItemStack
-import java.time.Duration
 
 object DialogTestScreens {
 
@@ -23,11 +21,6 @@ object DialogTestScreens {
      * タイトル + MiniMessage本文 + ActionButton 2つ（クリック時にチャットへ反応を返すコールバック付き）
      */
     fun createBasicDialog(): Dialog {
-        val options = ClickCallback.Options.builder()
-            .uses(1)
-            .lifetime(Duration.ofMinutes(5))
-            .build()
-
         val buttonA = ActionButton.builder(mm.deserialize("<gold>標準モード</gold>"))
             .tooltip(mm.deserialize("<gray>クリックしてチャットへ通知</gray>"))
             .width(140)
@@ -36,7 +29,7 @@ object DialogTestScreens {
                     { _, audience ->
                         audience.sendMessage(mm.deserialize("<green>[DialogTest]</green> 「標準モード」が選択されました。"))
                     },
-                    options
+                    DialogLayout.freshOptions()
                 )
             )
             .build()
@@ -49,7 +42,7 @@ object DialogTestScreens {
                     { _, audience ->
                         audience.sendMessage(mm.deserialize("<aqua>[DialogTest]</aqua> 「サクッとモード」が選択されました。"))
                     },
-                    options
+                    DialogLayout.freshOptions()
                 )
             )
             .build()
@@ -91,11 +84,6 @@ object DialogTestScreens {
      * スライダー入力（NumberRangeDialogInput）+ 確定ボタン（入力値をチャットへ表示）
      */
     fun createInputDialog(): Dialog {
-        val options = ClickCallback.Options.builder()
-            .uses(1)
-            .lifetime(Duration.ofMinutes(5))
-            .build()
-
         val timeSlider = DialogInput.numberRange(
             "prep_minutes",
             mm.deserialize("<yellow>準備時間（分）</yellow>"),
@@ -118,7 +106,7 @@ object DialogTestScreens {
                             mm.deserialize("<green>[DialogTest]</green> 入力された準備時間: <yellow>${value ?: "取得失敗"}</yellow> 分")
                         )
                     },
-                    options
+                    DialogLayout.freshOptions()
                 )
             )
             .build()

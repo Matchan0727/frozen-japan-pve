@@ -146,3 +146,13 @@ tech-recipes:
       FIREWOOD: 2
       SCRAP: 2
       SNOW_VEGETABLE: 2
+
+  - id: snow_vehicle
+    result-item: SNOW_VEHICLE
+    result-amount: 1
+    required-level: 2
+    exp-reward: 75
+    description: "橋・市街地を高速探索できる雪上軽トラ（車内防寒+9℃・荷台倉庫・除雪バンパー / 同時上限2台）"
+    ingredients:
+      FIREWOOD: 3
+      SCRAP: 5

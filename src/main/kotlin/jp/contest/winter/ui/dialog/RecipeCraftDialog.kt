@@ -6,12 +6,15 @@ import io.papermc.paper.registry.data.dialog.DialogBase
 import io.papermc.paper.registry.data.dialog.action.DialogAction
 import io.papermc.paper.registry.data.dialog.body.DialogBody
 import io.papermc.paper.registry.data.dialog.type.DialogType
+import jp.contest.winter.api.GamePhase
+import jp.contest.winter.api.SessionService
 import jp.contest.winter.api.SkillId
 import jp.contest.winter.api.TemperatureService
 import jp.contest.winter.skill.CraftCheckResult
 import jp.contest.winter.skill.CraftingLogic
 import jp.contest.winter.skill.SkillServiceImpl
 import net.kyori.adventure.text.minimessage.MiniMessage
+import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 
 /**
@@ -22,6 +25,7 @@ object RecipeCraftDialog {
 
     fun create(
         player: Player,
+        session: SessionService,
         skill: SkillServiceImpl,
         temperature: TemperatureService,
         onReopen: (Player) -> Unit,
@@ -41,12 +45,22 @@ object RecipeCraftDialog {
             )
         )
 
-        // 料理レシピ（大鍋用）
-        bodies.add(DialogBody.plainMessage(mm.deserialize("<yellow><bold>― 料理レシピ（大鍋） ―</bold></yellow>")))
+        // 料理レシピ（大鍋用：チーム内最大料理Lvで解放判定）
+        val teamCookLevel = maxOf(
+            cookProg.level,
+            session.getParticipants()
+                .filter { Bukkit.getPlayer(it) != null }
+                .maxOfOrNull { skill.getSkillLevel(it, SkillId.COOKING) } ?: 1
+        )
+        bodies.add(
+            DialogBody.plainMessage(
+                mm.deserialize("<yellow><bold>― 料理レシピ（大鍋・チーム最大料理Lv.${teamCookLevel}） ―</bold></yellow>")
+            )
+        )
         for (ext in skill.getExtendedRecipes(SkillId.COOKING)) {
             val r = ext.entry
             val ingText = r.ingredients.entries.joinToString(" + ") { (id, cnt) -> "${id.displayName}×$cnt" }
-            val unlocked = cookProg.level >= r.requiredLevel
+            val unlocked = teamCookLevel >= r.requiredLevel
             val lockTag = if (unlocked) "<green>[解放済]</green>" else "<gray>[要Lv.${r.requiredLevel}]</gray>"
             val preview = skill.createItem(r.resultItem, r.resultAmount)
             bodies.add(
@@ -108,6 +122,10 @@ object RecipeCraftDialog {
                         DialogAction.customClick(
                             { _, audience ->
                                 val p = audience as? Player ?: return@customClick
+                                if (session.phase != GamePhase.ACTIVE) {
+                                    p.sendMessage(mm.deserialize("<gray>試合中のみクラフトできます。</gray>"))
+                                    return@customClick
+                                }
                                 if (temperature.isFrozen(p.uniqueId)) {
                                     p.sendMessage(mm.deserialize("<aqua>氷漬け中のためクラフトできません。</aqua>"))
                                     return@customClick

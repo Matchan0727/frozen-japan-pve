@@ -101,6 +101,11 @@ class KarakuriSnowmanView(
     private var textDisplayId: UUID? = null
     private var textDisplayRef: TextDisplay? = null
     private var lastRenderedKey: String = ""
+    private var lastSyncWorldName: String = ""
+    private var lastSyncX: Double = Double.NaN
+    private var lastSyncY: Double = Double.NaN
+    private var lastSyncZ: Double = Double.NaN
+    private var lastSyncYaw: Float = Float.NaN
     private var gearSpinRad: Float = 0f
 
     override fun spawn(world: World, sessionId: String, state: AllyState) {
@@ -308,6 +313,11 @@ class RescueDogView(
     private var textDisplayId: UUID? = null
     private var textDisplayRef: TextDisplay? = null
     private var lastRenderedKey: String = ""
+    private var lastSyncWorldName: String = ""
+    private var lastSyncX: Double = Double.NaN
+    private var lastSyncY: Double = Double.NaN
+    private var lastSyncZ: Double = Double.NaN
+    private var lastSyncYaw: Float = Float.NaN
 
     override fun spawn(world: World, sessionId: String, state: AllyState) {
         despawn()
@@ -413,6 +423,27 @@ class RescueDogView(
         if (!wolf.isValid || wolf.isDead) return
 
         val loc = wolf.location
+        val worldName = loc.world?.name.orEmpty()
+        val dx = loc.x - lastSyncX
+        val dy = loc.y - lastSyncY
+        val dz = loc.z - lastSyncZ
+        var dyaw = loc.yaw - lastSyncYaw
+        if (dyaw > 180f) dyaw -= 360f
+        if (dyaw < -180f) dyaw += 360f
+        if (
+            worldName == lastSyncWorldName &&
+            !lastSyncX.isNaN() &&
+            (dx * dx + dy * dy + dz * dz) <= 1.0e-4 &&
+            kotlin.math.abs(dyaw) < 0.5f
+        ) {
+            return
+        }
+        lastSyncWorldName = worldName
+        lastSyncX = loc.x
+        lastSyncY = loc.y
+        lastSyncZ = loc.z
+        lastSyncYaw = loc.yaw
+
         val origin = Location(loc.world, loc.x, loc.y, loc.z, 0f, 0f)
         val barrel = barrelRef?.takeIf { it.isValid }
             ?: barrelId?.let { Bukkit.getEntity(it) as? BlockDisplay }
@@ -474,6 +505,11 @@ class RescueDogView(
         barrelId = null
         strapId = null
         wolfId = null
+        lastSyncWorldName = ""
+        lastSyncX = Double.NaN
+        lastSyncY = Double.NaN
+        lastSyncZ = Double.NaN
+        lastSyncYaw = Float.NaN
         for (id in entityIds) {
             Bukkit.getEntity(id)?.remove()
         }

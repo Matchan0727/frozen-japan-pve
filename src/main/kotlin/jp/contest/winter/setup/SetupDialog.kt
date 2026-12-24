@@ -152,6 +152,12 @@ class SetupDialog(
                 notifySaved(p, "拠点管理盤", loc)
                 openStations(p)
             },
+            btn("<aqua>拠点車庫 (Garage)</aqua> ${fmt(configManager.garageAnchor)}", "<gray>雪上軽トラの召喚・駐車車庫を設定</gray>") { p ->
+                val loc = resolveTargetAnchor(p)
+                configManager.setGarage(loc, p.world)
+                notifySaved(p, "拠点車庫", loc)
+                openStations(p)
+            },
             btn("<aqua>ゲート温度計</aqua> ${fmt(thermo)}", "<gray>耐寒診断 Interaction を配置</gray>") { p ->
                 val loc = resolveTargetAnchor(p)
                 configManager.setThermometer(loc, p.world)

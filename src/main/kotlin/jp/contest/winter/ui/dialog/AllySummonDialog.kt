@@ -6,6 +6,8 @@ import io.papermc.paper.registry.data.dialog.DialogBase
 import io.papermc.paper.registry.data.dialog.action.DialogAction
 import io.papermc.paper.registry.data.dialog.body.DialogBody
 import io.papermc.paper.registry.data.dialog.type.DialogType
+import jp.contest.winter.api.GamePhase
+import jp.contest.winter.api.SessionService
 import jp.contest.winter.combat.AllySummonBalance
 import jp.contest.winter.combat.AllySummonService
 import jp.contest.winter.combat.AllyType
@@ -22,6 +24,7 @@ object AllySummonDialog {
 
     fun create(
         player: Player,
+        session: SessionService,
         allySummon: AllySummonService,
         skill: SkillServiceImpl,
         onReopen: (Player) -> Unit,
@@ -103,6 +106,10 @@ object AllySummonDialog {
                 DialogAction.customClick(
                     { _, audience ->
                         val p = audience as? Player ?: return@customClick
+                        if (session.phase != GamePhase.ACTIVE) {
+                            p.sendMessage(mm.deserialize("<gray>試合中のみ操作できます。</gray>"))
+                            return@customClick
+                        }
                         allySummon.trySummonWithMaterials(p, AllyType.SNOWMAN, p.location)
                         onReopen(p)
                     },
@@ -118,6 +125,10 @@ object AllySummonDialog {
                 DialogAction.customClick(
                     { _, audience ->
                         val p = audience as? Player ?: return@customClick
+                        if (session.phase != GamePhase.ACTIVE) {
+                            p.sendMessage(mm.deserialize("<gray>試合中のみ操作できます。</gray>"))
+                            return@customClick
+                        }
                         allySummon.tryCreateKitWithMaterials(p, AllyType.SNOWMAN)
                         onReopen(p)
                     },
@@ -133,6 +144,10 @@ object AllySummonDialog {
                 DialogAction.customClick(
                     { _, audience ->
                         val p = audience as? Player ?: return@customClick
+                        if (session.phase != GamePhase.ACTIVE) {
+                            p.sendMessage(mm.deserialize("<gray>試合中のみ操作できます。</gray>"))
+                            return@customClick
+                        }
                         allySummon.trySummonWithMaterials(p, AllyType.DOG, p.location)
                         onReopen(p)
                     },

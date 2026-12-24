@@ -137,8 +137,8 @@ class SkillServiceImpl(
             extendedRecipes.filter { it.entry.requiredSkill == skillId }
         }
 
-    fun matchCookingRecipe(slots: List<ItemId>): ExtendedRecipeEntry? =
-        RecipeMatcher.matchCookingRecipe(slots, extendedRecipes)
+    fun matchCookingRecipe(slots: List<ItemId>, availableCookingLevel: Int = Int.MAX_VALUE): ExtendedRecipeEntry? =
+        RecipeMatcher.matchCookingRecipe(slots, extendedRecipes, availableCookingLevel)
 
     /**
      * 鍋に投入可能な食材 ItemId を解決する（カスタムアイテム＋バニラ代用品対応）。
@@ -176,6 +176,30 @@ class SkillServiceImpl(
             }
         }
         return total
+    }
+
+    /**
+     * 試合で入手・作成したプラグイン製カスタムアイテム（ItemId PDC 付き）を所持品・防具・オフハンドから一括削除する。
+     * ロビーメニューアイテムや設営ワンド等の ItemId を持たない管理用アイテムは残す。
+     * @return 削除したスタック数
+     */
+    fun removeSessionItems(player: Player): Int {
+        val inv = player.inventory
+        var removed = 0
+        for (slot in 0 until inv.size) {
+            val stack = inv.getItem(slot) ?: continue
+            if (stack.type.isAir) continue
+            if (identifyItem(stack) != null) {
+                inv.setItem(slot, null)
+                removed++
+            }
+        }
+        val cursor = player.itemOnCursor
+        if (!cursor.type.isAir && identifyItem(cursor) != null) {
+            player.setItemOnCursor(null)
+            removed++
+        }
+        return removed
     }
 
     fun consumeItem(player: Player, itemId: ItemId, amount: Int): Boolean {
@@ -368,6 +392,18 @@ class SkillServiceImpl(
                         "氷漬け救助・資材回収・索敵吠えを行う救助犬を召喚（同時上限1体）"
                     ),
                     55
+                ),
+                ExtendedRecipeEntry(
+                    RecipeEntry(
+                        "snow_vehicle",
+                        ItemId.SNOW_VEHICLE,
+                        1,
+                        SkillId.TECH,
+                        2,
+                        mapOf(ItemId.FIREWOOD to 3, ItemId.SCRAP to 5),
+                        "橋・市街地を高速探索できる雪上軽トラ（車内防寒+9℃・荷台倉庫・除雪バンパー / 同時上限2台）"
+                    ),
+                    75
                 )
             )
         )

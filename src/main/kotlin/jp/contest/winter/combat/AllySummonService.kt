@@ -20,6 +20,7 @@ import jp.contest.winter.skill.ItemFactory
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.temp.TemperatureServiceImpl
 import jp.contest.winter.world.BaseDefenseServiceImpl
+import jp.contest.winter.world.ChunkTicketRegistry
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
 import org.bukkit.GameMode
@@ -79,6 +80,7 @@ class AllySummonService(
     private var allyCounter: Int = 0
 
     var isSleepingInKotatsuProvider: (UUID) -> Boolean = { false }
+    var chunkTickets: ChunkTicketRegistry? = null
 
     override fun onEnable() {
         displayFacade.twoTickFollowerHook = { syncTwoTickFollowers() }
@@ -108,6 +110,7 @@ class AllySummonService(
                 state.anchor = AnchorPoint(loc.x, loc.y, loc.z, loc.yaw, 0f)
             }
             state.worldName = targetWorld.name
+            chunkTickets?.hold("ally:$allyId", targetWorld, state.anchor.x, state.anchor.z, 2.0)
             view?.spawn(targetWorld, sessionId, state)
         }
     }
@@ -147,6 +150,7 @@ class AllySummonService(
 
         states[allyId] = state
         views[allyId] = view
+        chunkTickets?.hold("ally:$allyId", world, anchor.x, anchor.z, 2.0)
         view.spawn(world, sessionProvider().sessionId, state)
 
         val fxLoc = safeLoc.clone().add(0.0, 0.8, 0.0)
@@ -256,6 +260,9 @@ class AllySummonService(
 
     fun clearAll(): Int {
         val count = states.size
+        for (allyId in states.keys) {
+            chunkTickets?.release("ally:$allyId")
+        }
         views.values.forEach { it.despawn() }
         views.clear()
         states.clear()
@@ -274,8 +281,12 @@ class AllySummonService(
 
     /**
      * CombatServiceImpl の 10tick 共有スケジューラから呼び出される味方更新処理。
+     * [sharedEnemies] が渡された場合は world.livingEntities の再走査を省略して共有スナップショットを使う。
      */
-    fun tickAllies(deltaTicks: Long = CombatBalance.AI_TICK_INTERVAL) {
+    fun tickAllies(
+        deltaTicks: Long = CombatBalance.AI_TICK_INTERVAL,
+        sharedEnemies: List<LivingEntity>? = null
+    ) {
         if (states.isEmpty()) return
         val stage = sessionProvider().currentStage
         var countsChanged = false
@@ -296,6 +307,7 @@ class AllySummonService(
                 world.playSound(loc, Sound.BLOCK_SNOW_BREAK, 0.9f, 0.9f)
                 view?.despawn()
                 views.remove(allyId)
+                chunkTickets?.release("ally:$allyId")
                 iterator.remove()
                 countsChanged = true
 
@@ -314,13 +326,13 @@ class AllySummonService(
                 AllyType.SNOWMAN -> {
                     val snowmanView = view as? KarakuriSnowmanView
                     if (snowmanView != null) {
-                        tickKarakuriSnowman(state, snowmanView, world, deltaTicks)
+                        tickKarakuriSnowman(state, snowmanView, world, deltaTicks, sharedEnemies)
                     }
                 }
                 AllyType.DOG -> {
                     val dogView = view as? RescueDogView
                     if (dogView != null) {
-                        tickRescueDog(state, dogView, world, deltaTicks)
+                        tickRescueDog(state, dogView, world, deltaTicks, sharedEnemies)
                     }
                 }
             }
@@ -337,7 +349,8 @@ class AllySummonService(
         state: AllyState,
         view: KarakuriSnowmanView,
         world: World,
-        deltaTicks: Long
+        deltaTicks: Long,
+        sharedEnemies: List<LivingEntity>?
     ) {
         state.fireCooldownTicks -= deltaTicks
         if (state.fireCooldownTicks > 0L) return
@@ -347,8 +360,9 @@ class AllySummonService(
         val entityMap = mutableMapOf<UUID, LivingEntity>()
         val candidates = mutableListOf<SnowmanTargetCandidate>()
 
-        for (entity in world.livingEntities) {
-            if (entity.isDead) continue
+        val scanList = sharedEnemies ?: world.livingEntities
+        for (entity in scanList) {
+            if (entity.isDead || entity.world != world) continue
             val enemyType = resolveEnemyType(entity) ?: continue
             val distToTurret = entity.location.distance(turretLoc)
             if (distToTurret > AllySummonBalance.SNOWMAN_RANGE) continue
@@ -420,7 +434,8 @@ class AllySummonService(
         state: AllyState,
         view: RescueDogView,
         world: World,
-        deltaTicks: Long
+        deltaTicks: Long,
+        sharedEnemies: List<LivingEntity>?
     ) {
         val wolf = view.getBaseEntity() as? Wolf ?: return
         if (!wolf.isValid || wolf.isDead) return
@@ -429,6 +444,7 @@ class AllySummonService(
         }
         val dogLoc = wolf.location
         state.anchor = AnchorPoint(dogLoc.x, dogLoc.y, dogLoc.z, dogLoc.yaw, 0f)
+        chunkTickets?.hold("ally:${state.allyId}", world, dogLoc.x, dogLoc.z, 2.0)
         state.barkCooldownTicks = (state.barkCooldownTicks - deltaTicks).coerceAtLeast(0L)
 
         // 1. 氷漬け味方候補
@@ -468,8 +484,10 @@ class AllySummonService(
 
         // 3. 周囲 20m 以内の敵
         val scoutSq = AllySummonBalance.DOG_SCOUT_RADIUS * AllySummonBalance.DOG_SCOUT_RADIUS
-        val nearbyEnemies = world.livingEntities.filter { entity ->
+        val scanList = sharedEnemies ?: world.livingEntities
+        val nearbyEnemies = scanList.filter { entity ->
             !entity.isDead &&
+                entity.world == world &&
                 resolveEnemyType(entity) != null &&
                 entity.location.distanceSquared(dogLoc) <= scoutSq
         }
