@@ -66,6 +66,8 @@ object ItemFactory {
         val loreLines = buildLore(itemId, safeTier).map { mm.deserialize("<!italic>$it") }
         stack.setData(DataComponentTypes.LORE, ItemLore.lore(loreLines))
 
+        ItemLooks.apply(stack, itemId.key)
+
         when (itemId) {
             ItemId.ROASTED_SWEET_POTATO -> {
                 stack.setData(
@@ -116,31 +118,18 @@ object ItemFactory {
                     DataComponentTypes.CONSUMABLE,
                     Consumable.consumable().consumeSeconds(1.6f).animation(ItemUseAnimation.EAT).build()
                 )
-                stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
             }
             ItemId.WINTER_COAT_T1 -> {
                 stack.setData(DataComponentTypes.DYED_COLOR, DyedItemColor.dyedItemColor(Color.fromRGB(0x2B4C7E)))
                 stack.setData(DataComponentTypes.UNBREAKABLE)
+                ItemLooks.applyWornAsset(stack, "coat_t1")
             }
             ItemId.WINTER_COAT_T2 -> {
                 stack.setData(DataComponentTypes.UNBREAKABLE)
-                stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
-            }
-            ItemId.ROASTED_MOCHI -> {
-                stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
+                ItemLooks.applyWornAsset(stack, "coat_t2")
             }
             ItemId.MOCHI_LAUNCHER -> {
                 stack.setData(DataComponentTypes.UNBREAKABLE)
-                stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
-            }
-            ItemId.KOTATSU_TRAP -> {
-                stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
-            }
-            ItemId.KARAKURI_SNOWMAN_KIT -> {
-                stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
-            }
-            ItemId.RESCUE_DOG_WHISTLE -> {
-                stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
             }
             ItemId.SNOW_VEHICLE -> {
                 stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
@@ -169,6 +158,7 @@ object ItemFactory {
         val safeTier = qualityTier.coerceIn(1, 3)
         val stack = ItemStack.of(Material.SUSPICIOUS_STEW)
         stack.amount = amount.coerceIn(1, 64)
+        ItemLooks.apply(stack, "yaminabe")
         stack.setData(
             DataComponentTypes.CUSTOM_NAME,
             mm.deserialize("<!italic><dark_purple>温かい闇鍋</dark_purple>")

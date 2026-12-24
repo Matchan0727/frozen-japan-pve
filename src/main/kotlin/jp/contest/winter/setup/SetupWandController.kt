@@ -11,6 +11,7 @@ import org.bukkit.Bukkit
 import org.bukkit.Color
 import org.bukkit.Location
 import org.bukkit.NamespacedKey
+import jp.contest.winter.skill.ItemLooks
 import org.bukkit.Material
 import org.bukkit.Particle
 import org.bukkit.Sound
@@ -76,7 +77,7 @@ class SetupWandController(
                 )
             )
         )
-        wand.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
+        ItemLooks.apply(wand, "setup_wand")
         wand.editPersistentDataContainer { pdc ->
             pdc.set(wandKey, PersistentDataType.BYTE, 1.toByte())
         }

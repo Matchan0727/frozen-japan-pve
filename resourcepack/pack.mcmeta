@@ -1,7 +1,6 @@
 {
   "pack": {
-    "pack_format": 64,
-    "min_format": [64, 0],
+    "min_format": [97, 1],
     "max_format": [99, 0],
     "description": "極寒ニッポン防衛記（FrozenJapanPvE）カスタムUIリソースパック"
   }

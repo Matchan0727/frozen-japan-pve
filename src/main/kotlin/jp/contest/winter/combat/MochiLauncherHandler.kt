@@ -10,6 +10,7 @@ import jp.contest.winter.api.WeaponHandler
 import jp.contest.winter.api.WeaponHudState
 import jp.contest.winter.api.WeaponRegistry
 import jp.contest.winter.display.DefaultDisplayFacade
+import jp.contest.winter.skill.ItemFactory
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.ui.hud.HudServiceImpl
 import net.kyori.adventure.text.minimessage.MiniMessage
@@ -115,9 +116,7 @@ class MochiLauncherHandler(
 
         val dir = player.eyeLocation.direction.normalize().multiply(CombatBalance.MOCHI_PROJECTILE_SPEED)
         val snowball = player.launchProjectile(Snowball::class.java, dir)
-        snowball.item = ItemStack.of(
-            if (ammoType == MochiAmmoType.ROASTED) Material.MAGMA_CREAM else Material.SNOWBALL
-        )
+        snowball.item = ItemFactory.createItem(ammoType.itemId)
         snowball.persistentDataContainer.set(
             PdcKeys.SESSION_ID,
             PersistentDataType.STRING,

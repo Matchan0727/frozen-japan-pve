@@ -1,0 +1,19 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "cases": [
+      {
+        "when": "winter:roasted_mochi",
+        "model": {
+          "type": "minecraft:model",
+          "model": "winter:item/roasted_mochi"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "minecraft:item/magma_cream"
+    }
+  }
+}

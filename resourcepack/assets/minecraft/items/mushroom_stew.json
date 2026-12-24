@@ -1,0 +1,19 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "cases": [
+      {
+        "when": "winter:tonjiru",
+        "model": {
+          "type": "minecraft:model",
+          "model": "winter:item/tonjiru"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "minecraft:item/mushroom_stew"
+    }
+  }
+}

@@ -10,6 +10,7 @@ import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.NamespacedKey
+import jp.contest.winter.skill.ItemLooks
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
@@ -46,7 +47,7 @@ class LobbyItemController(
                 )
             )
         )
-        stack.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true)
+        ItemLooks.apply(stack, "lobby_menu")
         stack.editPersistentDataContainer { pdc ->
             pdc.set(lobbyItemKey, PersistentDataType.BYTE, 1.toByte())
         }
