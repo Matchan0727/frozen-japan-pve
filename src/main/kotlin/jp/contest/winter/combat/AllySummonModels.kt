@@ -102,7 +102,8 @@ data class AllyState(
     val maxWarmthTicks: Double = type.maxWarmthSeconds * 20.0,
     var fireCooldownTicks: Long = 20L,
     var barkCooldownTicks: Long = 40L,
-    var patrolIndex: Int = 0
+    var patrolIndex: Int = 0,
+    val summonerId: UUID? = null
 ) {
     fun remainingSeconds(): Int = ceil(warmthTicks / 20.0).toInt().coerceAtLeast(0)
 

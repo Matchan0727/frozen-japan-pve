@@ -1,5 +1,7 @@
 package jp.contest.winter.temp
 
+import jp.contest.winter.core.SessionStatsTracker
+
 import jp.contest.winter.api.BaseDefenseService
 import jp.contest.winter.api.ColdDiagnosisSnapshot
 import jp.contest.winter.api.DangerLevel
@@ -78,6 +80,7 @@ class TemperatureServiceImpl(
     )
 
     private val mm = MiniMessage.miniMessage()
+    internal var stats: SessionStatsTracker? = null
     private val frozenTargetKey = NamespacedKey(PdcKeys.NAMESPACE, "frozen_target_uuid")
 
     private val bodyTemperatures = mutableMapOf<UUID, Double>()
@@ -342,7 +345,13 @@ class TemperatureServiceImpl(
     fun addThawProgress(targetId: UUID, amount: Double, source: ThawSource, helper: Player? = null): Boolean =
         contributeThaw(targetId, amount, source, helper)
 
-    override fun contributeThaw(targetId: UUID, amount: Double, source: ThawSource, helper: Player?): Boolean {
+    override fun contributeThaw(targetId: UUID, amount: Double, source: ThawSource, helper: Player?): Boolean =
+        contributeThaw(targetId, amount, source, helper, helper?.uniqueId)
+
+    internal fun contributeDogThaw(targetId: UUID, amount: Double, summonerId: UUID?): Boolean =
+        contributeThaw(targetId, amount, ThawSource.ALLY_DOG, null, summonerId)
+
+    private fun contributeThaw(targetId: UUID, amount: Double, source: ThawSource, helper: Player?, contributor: UUID?): Boolean {
         val state = frozenStates[targetId] ?: return false
         val targetPlayer = Bukkit.getPlayer(targetId)
 
@@ -362,6 +371,11 @@ class TemperatureServiceImpl(
         }
 
         if (state.thawProgress >= 100.0) {
+            when (source) {
+                ThawSource.HOT_FOOD_SHARE, ThawSource.ALLY_INTERACT, ThawSource.ALLY_DOG ->
+                    stats?.rescue(targetId, contributor)
+                else -> Unit
+            }
             frozenStates.remove(targetId)
             despawnFrozenVisuals(targetId)
             warningToastSent.remove(targetId)
@@ -429,6 +443,7 @@ class TemperatureServiceImpl(
         if (!isFrozen(player.uniqueId)) return false
         val targetWorld = mapStageService.getWorld(sessionService.currentStage) ?: player.world
         contributeThaw(player.uniqueId, 100.0, ThawSource.TOWN_ASSOCIATION_RESCUE, null)
+        stats?.rescue(player.uniqueId, null)
 
         val hearth = config.mapAnchors.hearth
         val safeLoc = Location(targetWorld, hearth.x, hearth.y, hearth.z + 1.8, 180f, 0f)

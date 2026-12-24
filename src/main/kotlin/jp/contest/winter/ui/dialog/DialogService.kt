@@ -2,10 +2,11 @@ package jp.contest.winter.ui.dialog
 
 import jp.contest.winter.api.GamePhase
 import jp.contest.winter.api.PresetEntry
-import jp.contest.winter.api.SessionService
 import jp.contest.winter.combat.AllySummonService
 import jp.contest.winter.combat.CombatServiceImpl
 import jp.contest.winter.combat.GateSelection
+import jp.contest.winter.core.SessionResultSnapshot
+import jp.contest.winter.core.SessionServiceImpl
 import jp.contest.winter.setup.MapConfigManager
 import jp.contest.winter.setup.SetupValidationReport
 import jp.contest.winter.skill.SkillServiceImpl
@@ -24,22 +25,118 @@ class DialogService(
     private val plugin: JavaPlugin,
     private val combat: CombatServiceImpl,
     private val configManager: MapConfigManager,
-    private val sessionProvider: () -> SessionService,
+    private val sessionProvider: () -> SessionServiceImpl,
     private val baseDefenseProvider: () -> BaseDefenseServiceImpl,
     private val temperatureProvider: () -> TemperatureServiceImpl,
     private val skillProvider: () -> SkillServiceImpl,
     private val allySummonProvider: () -> AllySummonService,
     private val snowVehicleProvider: () -> SnowVehicleService,
     private val setupValidator: () -> SetupValidationReport = { SetupValidationReport(emptyList(), emptyList()) }
-) {
+) : org.bukkit.event.Listener {
+    @org.bukkit.event.EventHandler
+    fun onQuit(event: org.bukkit.event.player.PlayerQuitEvent) = hub.forget(event.player)
+
+    private val hub = jp.contest.winter.ui.engine.UiClickRouter(
+        sessionProvider, baseDefenseProvider, temperatureProvider, skillProvider, allySummonProvider
+    ) { player, screen ->
+        when (screen) {
+            "base" -> showBaseDashboard(player)
+            "craft" -> showRecipeCraft(player)
+            "cold" -> showColdDiagnosis(player)
+            "ally" -> showAllySummon(player)
+        }
+    }
+
+    fun uiClick(player: Player, screen: String, action: String) = hub.click(player, screen, action)
+    fun uiShader(player: Player, enabled: Boolean) = hub.shader(player, enabled)
+
+    fun openGallery(player: Player, previewHud: (Player) -> Unit) {
+        if (!isAdmin(player)) return
+        hub.show(player, "gallery", "画面確認", emptyList()) { actor, action ->
+            if (isAdmin(actor)) when (action) {
+                "hud" -> {
+                    actor.closeDialog()
+                    previewHud(actor)
+                }
+                "hub" -> openRecipeCraft(actor)
+                "lobby" -> openLobby(actor)
+                "negotiate" -> openGateNegotiation(actor, debug = true)
+                "sos" -> openFrozenSos(actor)
+                "cargo" -> openCargoPreview(actor)
+                "clear" -> openResultPreview(actor, GamePhase.CLEAR)
+                "failed" -> openResultPreview(actor, GamePhase.FAILED)
+            }
+        }
+    }
+
+    fun openLatestResult(player: Player) {
+        val result = sessionProvider().stats.latest
+        if (result == null) {
+            player.sendMessage(Component.text("まだセッションの戦績がありません。"))
+            return
+        }
+        openResult(player, result)
+    }
+
+    fun openResultPreview(player: Player, outcome: GamePhase) {
+        openResult(player, ResultDialog.sample(outcome), preview = true)
+    }
+
+    internal fun openResult(player: Player, result: SessionResultSnapshot, preview: Boolean = false) {
+        val canAct = isAdmin(player) && (preview || sessionProvider().isCurrentResult(result))
+        val actions: ((Player, ResultAction) -> Unit)? = if (canAct) { actor, action ->
+            onResultClick(player, actor, result, preview) {
+                actor.showDialog(ResultDialog.confirm(action) { confirmer ->
+                    onResultClick(player, confirmer, result, preview) {
+                        val replay = action == ResultAction.REPLAY
+                        val validation = if (replay) setupValidator() else null
+                        if (validation != null && !validation.isReady) {
+                            confirmer.sendMessage(Component.text("再戦に必要なマップ設定を確認してください。"))
+                            validation.errors.forEach { confirmer.sendMessage(Component.text(it)) }
+                        } else if (!sessionProvider().actOnResult(result, replay)) {
+                            confirmer.sendMessage(Component.text("このリザルトの操作はすでに終了しています。"))
+                        } else if (!replay) {
+                            openLobby(confirmer)
+                        }
+                    }
+                })
+            }
+        } else null
+        ResultDialog.show(hub, player, result, actions)
+        if (!preview) {
+            sessionProvider().markResultShown(player, result)
+            player.sendMessage(Component.text("/winter result でいつでもリザルトを再確認できます。"))
+        }
+    }
+
+    private fun onResultClick(
+        viewer: Player,
+        actor: Player,
+        result: SessionResultSnapshot,
+        preview: Boolean,
+        handle: () -> Unit
+    ) {
+        val task = Runnable {
+            if (viewer.uniqueId != actor.uniqueId || !actor.isOnline || !isAdmin(actor)) return@Runnable
+            when {
+                preview -> actor.sendMessage(Component.text("プレビュー表示です。セッションは操作できません。"))
+                !sessionProvider().isCurrentResult(result) ->
+                    actor.sendMessage(Component.text("このリザルトの操作はすでに終了しています。"))
+                else -> handle()
+            }
+        }
+        if (Bukkit.isPrimaryThread()) task.run() else Bukkit.getScheduler().runTask(plugin, task)
+    }
+
+    private fun isAdmin(player: Player): Boolean = player.isOp || player.hasPermission("winter.admin")
+
     fun openLobby(player: Player) {
-        val dialog = LobbyDialog.create(
+        LobbyDialog.show(hub, player,
             session = sessionProvider(),
             validateBeforeStart = setupValidator,
             onOpenCustom = { openCustomConfig(it) },
             onReopen = { openLobby(it) }
         )
-        player.showDialog(dialog)
     }
 
     fun openCustomConfig(player: Player, draft: PresetEntry? = null) {
@@ -62,7 +159,9 @@ class DialogService(
         player.showDialog(dialog)
     }
 
-    fun openBaseDashboard(player: Player) {
+    fun openBaseDashboard(player: Player) = hub.open(player, "base")
+
+    private fun showBaseDashboard(player: Player) {
         val dialog = BaseDashboardDialog.create(
             player = player,
             session = sessionProvider(),
@@ -88,13 +187,13 @@ class DialogService(
             player.sendMessage(Component.text("現在、門前交渉イベントは無効になっています"))
             if (!debug) return
         }
-        val round = combat.gateRound(player)
+        val round = if (debug) null else combat.gateRound(player)
         if (round == null && !debug) {
             player.sendMessage(Component.text("現在、参加できる門前交渉はありません。"))
             return
         }
         val skill = skillProvider()
-        player.showDialog(GateNegotiationDialog.create(player, skill, preview = round == null) { actor, choice ->
+        GateNegotiationDialog.show(hub, player, skill, preview = round == null) { actor, choice ->
             val applyChoice = Runnable {
                 if (actor.uniqueId != player.uniqueId || !actor.isOnline) return@Runnable
                 if (round == null) {
@@ -108,10 +207,12 @@ class DialogService(
                 }
             }
             if (Bukkit.isPrimaryThread()) applyChoice.run() else Bukkit.getScheduler().runTask(plugin, applyChoice)
-        })
+        }
     }
 
-    fun openAllySummon(player: Player) {
+    fun openAllySummon(player: Player) = hub.open(player, "ally")
+
+    private fun showAllySummon(player: Player) {
         val dialog = AllySummonDialog.create(
             player = player,
             session = sessionProvider(),
@@ -123,7 +224,9 @@ class DialogService(
         player.showDialog(dialog)
     }
 
-    fun openColdDiagnosis(player: Player) {
+    fun openColdDiagnosis(player: Player) = hub.open(player, "cold")
+
+    private fun showColdDiagnosis(player: Player) {
         val dialog = ColdDiagnosisDialog.create(
             player = player,
             temperature = temperatureProvider(),
@@ -133,7 +236,9 @@ class DialogService(
         player.showDialog(dialog)
     }
 
-    fun openRecipeCraft(player: Player) {
+    fun openRecipeCraft(player: Player) = hub.open(player, "craft")
+
+    private fun showRecipeCraft(player: Player) {
         val dialog = RecipeCraftDialog.create(
             player = player,
             session = sessionProvider(),
@@ -146,22 +251,16 @@ class DialogService(
     }
 
     fun openFrozenSos(player: Player) {
-        val dialog = FrozenSosDialog.create(
-            player = player,
-            temperature = temperatureProvider(),
-            onReopen = { openFrozenSos(it) }
-        )
-        player.showDialog(dialog)
+        FrozenSosDialog.show(hub, player, temperatureProvider(), ::openFrozenSos)
     }
 
-    fun openVehicleCargo(player: Player, vehicleId: String) {
-        val dialog = VehicleCargoDialog.create(
-            player = player,
-            vehicleId = vehicleId,
-            vehicleService = snowVehicleProvider(),
-            temperature = temperatureProvider(),
-            onReopen = { p, vid -> openVehicleCargo(p, vid) }
-        ) ?: return
-        player.showDialog(dialog)
+    fun openCargoPreview(player: Player) = showCargo(player, null, 0)
+
+    fun openVehicleCargo(player: Player, vehicleId: String) = showCargo(player, vehicleId, 0)
+
+    private fun showCargo(player: Player, vehicleId: String?, page: Int) {
+        VehicleCargoDialog.show(hub, player, vehicleId, page, snowVehicleProvider(), temperatureProvider()) { actor, next ->
+            showCargo(actor, vehicleId, next)
+        }
     }
 }

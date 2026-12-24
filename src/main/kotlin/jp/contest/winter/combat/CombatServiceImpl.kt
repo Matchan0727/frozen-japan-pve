@@ -1,5 +1,7 @@
 package jp.contest.winter.combat
 
+import jp.contest.winter.core.SessionStatsTracker
+
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.BaseDefenseService
 import jp.contest.winter.api.BlockPos
@@ -81,6 +83,7 @@ class CombatServiceImpl(
 
     private val config: GameConfig get() = configProvider()
     private val mm = MiniMessage.miniMessage()
+    internal var stats: SessionStatsTracker? = null
     internal val gateNegotiation = GateNegotiation(enabled = true)
 
     private data class EnemyRuntimeState(
@@ -341,6 +344,7 @@ class CombatServiceImpl(
     internal fun setGateNegotiationEnabled(enabled: Boolean) {
         val cancelled = gateNegotiation.setEnabled(enabled)
         if (cancelled && isShogatsuRaidActive()) {
+            stats?.gateResult(GateStatus.CANCELLED.label)
             announceGate("<yellow>門前交渉は中止。通常通り、野盗の襲撃が始まります。</yellow>")
         }
     }
@@ -365,6 +369,11 @@ class CombatServiceImpl(
         if (gateRound(player) != round) return GateSelection.CLOSED
         val result = gateNegotiation.select(round, choice, stageElapsedTicks, consume)
         if (result != GateSelection.ACCEPTED) return result
+        stats?.gateResult(when (choice) {
+            GateChoice.OFFER_FOOD -> "料理を振る舞い、襲撃を遅らせた"
+            GateChoice.INTIMIDATE -> "威嚇により野盗が増援を呼んだ"
+            GateChoice.THROW_MOCHI -> "頭目に餅が命中し、先陣を足止め"
+        })
         when (choice) {
             GateChoice.OFFER_FOOD -> announceGate("<gold>頭目は料理を受け取った。襲撃が35秒遅れ、襲撃開始から60秒間、野盗の柵破壊が弱まります。</gold>")
             GateChoice.INTIMIDATE -> announceGate("<gold>威嚇に応じ、野盗が増員して襲撃開始！ 正月の野盗から強化資材が多く手に入ります。</gold>")
@@ -574,11 +583,17 @@ class CombatServiceImpl(
         stageElapsedTicks += CombatBalance.AI_TICK_INTERVAL
         if (shogatsuRaid) {
             when (gateNegotiation.advance(stageElapsedTicks)) {
-                GateStatus.OPEN -> announceGate(
-                    "<gold>門前に吹雪の野盗の頭目が現れた！拠点管理盤または /winter negotiate で交渉せよ！</gold>",
-                    Sound.BLOCK_BELL_RESONATE
-                )
-                GateStatus.TIMED_OUT -> announceGate("<yellow>交渉時間切れ。通常通り、野盗の襲撃が始まります。</yellow>")
+                GateStatus.OPEN -> {
+                    stats?.gateResult("交渉未成立")
+                    announceGate(
+                        "<gold>門前に吹雪の野盗の頭目が現れた！拠点管理盤または /winter negotiate で交渉せよ！</gold>",
+                        Sound.BLOCK_BELL_RESONATE
+                    )
+                }
+                GateStatus.TIMED_OUT -> {
+                    stats?.gateResult(GateStatus.TIMED_OUT.label)
+                    announceGate("<yellow>交渉時間切れ。通常通り、野盗の襲撃が始まります。</yellow>")
+                }
                 else -> Unit
             }
             if (!gateNegotiation.allowsWave(stageElapsedTicks)) return
@@ -1548,6 +1563,15 @@ class CombatServiceImpl(
         }
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun recordSnowOniDamage(event: EntityDamageByEntityEvent) {
+        val boss = event.entity as? LivingEntity ?: return
+        if (resolveEnemyType(boss) != EnemyType.SNOW_ONI) return
+        val attacker = ((event.damager as? Projectile)?.shooter ?: event.damager) as? Player ?: return
+        val sid = boss.persistentDataContainer.get(PdcKeys.SESSION_ID, PersistentDataType.STRING)
+        stats?.damageBoss(sid, attacker.uniqueId, event.finalDamage.coerceAtMost(boss.health))
+    }
+
     @EventHandler
     fun onProjectileHit(event: ProjectileHitEvent) {
         val proj = event.entity
@@ -1654,6 +1678,7 @@ class CombatServiceImpl(
                 val faceLoc = mouthBoneLoc ?: target.eyeLocation.clone().add(0.0, -target.height * 0.1, 0.0)
                 when (targetType) {
                     EnemyType.BANDIT -> {
+                        stats?.mochiCritical(sid, shooter?.uniqueId, cancelled = false)
                         damage += CombatBalance.BANDIT_STUFFED_BONUS_DAMAGE
                         state.actionState = EnemyActionState.MOUTH_STUFFED_STUN
                         state.stateRemainingTicks = CombatBalance.BANDIT_STUFFED_STUN_TICKS
@@ -1679,6 +1704,7 @@ class CombatServiceImpl(
                         )
                     }
                     EnemyType.SNOW_ONI -> {
+                        stats?.mochiCritical(sid, shooter?.uniqueId, cancelled = state.pendingOniSkill != null)
                         damage += CombatBalance.SNOW_ONI_CANCEL_BONUS_DAMAGE
                         state.pendingOniSkill = null
                         state.pendingOniTargetLoc = null
@@ -1814,6 +1840,7 @@ class CombatServiceImpl(
     fun onEntityDeath(event: EntityDeathEvent) {
         val entity = event.entity
         val type = resolveEnemyType(entity) ?: return
+        stats?.enemyDefeated(entity.persistentDataContainer.get(PdcKeys.SESSION_ID, PersistentDataType.STRING), type)
 
         event.drops.clear()
         event.droppedExp = 0

@@ -1,5 +1,7 @@
 package jp.contest.winter.cooking
 
+import jp.contest.winter.core.SessionStatsTracker
+
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.GamePhase
@@ -37,6 +39,7 @@ class MochiUsuStation(
     }
 
     private val mm = MiniMessage.miniMessage()
+    internal var stats: SessionStatsTracker? = null
     private val state = MochiUsuState()
     private var view: MochiUsuView? = null
     private var now = 0L
@@ -85,6 +88,7 @@ class MochiUsuStation(
         val currentView = view ?: return false
         if (state.status == MochiUsuStatus.READY) return false
         state.complete()
+        stats?.completeMochi()
         currentView.update(state, now)
         currentView.playComplete()
         return true
@@ -145,6 +149,7 @@ class MochiUsuStation(
             }
             state.start(now)
         }
+        stats?.assistCooking(player.uniqueId)
         player.playSound(player.location, Sound.BLOCK_BARREL_OPEN, 0.9f, 1.15f)
         currentView.update(state, now)
     }
@@ -154,8 +159,12 @@ class MochiUsuStation(
             MochiUsuHit.IGNORED -> return
             MochiUsuHit.MISS -> player.playSound(player.location, Sound.BLOCK_NOTE_BLOCK_BASS, 0.45f, 0.8f)
             MochiUsuHit.JUST, MochiUsuHit.COOPERATIVE_JUST -> {
+                stats?.assistCooking(player.uniqueId)
                 currentView.playHit(now, phase)
-                if (state.status == MochiUsuStatus.READY) currentView.playComplete()
+                if (state.status == MochiUsuStatus.READY) {
+                    stats?.completeMochi()
+                    currentView.playComplete()
+                }
             }
         }
         currentView.update(state, now)

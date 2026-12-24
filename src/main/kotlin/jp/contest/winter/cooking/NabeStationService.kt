@@ -1,5 +1,7 @@
 package jp.contest.winter.cooking
 
+import jp.contest.winter.core.SessionStatsTracker
+
 import jp.contest.winter.api.BaseDefenseService
 import jp.contest.winter.api.GameConfig
 import jp.contest.winter.api.MapStageService
@@ -40,6 +42,7 @@ class NabeStationService(
     private val config: GameConfig get() = configProvider()
 
     private val mm = MiniMessage.miniMessage()
+    internal var stats: SessionStatsTracker? = null
     private val states = linkedMapOf<String, NabeState>()
     private val views = linkedMapOf<String, NabeStationView>()
 
@@ -118,6 +121,7 @@ class NabeStationService(
         val teamCookLv = resolveTeamMaxCookingLevel()
         val completed = state.forceComplete { skillService.matchCookingRecipe(it, teamCookLv) }
         if (completed) {
+            stats?.completeNabe()
             val view = views[stationId]
             val world = mapStageService.getWorld(sessionProvider().currentStage)
             if (view != null && world != null && view.isSpawned()) {
@@ -191,6 +195,7 @@ class NabeStationService(
                     activeWorld.playSound(loc, Sound.BLOCK_LAVA_POP, 1.0f, 1.2f)
                 }
                 NabeTickEvent.COMPLETED -> {
+                    stats?.completeNabe()
                     val loc = view.anchor.toLocation(activeWorld).add(0.0, 1.1, 0.0)
                     activeWorld.spawnParticle(Particle.END_ROD, loc, 18, 0.35, 0.3, 0.35, 0.05)
                     activeWorld.playSound(loc, Sound.BLOCK_BELL_USE, 0.9f, 1.3f)
@@ -227,6 +232,7 @@ class NabeStationService(
         // 2. 混ぜタイミング中ならかき混ぜ成功
         if (state.stirWindowActive) {
             if (state.tryStir()) {
+                stats?.assistCooking(player.uniqueId)
                 val loc = entity.location.clone().add(0.0, 1.0, 0.0)
                 world.spawnParticle(Particle.HEART, loc, 5, 0.3, 0.25, 0.3, 0.02)
                 world.playSound(loc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.9f, 1.35f)
@@ -250,6 +256,7 @@ class NabeStationService(
             player.sendActionBar(mm.deserialize("<yellow>鍋はいっぱいです（最大4枠）</yellow>"))
             return
         }
+        stats?.assistCooking(player.uniqueId)
 
         if (held.amount <= 1) {
             player.inventory.setItemInMainHand(null)

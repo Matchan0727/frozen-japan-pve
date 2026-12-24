@@ -1,10 +1,10 @@
 package jp.contest.winter.ui.dialog
 
+import jp.contest.winter.ui.engine.CanvasDialogBuilder
 import io.papermc.paper.dialog.Dialog
 import io.papermc.paper.registry.data.dialog.ActionButton
 import io.papermc.paper.registry.data.dialog.DialogBase
 import io.papermc.paper.registry.data.dialog.action.DialogAction
-import io.papermc.paper.registry.data.dialog.body.DialogBody
 import io.papermc.paper.registry.data.dialog.type.DialogType
 import jp.contest.winter.api.GamePhase
 import jp.contest.winter.api.ItemId
@@ -12,7 +12,6 @@ import jp.contest.winter.api.SessionService
 import jp.contest.winter.api.TemperatureService
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.ui.hud.HudLayout
-import jp.contest.winter.ui.hud.UiGlyphs
 import jp.contest.winter.world.BaseDefenseServiceImpl
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
@@ -45,9 +44,9 @@ object BaseDashboardDialog {
         val maxHp = baseDefense.hearthMaxHp.roundToInt().coerceAtLeast(1)
         val hpRatio = (baseDefense.hearthHp / baseDefense.hearthMaxHp.coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
         val hpBadge = when {
-            hpRatio >= 0.6 -> "<green>[安定]</green>"
-            hpRatio >= 0.3 -> "<yellow>[注意]</yellow>"
-            else -> "<red><bold>[危険]</bold></red>"
+            hpRatio >= 0.6 -> "安定"
+            hpRatio >= 0.3 -> "注意"
+            else -> "危険"
         }
 
         val stage = session.currentStage
@@ -60,23 +59,15 @@ object BaseDashboardDialog {
         val broken = baseDefense.getBrokenBlocks().size
         val sleep = session.getSleepStatus()
 
-        val header = Component.empty()
-            .append(UiGlyphs.glyph(UiGlyphs.ICON_FLAME))
-            .append(mm.deserialize(" <gold><bold>【拠点管理盤】山麓の町</bold></gold>"))
-
-        val bodyComponent = Component.empty()
-            .append(UiGlyphs.glyph(UiGlyphs.ICON_FLAME))
-            .append(mm.deserialize(" <gold>大囲炉裏HP</gold> $hpBadge  <white><bold>$hp</bold> / $maxHp</white>  <gray>(強化Lv.${baseDefense.hearthUpgradeLevel})</gray>\n"))
-            .append(UiGlyphs.barHearth(hpRatio))
-            .append(mm.deserialize("\n\n"))
-            .append(UiGlyphs.glyph(UiGlyphs.ICON_THERMOMETER))
-            .append(mm.deserialize(" <aqua>外気温</aqua> <white><bold>${ambientC}℃</bold></white>  <gray>| ${stage.displayName} / $remainingText</gray>\n"))
-            .append(UiGlyphs.glyph(UiGlyphs.ICON_SHIELD))
-            .append(mm.deserialize(" <yellow>修復資材</yellow> <white><bold>$pool</bold> / ${HudLayout.REPAIR_POOL_DISPLAY_CAP}</white>  <gray>(破損 ${broken}箇所)</gray>\n"))
-            .append(UiGlyphs.glyph(UiGlyphs.ICON_FUTON))
-            .append(mm.deserialize(" <aqua>就寝状況</aqua> <white><bold>${sleep.sleepingCount}</bold> / ${sleep.requiredCount}人</white>  <gray>(全員就寝で次節へ)</gray>\n"))
-            .append(UiGlyphs.glyph(UiGlyphs.ICON_MOCHI))
-            .append(mm.deserialize(" <green>味方稼働</green> <aqua>雪だるま ${allyCounts.first}/2</aqua><gray>・</gray><gold>犬 ${allyCounts.second}/1</gold>"))
+        val header = Component.text("山麓の町")
+        val body = CanvasDialogBuilder.banner("拠点管理　・　防衛と就寝",
+            "大囲炉裏 $hp/$maxHp　$hpBadge",
+            "強化 Lv.${baseDefense.hearthUpgradeLevel}　外気 $ambientC℃　${stage.displayName} $remainingText",
+            "修復資材 $pool/${HudLayout.REPAIR_POOL_DISPLAY_CAP}　破損 $broken 箇所",
+            "就寝 ${sleep.sleepingCount}/${sleep.requiredCount}人　全員就寝で次節へ",
+            "雪だるま ${allyCounts.first}/2　救助犬 ${allyCounts.second}/1",
+            gauge = "hp_${(hpRatio * 20).roundToInt()}"
+        )
 
         val depositBtn = ActionButton.builder(mm.deserialize("<gold>資材を納品</gold>"))
             .tooltip(mm.deserialize("<gray>手持ちの薪・スクラップ・応急修復材を一括納品</gray>"))
@@ -103,7 +94,7 @@ object BaseDashboardDialog {
                             skill.consumeItem(p, ItemId.FIREWOOD, firewood)
                             skill.consumeItem(p, ItemId.SCRAP, scrap)
                             skill.consumeItem(p, ItemId.REPAIR_KIT, kit)
-                            val newPool = baseDefense.depositRepairMaterials(totalPoints)
+                            val newPool = baseDefense.addRepairMaterial(totalPoints, p.uniqueId)
                             p.playSound(p.location, Sound.BLOCK_WOOD_PLACE, 0.9f, 1.15f)
                             p.sendMessage(
                                 mm.deserialize("<green>[納品完了]</green> 修復資材 <white>+$totalPoints</white>（合計: $newPool）")
@@ -241,7 +232,7 @@ object BaseDashboardDialog {
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.CLOSE)
-                        .body(listOf(DialogBody.plainMessage(bodyComponent)))
+                        .body(listOf(body))
                         .build()
                 )
                 .type(

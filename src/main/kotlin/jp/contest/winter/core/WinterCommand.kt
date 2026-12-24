@@ -34,6 +34,7 @@ import jp.contest.winter.setup.MapConfigManager
 import jp.contest.winter.setup.SetupDialog
 import jp.contest.winter.combat.GateChoice
 import jp.contest.winter.setup.SetupWandController
+import jp.contest.winter.setup.WorldEditSelectionBridge
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.temp.TemperatureServiceImpl
 import jp.contest.winter.ui.dialog.DialogService
@@ -76,34 +77,46 @@ object WinterCommand {
         modelAssetDeployer: BetterModelAssetDeployer,
         requestBetterModelReload: () -> Boolean
     ) {
+        val modelCommand = ModelDebugCommand.buildSubcommand(
+            modelBridgeProvider = { modelBridge },
+            modelConfigProvider = { modelConfig },
+            onEntityAttached = { entity, modelId ->
+                combatImpl.syncAttachedModelOverride(entity, modelId)
+            }
+        ).then(
+            Commands.literal("deploy")
+                .requires { WinterPermissions.hasAdmin(it) }
+                .executes { ctx ->
+                    val sender = ctx.source.sender
+                    val result = modelAssetDeployer.deploy(force = true)
+                    sender.sendMessage(Component.text(result.summary()))
+                    if (result.changedModelIds.isNotEmpty()) {
+                        val message = if (requestBetterModelReload()) {
+                            "BetterModel にモデルの再読み込みを要求しました。"
+                        } else {
+                            "BetterModel の再読み込みを要求できませんでした。BetterModel の稼働状況を確認してください。"
+                        }
+                        sender.sendMessage(Component.text(message))
+                    }
+                    if (result.error || result.failedFiles > 0) 0 else Command.SINGLE_SUCCESS
+                }
+        )
+
         val root = Commands.literal("winter")
-            .then(
-                Commands.literal("model")
-                    .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
-                    .then(
-                        Commands.literal("deploy")
-                            .executes { ctx ->
-                                val sender = ctx.source.sender
-                                val result = modelAssetDeployer.deploy(force = true)
-                                sender.sendMessage(Component.text(result.summary()))
-                                if (result.changedModelIds.isNotEmpty()) {
-                                    val message = if (requestBetterModelReload()) {
-                                        "BetterModel にモデルの再読み込みを要求しました。"
-                                    } else {
-                                        "BetterModel の再読み込みを要求できませんでした。BetterModel の稼働状況を確認してください。"
-                                    }
-                                    sender.sendMessage(Component.text(message))
-                                }
-                                if (result.error || result.failedFiles > 0) 0 else Command.SINGLE_SUCCESS
-                            }
-                    )
-            )
+            .then(modelCommand)
             .then(
                 Commands.literal("status")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .executes { ctx -> showStatus(ctx, services, baseDefenseImpl) }
             )
             .then(
+                Commands.literal("result")
+                    .requires { it.sender.hasPermission(WinterPermissions.RESULT) }
+                    .executes { ctx -> openDialogWith(ctx, dialogService::openLatestResult) }
+            )
+            .then(
                 Commands.literal("start")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .executes { ctx -> startWithPreset(ctx, sessionImpl, null) }
                     .then(Commands.literal("quick").executes { ctx -> startWithPreset(ctx, sessionImpl, TimePreset.QUICK) })
                     .then(Commands.literal("standard").executes { ctx -> startWithPreset(ctx, sessionImpl, TimePreset.STANDARD) })
@@ -111,6 +124,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("stop")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .executes { ctx ->
                         sessionImpl.stopSession()
                         ctx.source.sender.sendMessage(miniMessage.deserialize("<yellow>セッションを停止し、状態をリセットしました。</yellow>"))
@@ -119,6 +133,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("stage")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(Commands.literal("shiwasu").executes { ctx -> forceStage(ctx, sessionImpl, SeasonStage.SHIWASU, FadeStyle.BLACKOUT) })
                     .then(Commands.literal("shogatsu").executes { ctx -> forceStage(ctx, sessionImpl, SeasonStage.SHOGATSU, FadeStyle.BLACKOUT) })
                     .then(Commands.literal("setsubun").executes { ctx -> forceStage(ctx, sessionImpl, SeasonStage.SETSUBUN, FadeStyle.BLACKOUT) })
@@ -126,6 +141,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("sleep")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(
                         Commands.literal("toggle")
                             .executes { ctx ->
@@ -148,6 +164,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("hearth")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(
                         Commands.literal("set")
                             .then(
@@ -193,6 +210,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("repair")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(
                         Commands.literal("add")
                             .then(
@@ -224,6 +242,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("boss")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(
                         Commands.literal("defeat")
                             .executes { ctx ->
@@ -235,12 +254,14 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("spawn")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(Commands.literal("bandit").executes { ctx -> debugSpawnEnemy(ctx, combatImpl, EnemyType.BANDIT) })
                     .then(Commands.literal("snow_oni").executes { ctx -> debugSpawnEnemy(ctx, combatImpl, EnemyType.SNOW_ONI) })
                     .then(Commands.literal("oni_minion").executes { ctx -> debugSpawnEnemy(ctx, combatImpl, EnemyType.ONI_MINION) })
             )
             .then(
                 Commands.literal("trap")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(
                         Commands.literal("clear")
                             .executes { ctx ->
@@ -254,6 +275,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("summon")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(
                         Commands.literal("snowman")
                             .executes { ctx ->
@@ -310,6 +332,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("combat")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(
                         Commands.literal("clear")
                             .executes { ctx ->
@@ -340,6 +363,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("temp")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(
                         Commands.literal("reset")
                             .executes { ctx ->
@@ -363,6 +387,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("bodytemp")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(
                         Commands.argument("value", DoubleArgumentType.doubleArg(0.0, 100.0))
                             .executes { ctx ->
@@ -393,6 +418,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("freeze")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .executes { ctx ->
                         val target = resolveTargetPlayer(ctx, null) ?: return@executes 0
                         hudImpl.attachPlayer(target)
@@ -413,6 +439,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("thaw")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .executes { ctx ->
                         val target = resolveTargetPlayer(ctx, null) ?: return@executes 0
                         val thawed = temperatureImpl.contributeThaw(target.uniqueId, 100.0, ThawSource.ADMIN_FORCE, null)
@@ -433,6 +460,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("rescue")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .executes { ctx ->
                         val target = resolveTargetPlayer(ctx, null) ?: return@executes 0
                         val rescued = temperatureImpl.triggerRescue(target)
@@ -453,6 +481,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("buff")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(
                         Commands.literal("cold")
                             .then(
@@ -488,6 +517,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("toast")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(
                         Commands.literal("critical")
                             .then(
@@ -512,6 +542,13 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("dialogtest")
+                    .requires { WinterPermissions.hasAdmin(it) }
+                    .then(Commands.literal("hub")
+                        .executes { ctx ->
+                            DialogTestScreens.verifyHub()
+                            ctx.source.sender.sendMessage(Component.text("全Canvas画面の生成成功（固定・通常ホバー）"))
+                            Command.SINGLE_SUCCESS
+                        })
                     .then(
                         Commands.literal("basic")
                             .executes { ctx -> openDialog(ctx, DialogTestScreens.createBasicDialog()) }
@@ -527,6 +564,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("give")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(
                         Commands.argument("itemId", StringArgumentType.word())
                             .suggests { _, builder ->
@@ -553,6 +591,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("skill")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(
                         Commands.literal("cooking")
                             .then(
@@ -580,8 +619,17 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("negotiate")
-                    .executes { ctx -> openDialogWith(ctx) { dialogService.openGateNegotiation(it) } }
-                    .then(Commands.literal("status").executes { ctx ->
+                    .requires { src -> src.sender.hasPermission(WinterPermissions.UI) || WinterPermissions.hasAdmin(src) }
+                    .executes { ctx ->
+                        if (!ctx.source.sender.hasPermission(WinterPermissions.UI)) {
+                            ctx.source.sender.sendMessage(miniMessage.deserialize("<red>この操作には ${WinterPermissions.UI} 権限が必要です。</red>"))
+                            return@executes 0
+                        }
+                        openDialogWith(ctx) { dialogService.openGateNegotiation(it) }
+                    }
+                    .then(Commands.literal("status")
+                        .requires { WinterPermissions.hasAdmin(it) }
+                        .executes { ctx ->
                         val enabled = if (mapConfigManager.gateNegotiationEnabled) "ON" else "OFF"
                         val status = combatImpl.gateStatus().label
                         val result = when (combatImpl.gateNegotiation.choice) {
@@ -596,7 +644,7 @@ object WinterCommand {
                     .then(gateToggle("enable", true, mapConfigManager))
                     .then(gateToggle("disable", false, mapConfigManager))
                     .then(Commands.literal("reset")
-                        .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+                        .requires { WinterPermissions.hasAdmin(it) }
                         .executes { ctx ->
                             combatImpl.resetGateNegotiation()
                             ctx.source.sender.sendMessage(miniMessage.deserialize("<yellow>門前交渉の進行状況を初期化しました。</yellow>"))
@@ -605,9 +653,34 @@ object WinterCommand {
                     )
             )
             .then(
+                Commands.literal("ui")
+                    .requires { it.sender.hasPermission(WinterPermissions.UI) }
+                    .then(Commands.literal("shader")
+                        .then(Commands.literal("on").executes { ctx -> openDialogWith(ctx) { dialogService.uiShader(it, true) } })
+                        .then(Commands.literal("off").executes { ctx -> openDialogWith(ctx) { dialogService.uiShader(it, false) } }))
+                    .then(Commands.literal("click")
+                        .then(Commands.argument("screenId", StringArgumentType.word())
+                            .then(Commands.argument("actionId", StringArgumentType.word()).executes { ctx ->
+                                openDialogWith(ctx) {
+                                    dialogService.uiClick(it, StringArgumentType.getString(ctx, "screenId"),
+                                        StringArgumentType.getString(ctx, "actionId"))
+                                }
+                            })))
+            )
+            .then(
                 Commands.literal("dialog")
+                    .requires { WinterPermissions.hasAdmin(it) }
+                    .executes { ctx -> openDialogWith(ctx) { dialogService.openGallery(it, hudImpl::preview) } }
+                    .then(Commands.literal("hub").executes { ctx -> openDialogWith(ctx, dialogService::openRecipeCraft) })
+                    .then(Commands.literal("craft").executes { ctx -> openDialogWith(ctx, dialogService::openRecipeCraft) })
+                    .then(Commands.literal("result")
+                        .executes { ctx -> openDialogWith(ctx) { dialogService.openResultPreview(it, GamePhase.CLEAR) } }
+                        .then(Commands.literal("clear")
+                            .executes { ctx -> openDialogWith(ctx) { dialogService.openResultPreview(it, GamePhase.CLEAR) } })
+                        .then(Commands.literal("failed")
+                            .executes { ctx -> openDialogWith(ctx) { dialogService.openResultPreview(it, GamePhase.FAILED) } })
+                    )
                     .then(Commands.literal("negotiate")
-                        .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
                         .executes { ctx -> openDialogWith(ctx) { dialogService.openGateNegotiation(it, debug = true) } }
                     )
                     .then(Commands.literal("lobby").executes { ctx -> openDialogWith(ctx) { dialogService.openLobby(it) } })
@@ -616,10 +689,14 @@ object WinterCommand {
                     .then(Commands.literal("cold").executes { ctx -> openDialogWith(ctx) { dialogService.openColdDiagnosis(it) } })
                     .then(Commands.literal("recipe").executes { ctx -> openDialogWith(ctx) { dialogService.openRecipeCraft(it) } })
                     .then(Commands.literal("ally").executes { ctx -> openDialogWith(ctx) { dialogService.openAllySummon(it) } })
+                    .then(Commands.literal("cargo").executes { ctx -> openDialogWith(ctx, dialogService::openCargoPreview) })
+                    .then(Commands.literal("hud")
+                        .executes { ctx -> openDialogWith(ctx, hudImpl::preview) })
                     .then(Commands.literal("sos").executes { ctx -> openDialogWith(ctx) { dialogService.openFrozenSos(it) } })
             )
             .then(
                 Commands.literal("nabe")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(
                         Commands.literal("spawn")
                             .executes { ctx ->
@@ -652,7 +729,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("usu")
-                    .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(Commands.literal("spawn").executes { ctx ->
                         val player = requirePlayer(ctx) ?: return@executes 0
                         if (!mochiUsuStation.spawn(player.world, sessionImpl.sessionId)) {
@@ -678,12 +755,14 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("lobby")
+                    .requires { it.sender.hasPermission(WinterPermissions.LOBBY) }
                     .executes { ctx -> openDialogWith(ctx) { dialogService.openLobby(it) } }
             )
             .then(
                 Commands.literal("rp")
                     .then(
                         Commands.literal("apply")
+                            .requires { it.sender.hasPermission(WinterPermissions.RP_APPLY) }
                             .executes { ctx ->
                                 val p = requirePlayer(ctx) ?: return@executes 0
                                 val sent = resourcePackService.sendToPlayer(p)
@@ -697,12 +776,12 @@ object WinterCommand {
                     )
                     .then(
                         Commands.literal("status")
-                            .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+                            .requires { WinterPermissions.hasAdmin(it) }
                             .executes { ctx -> showResourcePackStatus(ctx, resourcePackService) }
                     )
                     .then(
                         Commands.literal("reload")
-                            .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+                            .requires { WinterPermissions.hasAdmin(it) }
                             .executes { ctx ->
                                 val sender = ctx.source.sender
                                 sender.sendMessage(miniMessage.deserialize("<yellow>[ResourcePack]</yellow> 設定を再読込し、SHA-1を確認しています..."))
@@ -727,7 +806,7 @@ object WinterCommand {
                     )
                     .then(
                         Commands.literal("push")
-                            .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+                            .requires { WinterPermissions.hasAdmin(it) }
                             .executes { ctx ->
                                 val count = resourcePackService.sendToAllOnline()
                                 ctx.source.sender.sendMessage(
@@ -760,7 +839,7 @@ object WinterCommand {
                     )
                     .then(
                         Commands.literal("clear")
-                            .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+                            .requires { WinterPermissions.hasAdmin(it) }
                             .executes { ctx ->
                                 val count = resourcePackService.clearFromAllOnline()
                                 ctx.source.sender.sendMessage(
@@ -791,7 +870,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("setup")
-                    .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .executes { ctx -> openDialogWith(ctx) { setupDialog.openMain(it) } }
                     .then(
                         Commands.literal("wand")
@@ -834,13 +913,17 @@ object WinterCommand {
                                         Commands.argument("name", StringArgumentType.word())
                                             .executes { ctx ->
                                                 val p = requirePlayer(ctx) ?: return@executes 0
-                                                val box = setupWandController.getSelectionBox(p.uniqueId) ?: run {
-                                                    p.sendMessage(miniMessage.deserialize("<red>先にワンドで pos1 と pos2 を選択してください。</red>"))
-                                                    return@executes 0
-                                                }
+                                                val resolved = resolveSelectionOrNotify(p, setupWandController) ?: return@executes 0
                                                 val name = StringArgumentType.getString(ctx, "name")
-                                                mapConfigManager.addDestructibleRegion(name, box)
-                                                p.sendMessage(miniMessage.deserialize("<green>[Setup]</green> 破壊エリア <yellow>$name</yellow> を登録しました。"))
+                                                mapConfigManager.addDestructibleRegion(name, resolved.box)
+                                                val rangeText = WorldEditSelectionBridge.formatBox(resolved.box)
+                                                val providerLabel = miniMessage.escapeTags(resolved.providerLabel)
+                                                p.sendMessage(
+                                                    miniMessage.deserialize(
+                                                        "<green>[Setup]</green> 破壊エリア <yellow>${miniMessage.escapeTags(name)}</yellow> を登録しました。" +
+                                                            " <gray>(取得元: $providerLabel / 範囲: $rangeText)</gray>"
+                                                    )
+                                                )
                                                 Command.SINGLE_SUCCESS
                                             }
                                     )
@@ -886,6 +969,7 @@ object WinterCommand {
             )
             .then(
                 Commands.literal("vehicle")
+                    .requires { WinterPermissions.hasAdmin(it) }
                     .then(
                         Commands.literal("spawn")
                             .executes { ctx ->
@@ -943,23 +1027,14 @@ object WinterCommand {
                             }
                     )
             )
-            .then(
-                ModelDebugCommand.buildSubcommand(
-                    modelBridgeProvider = { modelBridge },
-                    modelConfigProvider = { modelConfig },
-                    onEntityAttached = { entity, modelId ->
-                        combatImpl.syncAttachedModelOverride(entity, modelId)
-                    }
-                )
-            )
             .build()
 
-        commands.register(root, "極寒ニッポン防衛記 デバッグコマンド")
+        commands.register(root, "極寒ニッポン防衛記 コマンド")
     }
 
     private fun gateToggle(command: String, enabled: Boolean, configManager: MapConfigManager) =
         Commands.literal(command)
-            .requires { src -> src.sender.isOp || src.sender.hasPermission("winter.admin") }
+            .requires { WinterPermissions.hasAdmin(it) }
             .executes { ctx ->
                 val sender = ctx.source.sender
                 if (!configManager.setGateNegotiationEnabled(enabled)) {
@@ -1156,6 +1231,19 @@ object WinterCommand {
         return Command.SINGLE_SUCCESS
     }
 
+    private fun resolveSelectionOrNotify(
+        player: Player,
+        wandController: SetupWandController
+    ): jp.contest.winter.setup.ResolvedSelection? {
+        val wandBox = wandController.getSelectionBox(player.uniqueId)
+        val weResult = WorldEditSelectionBridge.readSelection(player)
+        return WorldEditSelectionBridge.resolveZoneSelection(wandBox, weResult) ?: run {
+            val detail = miniMessage.escapeTags(WorldEditSelectionBridge.buildMissingSelectionMessage(weResult))
+            player.sendMessage(miniMessage.deserialize("<red>$detail</red>"))
+            null
+        }
+    }
+
     private fun setupSetZone(
         ctx: CommandContext<CommandSourceStack>,
         wandController: SetupWandController,
@@ -1163,12 +1251,16 @@ object WinterCommand {
         zoneId: ZoneId
     ): Int {
         val p = requirePlayer(ctx) ?: return 0
-        val box = wandController.getSelectionBox(p.uniqueId) ?: run {
-            p.sendMessage(miniMessage.deserialize("<red>先に /winter setup wand で pos1 と pos2 を選択してください。</red>"))
-            return 0
-        }
-        mapConfigManager.setZone(zoneId, box)
-        p.sendMessage(miniMessage.deserialize("<green>[Setup]</green> ゾーン <aqua>${zoneId.displayName}</aqua> を保存しました。"))
+        val resolved = resolveSelectionOrNotify(p, wandController) ?: return 0
+        mapConfigManager.setZone(zoneId, resolved.box)
+        val rangeText = WorldEditSelectionBridge.formatBox(resolved.box)
+        val providerLabel = miniMessage.escapeTags(resolved.providerLabel)
+        p.sendMessage(
+            miniMessage.deserialize(
+                "<green>[Setup]</green> ゾーン <aqua>${zoneId.displayName}</aqua> を保存しました。" +
+                    " <gray>(取得元: $providerLabel / 範囲: $rangeText)</gray>"
+            )
+        )
         return Command.SINGLE_SUCCESS
     }
 

@@ -1,5 +1,6 @@
 package jp.contest.winter.ui.dialog
 
+import jp.contest.winter.ui.engine.CanvasDialogBuilder
 import io.papermc.paper.dialog.Dialog
 import io.papermc.paper.registry.data.dialog.ActionButton
 import io.papermc.paper.registry.data.dialog.DialogBase
@@ -36,14 +37,10 @@ object RecipeCraftDialog {
         val counts = skill.buildInventoryItemCounts(player)
 
         val bodies = mutableListOf<DialogBody>()
-        bodies.add(
-            DialogBody.plainMessage(
-                mm.deserialize(
-                    "<gold>料理Lv.${cookProg.level}</gold> <gray>(${cookProg.currentExp}/${cookProg.nextLevelExp} EXP)</gray>  |  " +
-                        "<aqua>技術Lv.${techProg.level}</aqua> <gray>(${techProg.currentExp}/${techProg.nextLevelExp} EXP)</gray>"
-                )
-            )
-        )
+        bodies.add(CanvasDialogBuilder.banner("冬囲い工房　・　レシピ図鑑",
+            "料理 Lv.${cookProg.level}　${cookProg.currentExp}/${cookProg.nextLevelExp} EXP",
+            "技術 Lv.${techProg.level}　${techProg.currentExp}/${techProg.nextLevelExp} EXP"))
+
 
         // 料理レシピ（大鍋用：チーム内最大料理Lvで解放判定）
         val teamCookLevel = maxOf(

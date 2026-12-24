@@ -1,0 +1,42 @@
+*{box-sizing:border-box;margin:0}
+body{width:300px;height:144px;background:radial-gradient(ellipse at top,#253b55,#121c2b 78%);color:#edd08a;font: bold 8px "Yu Gothic",sans-serif;position:relative;border:1px solid #c89b4b;box-shadow:inset 0 0 0 2px #121c2b,inset 0 0 0 2.5px #c89b4b}
+body:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.09;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.83' numOctaves='3'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' opacity='.8' d='M0 0H90V90H0Z'/%3E%3C/svg%3E")}
+body:before{content:"";position:absolute;inset:2px;box-shadow:0 0 0 .5px #edd08a;clip-path:polygon(0 0,100% 0,100% 100%,0 100%);border:2px solid #edd08a;mask:conic-gradient(at 9px 9px,transparent 75%,black 0) 0 0/100% 100%,radial-gradient(circle at top right,black 9px,transparent 9px),radial-gradient(circle at bottom right,black 9px,transparent 9px),radial-gradient(circle at bottom left,black 9px,transparent 9px)}
+header,nav,aside,section,main,footer,.execute,article{position:absolute}
+header{left:8px;top:8px;font:900 9px "Yu Mincho",serif}
+nav{display:flex;gap:3px;left:71px;top:8px}
+button,aside,article{font:inherit;color:#fff5de;background:linear-gradient(#273d57,#1b293d);border:.5px solid #c89b4b;border-radius:3px;text-align:center}
+button{width:52px;height:18px;box-shadow:inset 0 0 0 1px #ffffff0f}
+.red{background:linear-gradient(#d34a32,#a8241c);border-color:#edd08a}
+aside,article{left:8px;top:26px;width:120px;height:90px;padding:5px;color:#edd08a;background:linear-gradient(120deg,#1b293d,#101b2c)}
+aside:has(h2){height:108px}
+aside:has(h2)~footer{left:157px;top:119px}
+aside div{text-align:left;margin:0 6px;height:18px;line-height:18px;color:white;border-bottom:.5px solid #c89b4b55}
+h2{font-size:9px;height:9px}
+section,main{display:grid;left:137px;top:26px;gap:0 3px;grid-template-columns:repeat(3,49px)}
+section button{width:49px;height:27px;font-size:6px;line-height:7px;padding:0}
+img{display:block;margin:auto;width:17px;height:17px;image-rendering:pixelated}
+main{grid-template-columns:153px;gap:9px;top:35px}
+main button,.execute{width:153px}
+.execute{left:137px;top:116px}
+footer{left:10px;top:125px;font-size:7px}
+article{border:1px solid #edd08a;display:grid;place-items:center;border-radius:0}
+article img{width:36px;height:36px;filter:drop-shadow(0 1px 3px #c89b4b77)}
+footer span{position:absolute;white-space:nowrap}
+footer span:nth-child(2){left:37px}
+footer span:nth-child(3){left:65px;font-size:6px}
+article b{font-size:10px}
+article strong{color:#fff}
+small{color:#add9f3;font-size:7px}
+
+/* 選択は朱色の押し込みとチェック、ホバーは従来の金枠で区別する。 */
+button[aria-pressed="true"]{
+  position:relative;color:#fff9dc;border-color:#ffe597;
+  background:linear-gradient(#832421,#c7422a 72%,#a12a20);
+  box-shadow:inset 0 0 0 1px #ffda75,inset 0 3px 4px #59120aa6;
+}
+button[aria-pressed="true"] small{color:#ffe4a3}
+button[aria-pressed="true"]:after{
+  content:"";position:absolute;right:2px;top:2px;width:9px;height:9px;
+  border-radius:50%;background:#ffe184 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5L4 7L8 3' fill='none' stroke='%23711f17' stroke-width='1.6'/%3E%3C/svg%3E");
+}

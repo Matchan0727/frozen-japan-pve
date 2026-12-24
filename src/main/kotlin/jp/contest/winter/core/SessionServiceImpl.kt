@@ -16,8 +16,10 @@ import jp.contest.winter.api.ToastPriority
 import jp.contest.winter.world.BaseDefenseServiceImpl
 import jp.contest.winter.world.MapStageServiceImpl
 import net.kyori.adventure.text.minimessage.MiniMessage
+import net.kyori.adventure.title.Title
 import org.bukkit.Bukkit
 import org.bukkit.Location
+import org.bukkit.Particle
 import org.bukkit.Sound
 import org.bukkit.World
 import org.bukkit.entity.Player
@@ -28,6 +30,7 @@ import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.plugin.java.JavaPlugin
 import org.bukkit.scheduler.BukkitTask
 import java.util.UUID
+import java.time.Duration
 
 /**
  * セッション進行・制限時間・就寝遷移・第3節雪鬼撃破→立春クリア・敗北処理を統括するサービス。
@@ -52,6 +55,14 @@ class SessionServiceImpl(
     var onSessionStopped: (() -> Unit)? = null
     var onSessionEnded: ((GamePhase) -> Unit)? = null
     var onLobbyStationsRespawn: ((World, String) -> Unit)? = null
+    internal val stats = SessionStatsTracker()
+    internal var onShowResult: ((Player, SessionResultSnapshot) -> Unit)? = null
+    private val resultLifecycle = ResultLifecycle { ticks, task ->
+        val pending = Bukkit.getScheduler().runTaskLater(plugin, Runnable { task() }, ticks)
+        pending::cancel
+    }
+    private val resultShown = mutableSetOf<UUID>()
+    private var resultReady = false
 
     private var runtimeSettings: CoreRuntimeSettings = CoreRuntimeSettings()
     private var tickTask: BukkitTask? = null
@@ -75,9 +86,10 @@ class SessionServiceImpl(
 
     private var customEntry: PresetEntry =
         configProvider().presets.presets[TimePreset.CUSTOM] ?: PresetEntry(480, 600, 90, 120.0, 1.0, 1.0)
+    private var runningEntry: PresetEntry? = null
 
     override val activePresetEntry: PresetEntry
-        get() = if (selectedPreset == TimePreset.CUSTOM) {
+        get() = runningEntry ?: if (selectedPreset == TimePreset.CUSTOM) {
             customEntry
         } else {
             config.presets.presets[selectedPreset] ?: customEntry
@@ -135,7 +147,9 @@ class SessionServiceImpl(
         selectedPreset = TimePreset.CUSTOM
     }
 
-    override fun startSession(initiator: Player?): Boolean {
+    override fun startSession(initiator: Player?): Boolean = startSessionWithEntry()
+
+    private fun startSessionWithEntry(entry: PresetEntry? = null): Boolean {
         if (phase == GamePhase.ACTIVE || phase == GamePhase.TRANSITIONING) {
             return false
         }
@@ -143,6 +157,10 @@ class SessionServiceImpl(
             stopSession()
         }
 
+        resultLifecycle.cancelPresentation()
+        resultReady = false
+        resultShown.clear()
+        runningEntry = entry ?: activePresetEntry
         sessionId = newSessionId()
         phase = GamePhase.ACTIVE
         currentStage = SeasonStage.SHIWASU
@@ -153,6 +171,7 @@ class SessionServiceImpl(
         participants.clear()
 
         val onlinePlayers = Bukkit.getOnlinePlayers().toList()
+        stats.start(sessionId, selectedPreset, activePresetEntry, onlinePlayers.associate { it.uniqueId to it.name })
         onlinePlayers.forEach { player ->
             participants.add(player.uniqueId)
             temperatureService.resetPlayerState(player.uniqueId)
@@ -193,6 +212,11 @@ class SessionServiceImpl(
     }
 
     fun stopSession(respawnLobbyStations: Boolean = true) {
+        resultLifecycle.cancelPresentation()
+        resultReady = false
+        resultShown.clear()
+        stats.stop()
+        runningEntry = null
         mapStageService.cancelPendingTransition()
         stopTickScheduler()
         combatService.stopSpawning()
@@ -212,38 +236,42 @@ class SessionServiceImpl(
         mapStageService.clearAllWorldsWeather()
         mapStageService.releaseAllForceLoadedChunks()
 
+        val returningParticipants = participants.toSet()
         participants.clear()
         sleepingPlayers.clear()
         remainingSeconds = null
         sleepNoticeSent = false
         currentStage = SeasonStage.SHIWASU
+        mapStageService.activeStage = SeasonStage.SHIWASU
         phase = GamePhase.LOBBY
         sessionId = newSessionId()
         if (!respawnLobbyStations) return
         mapStageService.getWorld(SeasonStage.SHIWASU)?.let { lobbyWorld ->
-            returnPlayersToLobby(lobbyWorld)
+            returnPlayersToLobby(lobbyWorld, returningParticipants)
             onLobbyStationsRespawn?.invoke(lobbyWorld, sessionId)
         }
     }
 
     /**
-     * 第2・第3節・立春ワールドに残っているプレイヤーをロビー（world_shiwasu）の待機所へ戻す。
+     * 参加者と第2・第3節・立春ワールドに残っているプレイヤーをロビーの待機所へ戻す。
      */
-    private fun returnPlayersToLobby(lobbyWorld: World) {
+    private fun returnPlayersToLobby(lobbyWorld: World, returningParticipants: Set<UUID>) {
         val stageWorldNames = SeasonStage.entries
             .mapNotNull { mapStageService.getDedicatedWorld(it)?.name }
             .toSet()
         val lobbyLoc = config.mapAnchors.lobbySpawn.toLocation(lobbyWorld)
         for (player in Bukkit.getOnlinePlayers()) {
-            if (player.world == lobbyWorld) continue
-            if (player.world.name !in stageWorldNames) continue
+            if (player.uniqueId !in returningParticipants && (player.world == lobbyWorld || player.world.name !in stageWorldNames)) continue
             if (player.isInsideVehicle) player.leaveVehicle()
             player.teleport(lobbyLoc)
         }
     }
 
-    override fun endSession(resultPhase: GamePhase) {
+    override fun endSession(resultPhase: GamePhase) = endSession(resultPhase, 0L)
+
+    private fun endSession(resultPhase: GamePhase, remainingFadeTicks: Long) {
         if (phase == resultPhase) return
+        val result = stats.finish(resultPhase, baseDefenseService.hearthHp, baseDefenseService.hearthMaxHp)
         // 暗転フェード待機中の遷移を破棄（敗北後に次ワールドで試合が復活するのを防止）
         mapStageService.cancelPendingTransition()
         phase = resultPhase
@@ -257,8 +285,62 @@ class SessionServiceImpl(
         mapStageService.releaseAllForceLoadedChunks()
         onSessionEnded?.invoke(resultPhase)
         sleepController?.updateFutonDisplaysIfDirty()
-        if (resultPhase == GamePhase.FAILED) {
-            stopTickScheduler()
+        stopTickScheduler()
+        if (result != null) {
+            resultLifecycle.present(resultPhase, remainingFadeTicks, celebrate = {
+                showResultTitle(result)
+            }, show = {
+                resultReady = true
+                for (player in result.players.mapNotNull { Bukkit.getPlayer(it.id) }) {
+                    showResultOnce(player, result)
+                }
+            })
+        }
+    }
+
+    internal fun isCurrentResult(result: SessionResultSnapshot): Boolean =
+        stats.latest === result && sessionId == result.sessionId && phase == result.outcome
+
+    internal fun markResultShown(player: Player, result: SessionResultSnapshot) {
+        if (isCurrentResult(result)) resultShown.add(player.uniqueId)
+    }
+
+    private fun showResultOnce(player: Player, result: SessionResultSnapshot) {
+        if (player.uniqueId !in resultShown && isCurrentResult(result)) onShowResult?.invoke(player, result)
+    }
+
+    internal fun actOnResult(result: SessionResultSnapshot, replay: Boolean): Boolean =
+        resultLifecycle.runAction(result.sessionId, sessionId.takeIf { isCurrentResult(result) }) {
+            stopSession()
+            if (replay) {
+                selectPreset(result.preset)
+                if (result.preset == TimePreset.CUSTOM) applyCustomSettings(result.presetEntry)
+                startSessionWithEntry(result.presetEntry)
+            } else {
+                true
+            }
+        }
+
+    private fun showResultTitle(result: SessionResultSnapshot) {
+        val clear = result.outcome == GamePhase.CLEAR
+        val title = if (clear) "<#FFB7C5><bold>立春到来！</bold>" else "<#B5DFFF><bold>大囲炉裏が消えてしまった…</bold>"
+        val subtitle = if (clear) "<#EDD08A>冬の町に春が戻った</#EDD08A>" else "<#ADC3E6>防衛失敗</#ADC3E6>"
+        val times = Title.Times.times(Duration.ofMillis(250), Duration.ofSeconds(2), Duration.ofMillis(500))
+        if (!clear) {
+            mapStageService.getWorld(currentStage)?.let { world ->
+                val hearth = config.mapAnchors.hearth.toLocation(world).add(0.0, 0.8, 0.0)
+                world.spawnParticle(Particle.SMOKE, hearth, 30, 0.6, 0.5, 0.6, 0.05)
+            }
+        }
+        for (player in result.players.mapNotNull { Bukkit.getPlayer(it.id) }) {
+            val location = player.location
+            player.showTitle(Title.title(mm.deserialize(title), mm.deserialize(subtitle), times))
+            if (clear) {
+                player.playSound(location, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.15f)
+                player.world.spawnParticle(Particle.CHERRY_LEAVES, location.add(0.0, 3.0, 0.0), 30, 2.8, 1.4, 2.8, 0.04)
+            } else {
+                player.playSound(location, Sound.BLOCK_FIRE_EXTINGUISH, 0.9f, 0.8f)
+            }
         }
     }
 
@@ -343,16 +425,15 @@ class SessionServiceImpl(
                 if (phase != GamePhase.TRANSITIONING) {
                     // 遷移中に敗北・強制終了した場合は試合を再開しない
                     plugin.logger.info("[SessionService] 遷移完了時に phase=$phase のため試合再開をスキップしました。")
+                } else if (targetStage == SeasonStage.RISSHUN && currentStage != targetStage) {
+                    phase = GamePhase.ACTIVE
+                    combatService.startStageSpawning(currentStage, participants.size.coerceAtLeast(1))
                 } else if (targetStage == SeasonStage.RISSHUN) {
                     combatService.stopSpawning()
                     combatService.despawnAllEnemies(sessionId)
                     baseDefenseService.stopAutoRepairTask()
-                    endSession(GamePhase.CLEAR)
-                    hudService.pushToast(
-                        mm.deserialize("<gold><bold>立春到来！雪鬼を討伐し、春を迎えました！</bold></gold>"),
-                        ToastPriority.CRITICAL,
-                        80L
-                    )
+                    val remainingFade = if (fadeStyle == FadeStyle.INSTANT) 0L else mapStageService.fadeTicksAfterBlackout
+                    endSession(GamePhase.CLEAR, remainingFade)
                     broadcast("<gold><bold>[クリア]</bold></gold> 暖かい朝が訪れました。<yellow>立春</yellow> です！")
                 } else {
                     phase = GamePhase.ACTIVE
@@ -407,14 +488,23 @@ class SessionServiceImpl(
     }
 
     /**
-     * 試合中に切断した参加者が再接続した際、旧ワールドに取り残されないようアクティブステージのワールドへ合流させる。
+     * 試合中に切断した参加者を現在の節へ合流させ、結果の表示時刻を過ぎていれば表示する。
      * （HUD 再表示は HudServiceImpl、氷漬け見た目の再生成は TemperatureServiceImpl の join ハンドラが担当）
      */
     @EventHandler(priority = EventPriority.LOW)
     fun onParticipantRejoin(event: PlayerJoinEvent) {
-        if (phase != GamePhase.ACTIVE && phase != GamePhase.TRANSITIONING) return
         val player = event.player
         if (player.uniqueId !in participants) return
+        if (phase == GamePhase.ACTIVE || phase == GamePhase.TRANSITIONING || phase == GamePhase.CLEAR) {
+            rejoinStage(player)
+        }
+        if (resultReady) {
+            val result = stats.latest
+            if (result != null) showResultOnce(player, result)
+        }
+    }
+
+    private fun rejoinStage(player: Player) {
         sleepingPlayers.remove(player.uniqueId)
         val activeWorld = mapStageService.getWorld(currentStage) ?: return
         if (player.world == activeWorld) return

@@ -2,6 +2,27 @@ name: FrozenJapanPvE
 version: '0.1.0-SNAPSHOT'
 main: jp.contest.winter.WinterPlugin
 api-version: '26.3'
+permissions:
+  winter.ui:
+    description: 統合メニュー・Canvas Dialog の操作（/winter ui click, /winter ui shader）および進行中の門前交渉を開く
+    default: true
+  winter.result:
+    description: 直近セッションのリザルト画面を閲覧する（/winter result）
+    default: true
+  winter.lobby:
+    description: ロビー画面を開く（/winter lobby）
+    default: true
+  winter.rp.apply:
+    description: 自分へリソースパックを再適用する（/winter rp apply）
+    default: true
+  winter.admin:
+    description: 管理者・デバッグ用コマンドおよびセットアップ機能を利用する
+    default: op
+    children:
+      winter.ui: true
+      winter.result: true
+      winter.lobby: true
+      winter.rp.apply: true
 dependencies:
   server:
     BetterModel:

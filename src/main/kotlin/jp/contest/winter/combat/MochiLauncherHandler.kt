@@ -197,13 +197,17 @@ class MochiLauncherHandler(
 
     override fun onSecondaryUse(player: Player, itemStack: ItemStack): Boolean = false
 
+    internal fun selectedAmmo(player: Player, roasted: Int, fresh: Int): MochiAmmoType? =
+        CombatLogic.selectMochiAmmo(player.gameMode == GameMode.CREATIVE,
+            preferRoastedByPlayer[player.uniqueId] ?: true, roasted, fresh).ammoType
+
+    internal fun remainingMillis(player: Player): Long =
+        CombatLogic.computeCooldownRemainingMillis(System.currentTimeMillis(), lastFiredMillis[player.uniqueId])
+
     override fun getHudState(player: Player, itemStack: ItemStack): WeaponHudState {
         val ammoCount = skillService.countItem(player, ItemId.FRESH_MOCHI) +
             skillService.countItem(player, ItemId.ROASTED_MOCHI)
-        val remaining = CombatLogic.computeCooldownRemainingMillis(
-            nowMillis = System.currentTimeMillis(),
-            lastFiredMillis = lastFiredMillis[player.uniqueId]
-        )
+        val remaining = remainingMillis(player)
         return WeaponHudState(
             weaponId = weaponItemId,
             ammoCount = ammoCount,

@@ -537,7 +537,7 @@ class SnowVehicleService(
             return result
         }
 
-        val totalPool = baseDefenseService.depositRepairMaterials(result.gainedRepairPoints)
+        val totalPool = baseDefenseService.addRepairMaterial(result.gainedRepairPoints, player.uniqueId)
         Bukkit.getWorld(state.worldName)?.let { w ->
             views[vehicleId]?.syncCargoDisplay(w, sessionProvider().sessionId, state)
         } ?: views[vehicleId]?.updateLabelIfDirty(state)

@@ -1,0 +1,85 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_52_18.png",
+      "height": 18,
+      "ascent": 7,
+      "chars": [
+        "\ue930"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_153_18.png",
+      "height": 18,
+      "ascent": 7,
+      "chars": [
+        "\ue931"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_49_27.png",
+      "height": 27,
+      "ascent": 7,
+      "chars": [
+        "\ue9c2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_153_27.png",
+      "height": 27,
+      "ascent": 7,
+      "chars": [
+        "\uea2c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_90_45.png",
+      "height": 45,
+      "ascent": 7,
+      "chars": [
+        "\uea5d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_136_18.png",
+      "height": 18,
+      "ascent": 7,
+      "chars": [
+        "\uea5e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_90_18.png",
+      "height": 18,
+      "ascent": 7,
+      "chars": [
+        "\ueaf2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_21_18.png",
+      "height": 18,
+      "ascent": 7,
+      "chars": [
+        "\ueb53"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_66_18.png",
+      "height": 18,
+      "ascent": 7,
+      "chars": [
+        "\ueb54"
+      ]
+    }
+  ]
+}

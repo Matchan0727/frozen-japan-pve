@@ -8,6 +8,11 @@
 
 > AI への指示：Dialog API を実装する際は、必ずこのファイルに記載された import とビルダー構文のみを使用すること。未記載のメソッドを推測して書かないこと。
 
+## 統合メニューの本文幅
+
+Paper 26.3.build.278-stable の DialogBody を javap で確認。幅指定は
+`DialogBody.plainMessage(Component, int)`。26.3 の FocusableTextWidget は左右各 4px の余白を引く。
+
 ## 1. 確認済み Import 一覧
 `DialogTestScreens.kt` で `.\gradlew.bat build` がエラー 0 で通過した実在 import のみ記載。
 
@@ -214,3 +219,5 @@ player.showDialog(dialog)
 - **`DialogBase.DialogAfterAction`:** `CLOSE` / `NONE` / `WAIT_FOR_RESPONSE` の3種。ボタン押下後に画面を閉じる場合は `CLOSE` を指定する。
 - **アイテムカスタム名:** 旧 `ItemMeta` ではなく `ItemStack.of(Material)` + `setData(DataComponentTypes.CUSTOM_NAME, component)` を使用する。
 - **実機確認待ち項目:** カスタムフォントの高さ上限、折り返し幅の目安、`ESC` で閉じた時の挙動、`showTooltip(true)` 時のアイテムツールチップ表示位置。
+
+Adventure API 5.2.0 の Audience を javap で確認。見学時は `player.closeDialog()` で画面を閉じる。

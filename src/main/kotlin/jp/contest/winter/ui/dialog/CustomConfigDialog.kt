@@ -1,10 +1,10 @@
 package jp.contest.winter.ui.dialog
 
+import jp.contest.winter.ui.engine.CanvasDialogBuilder
 import io.papermc.paper.dialog.Dialog
 import io.papermc.paper.registry.data.dialog.ActionButton
 import io.papermc.paper.registry.data.dialog.DialogBase
 import io.papermc.paper.registry.data.dialog.action.DialogAction
-import io.papermc.paper.registry.data.dialog.body.DialogBody
 import io.papermc.paper.registry.data.dialog.input.DialogInput
 import io.papermc.paper.registry.data.dialog.type.DialogType
 import jp.contest.winter.api.GamePhase
@@ -137,13 +137,8 @@ object CustomConfigDialog {
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.CLOSE)
-                        .body(
-                            listOf(
-                                DialogBody.plainMessage(
-                                    mm.deserialize("<gray>各スライダーを調整して「適用して戻る」を押してください。</gray>")
-                                )
-                            )
-                        )
+                        .body(listOf(CanvasDialogBuilder.banner("時間・難易度の調整",
+                            "各スライダーを調整して「適用して戻る」を選択")))
                         .inputs(listOf(shiwasuSlider, shogatsuSlider, coldSlider))
                         .build()
                 )

@@ -1,5 +1,6 @@
 package jp.contest.winter.ui.dialog
 
+import jp.contest.winter.ui.engine.CanvasDialogBuilder
 import io.papermc.paper.dialog.Dialog
 import io.papermc.paper.registry.data.dialog.ActionButton
 import io.papermc.paper.registry.data.dialog.DialogBase
@@ -51,15 +52,11 @@ object AllySummonDialog {
         }
 
         val bodies = mutableListOf<DialogBody>()
-        bodies.add(
-            DialogBody.plainMessage(
-                mm.deserialize(
-                    "<white>現在の味方稼働：</white><aqua>雪だるま $snowCount/${AllySummonBalance.MAX_SNOWMEN}</aqua> <gray>/</gray> " +
-                        "<gold>救助犬 $dogCount/${AllySummonBalance.MAX_DOGS}</gold>\n" +
-                        "<gray>温かい料理・飲み物を味方NPCへ右クリックで差し入れると温かさタイマーを延長できます。</gray>"
-                )
-            )
-        )
+        bodies.add(CanvasDialogBuilder.banner("町内会　・　仲間の詳細",
+            "雪だるま $snowCount/${AllySummonBalance.MAX_SNOWMEN}　救助犬 $dogCount/${AllySummonBalance.MAX_DOGS}",
+            "温かい料理・飲み物を右クリックで差し入れると",
+            "仲間の活動時間が延びます。"))
+
 
         val snowItem = skill.createItem(AllySummonBalance.kitItemFor(AllyType.SNOWMAN), 1)
         bodies.add(

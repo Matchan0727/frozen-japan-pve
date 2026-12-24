@@ -1,0 +1,68 @@
+# 冬囲い工房の生成と動作確認
+
+## 再生成
+
+Windows、Python 3.13、Google Chrome、游ゴシックと游明朝を使用。PowerShell でリポジトリ直下から実行する。Chrome は Playwright の chrome チャンネルを使う。
+
+```powershell
+uv venv build/ui-env --python 3.13
+uv pip install --python build/ui-env/Scripts/python.exe -r scripts/ui_pipeline/requirements.txt
+build/ui-env/Scripts/python.exe scripts/ui_pipeline/build_pack_and_kt.py
+build/ui-env/Scripts/python.exe -m unittest discover -s scripts/ui_pipeline
+build/ui-env/Scripts/python.exe scripts/ui_pipeline/validate_ui.py
+python scripts/validate_rp.py
+./gradlew test
+./gradlew build packageResourcePack
+```
+
+- `ui-src/hub_*.html` と `theme.css` を編集する。クラフトの詳細パネルは HTML 内の template を使う。
+- `render_ui.py` で DOM の矩形を読み、300×144 の本文を 2 倍で描画する。各行の 3 枚の画像は 200×18。ボタンの上端と高さは 9 の倍数に揃える。
+- `gen_hitbox.py` は両端 2 画素の α が 1 の画像を同寸ごとに共有する。26.3 のクリック判定はグリフの実高を使うため、各ボタンの上端の行に 1 回だけ置く。判定の右端には送り幅が使われるため、PNG は DOM 幅から 1px 引く。ascent は基準線と同じ 7 にし、上端の 1px のずれを防ぐ。
+- 本文幅 320px のうち左右余白を除いた 312px を、各文字の処理途中でも超えないようにする。300px 巻き戻す際は負の送りを先に適用する。正の送りを先に適用すると一時的に 320px に達し、背景とクリック領域が別の行になる。
+- 固定ホバー画像の向きは UV 座標で決める。パネルと金枠はどちらも 256×256 のアトラスの中央をまたぐように両辺を 128px より大きく保つ。
+- `build_pack_and_kt.py` が `resourcepack/assets/winter/` 以下の `textures/ui/generated/`、`textures/gui/sprites/tooltip/`、`font/ui_*.json` と `ui/engine/UiScreensGenerated.kt` を出力する。
+- [確認画像](ui-mockups/pipeline_debug_preview.png) の緑線がボタン、横線が行境界。お餅ランチャーのホバーを合成している。実際の所持数等はサーバーが表示時に取得する。
+
+## 26.3 の確認手順
+
+1. `build/resourcepack/frozen-japan-pve-rp.zip` を Minecraft 26.3 のリソースパック画面で有効化する。サーバーから旧版が配信される場合はローカル検証用の配信を切るか、同じ新版を配信する。
+2. `./gradlew runServer` を実行し、コンソールの `winter dialogtest hub` で全画面の生成を確認する。ゲームから localhost へ接続する。
+3. `/winter dialog hub` でクラフトを開く。4 タブを切り替え、各タイルにマウスを置く。左パネルと金枠の位置、カーソル付近の黒紫枠の有無、最下行のクリックを GUI スケール 2・3・自動で確認する。F2 で撮影し、ゲームディレクトリの screenshots を確認する。
+4. 試合参加中にタイルを選び、素材の過不足と実行後の消費・獲得数を確認する。焼き餅弾は鍋のレシピを開く。拠点管理で一括納品、味方召喚で上限・素材不足、耐寒診断で数値の更新を確認する。氷漬け時は消費できないことを確認する。
+5. `/winter ui shader off` 後に開き直すと通常の説明になる。`on` で固定表示に戻す。設定は接続中のプレイヤー単位。パックを読み込めない環境ではこのコマンドでシェーダー自体のコンパイルは回避できない。
+
+26.3 の GUI は `assets/minecraft/shaders/core/text.vsh` の IS_GUI 分岐を使う。色は ShaderTagColor と合わせる。固定位置は Dialog のヘッダー 33、上余白 30、フッター 5、本文余白 4、本文高さ 144、アクション行 30 に依存する。画面をスクロールする場合や異なるクライアントでは通常ホバーを使用する。F3+H の詳細ツールチップは追加のアイテム情報を出す場合がある。
+
+## HUD とゲーム画面の確認
+
+`ui-src/hud/index.html` を開くと配置例、末尾に `?parts` を付けると各部品を確認できる。再生成時に `build/ui-preview/` に HUD の配置例と各 Dialog の背景を出力する。HUD は実寸の 2 倍で撮影し、幅 96px 以下の帯に分けて `winter:ui_hud` に登録する。HP と体温は空を含む 0〜20。白色のバニラ BossBar は透過するため、同じパックを使う他の白色バーにも影響する。
+
+`ui-src/dialogs/` は工房と同じ 300×144px。交渉カードは工房の先頭 3 マスと左パネルの座標を共有する。詳細画面は共通の罫線入り背景を必要な行だけ使い、入力、確認、アイテムのプレビューには Paper の標準部品を併用する。画像内の操作は表示ごとの識別子とセッション、有効期限、プレイヤーを照合する。
+
+管理者は `/winter dialog` で一覧を開ける。コンソールの `winter dialogtest hub` は全テンプレートを両ホバー方式で生成する。クリックや描画はクライアントで確認する。
+
+| コマンド末尾 | 確認内容 |
+|---|---|
+| hud | 10秒間のプレビュー。5秒で警告と餅の種類が交代し、元の表示に戻る |
+| hub | 工房4タブ、詳細、耐寒の内訳とゲージ |
+| lobby | 現在の設定、カスタム値の保持。開始は実際に試合を開始する |
+| negotiate | 体験表示。3枚の金枠と説明、通常ホバーへの切替。実戦では先着・消費・時間切れも確認 |
+| sos | 通常時は例示値。実際の氷漬け時は吹き出しと救助が有効 |
+| cargo | 体験表示。実車から開いてページ送り、満杯、拠点外、納品、乗車と回収を確認 |
+| result clear / result failed | 桜と氷、称号、見学ボタンの戦績。実際の再戦は試合後の管理者のみ |
+
+### 文字幅とスクリーンショット補正
+
+- 26.3 標準の英数字の送りを `HudLayout.estimateTextWidthPx` で共有する。例として `10.1m` は 26px。小数点を 6px とすると中央揃えの行だけ 2px 右にずれ、GUI スケール 3 では 6px の段差になる。
+- `winter:ui_text` の ℃ は 10×8px で送り 11px。ゲート温度計にも同じフォントを適用する。
+- Toast は 14px の枠に 8px の文字を中央配置するため ascent を 8 から 10 に変更。文字の上下に 3px ずつ確保する。HUD のゲージは ascent -2、Dialog では同じ画像を ascent 4 の `winter:ui_gauge` で使い、次の背景行に隠れないようにする。
+
+### ボタンの選択表示
+
+工房のレシピとロビーのプリセットは `aria-pressed="false"` を付けておく。Playwright が各ボタンを一つずつ true にして撮影し、通常状態から変わった帯だけを `selectedSlices` に登録する。選択時の配色とチェックは `ui-src/theme.css` で変更できる。選択中の原本画像は `build/ui-preview/craft_pick_*.png` と `lobby_*.png` で確認できる。ゲーム内ではホバーを外した後、別のタブから戻った時、カスタム設定を適用した時に選択表示を確認する。
+
+### 空白を含む可変文字列の行ずれ
+
+`winter:ui_text` では半角空白 4px と全角空白 9px を bitmap の参照より先に定義する。26.3 の `ascii.png` の半角空白は透明で、先に採用されると送りが 1px になる。中央揃えでは空白 1 個の誤差 3px で背景全体が約 1.5px 動く。HUD と Canvas の可変テキストは `HudLayout.appendText` を通し、既存パックでも `winter:ui_space` で空白を明示する。
+
+実機では「応急修復材」から「防寒着 T1」「防寒着 T2」に切り替え、選択名と同じ行の枠を確認する。ロビー下部の 2 行、リザルトの MVP と総合評価でも左右の枠が縦につながることを確認する。

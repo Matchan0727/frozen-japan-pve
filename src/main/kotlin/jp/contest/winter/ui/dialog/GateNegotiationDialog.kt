@@ -1,20 +1,13 @@
 package jp.contest.winter.ui.dialog
 
-import io.papermc.paper.dialog.Dialog
-import io.papermc.paper.registry.data.dialog.ActionButton
-import io.papermc.paper.registry.data.dialog.DialogBase
-import io.papermc.paper.registry.data.dialog.action.DialogAction
-import io.papermc.paper.registry.data.dialog.body.DialogBody
-import io.papermc.paper.registry.data.dialog.type.DialogType
+import jp.contest.winter.ui.engine.Overlay
+import jp.contest.winter.ui.engine.UiClickRouter
+import org.bukkit.entity.Player
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.combat.GateChoice
 import jp.contest.winter.skill.SkillServiceImpl
-import jp.contest.winter.ui.hud.UiGlyphs
-import net.kyori.adventure.text.minimessage.MiniMessage
-import org.bukkit.entity.Player
 
 internal object GateNegotiationDialog {
-    private val mm = MiniMessage.miniMessage()
     private val dishes = listOf(ItemId.TONJIRU, ItemId.ODEN, ItemId.ROASTED_SWEET_POTATO, ItemId.AMAZAKE)
 
     private data class Option(val choice: GateChoice, val title: String, val cost: String, val effect: String)
@@ -47,48 +40,17 @@ internal object GateNegotiationDialog {
         return required.all { (item, amount) -> skill.consumeItem(player, item, amount) }
     }
 
-    fun create(
-        player: Player,
-        skill: SkillServiceImpl,
-        preview: Boolean,
+    fun show(
+        router: UiClickRouter, player: Player, skill: SkillServiceImpl, preview: Boolean,
         onSelect: (Player, GateChoice) -> Unit
-    ): Dialog {
-        val header = UiGlyphs.glyph(UiGlyphs.ICON_MOCHI)
-            .append(mm.deserialize(" <gold><bold>【正月】門前交渉</bold></gold>"))
-        val description = if (preview) {
-            "<yellow>デバッグ表示。選択しても襲撃や所持品に影響しません。</yellow>"
-        } else {
-            "<aqua>吹雪の中、野盗の頭目が門前に姿を現した。</aqua>\n" +
-                "<gray>制限時間は出現から25秒。仲間の最初の選択で決着します。</gray>"
+    ) {
+        val choices = listOf("food", "threat", "throw").zip(options).toMap()
+        val fields = options.mapIndexed { index, option ->
+            Overlay(7, 151 + index * 52, if (cost(player, skill, option.choice) == null) "不足" else "可能")
         }
-        val body = mutableListOf<DialogBody>(DialogBody.plainMessage(mm.deserialize(description)))
-        val buttons = options.map { option ->
-            val available = cost(player, skill, option.choice) != null
-            body += DialogBody.plainMessage(mm.deserialize(
-                "<gold>${option.title}</gold>\n<white>${option.cost}</white>" +
-                    (if (available) "" else " <red>（不足）</red>") + "\n<gray>${option.effect}</gray>"
-            ))
-            val button = ActionButton.builder(mm.deserialize(
-                if (available) "<yellow>${option.title}</yellow>" else "<gray>${option.title}（不足）</gray>"
-            )).width(280)
-            if (available) {
-                button.action(DialogAction.customClick(
-                    { _, audience -> (audience as? Player)?.let { onSelect(it, option.choice) } },
-                    DialogLayout.freshOptions()
-                ))
-            }
-            button.build()
-        }
-        val close = ActionButton.builder(mm.deserialize("<gray>閉じる</gray>")).width(DialogLayout.BUTTON_WIDTH_SMALL).build()
-        return Dialog.create { builder ->
-            builder.empty()
-                .base(DialogBase.builder(header)
-                    .canCloseWithEscape(true)
-                    .pause(false)
-                    .afterAction(DialogBase.DialogAfterAction.CLOSE)
-                    .body(body)
-                    .build())
-                .type(DialogType.multiAction(buttons).exitAction(close).columns(1).build())
+        val tips = choices.mapValues { (_, o) -> "${o.title}\n${o.cost}\n${o.effect}" }
+        router.show(player, "negotiate", if (preview) "門前交渉・体験表示" else "正月の襲撃", fields, tips) { actor, action ->
+            onSelect(actor, choices.getValue(action).choice)
         }
     }
 }

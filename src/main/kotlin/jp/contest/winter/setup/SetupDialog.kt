@@ -76,7 +76,7 @@ class SetupDialog(
             btn("<yellow>範囲選択ワンドを受取る</yellow>", "<gray>左クリック pos1 / 右クリック pos2</gray>") { p ->
                 wandController.giveWand(p)
             },
-            btn("<aqua>ゾーン＆破壊エリア登録</aqua>", "<gray>pos1〜pos2 を温度ゾーン/修復範囲として保存</gray>") { p -> openRegions(p) },
+            btn("<aqua>ゾーン＆破壊エリア登録</aqua>", "<gray>WorldEdit またはワンドの選択範囲を温度ゾーン/修復範囲として保存</gray>") { p -> openRegions(p) },
             btn("<light_purple>4ワールド割当</light_purple>", "<gray>師走・正月・節分・立春のワールド設定</gray>") { p -> openWorlds(p) },
             btn("<green>全設定ポイント可視化</green>", "<gray>10秒間パーティクル＆ラベル表示</gray>") { p ->
                 wandController.previewAllPoints(p)
@@ -243,24 +243,44 @@ class SetupDialog(
         )
     }
 
+    private fun resolveSelectionOrNotify(player: Player): ResolvedSelection? {
+        val wandBox = wandController.getSelectionBox(player.uniqueId)
+        val weResult = WorldEditSelectionBridge.readSelection(player)
+        return WorldEditSelectionBridge.resolveZoneSelection(wandBox, weResult) ?: run {
+            val detail = mm.escapeTags(WorldEditSelectionBridge.buildMissingSelectionMessage(weResult))
+            player.sendMessage(mm.deserialize("<red>$detail</red>"))
+            null
+        }
+    }
+
     fun openRegions(player: Player) {
         if (!hasAdmin(player)) return
-        val (p1, p2) = wandController.getSelection(player.uniqueId)
-        val selText = if (p1 != null && p2 != null) {
-            "<green>pos1(${p1.x},${p1.y},${p1.z}) 〜 pos2(${p2.x},${p2.y},${p2.z})</green>"
+        val wandBox = wandController.getSelectionBox(player.uniqueId)
+        val weResult = WorldEditSelectionBridge.readSelection(player)
+        val resolved = WorldEditSelectionBridge.resolveZoneSelection(wandBox, weResult)
+        val selText = if (resolved != null) {
+            val rangeText = WorldEditSelectionBridge.formatBox(resolved.box)
+            val providerLabel = mm.escapeTags(resolved.providerLabel)
+            "<green>$rangeText</green> <gray>(取得元: $providerLabel)</gray>"
         } else {
-            "<yellow>ワンドで pos1 と pos2 を選択してください</yellow>"
+            val hint = mm.escapeTags(WorldEditSelectionBridge.buildMissingSelectionMessage(weResult))
+            "<yellow>$hint</yellow>"
         }
 
         fun zoneBtn(zone: ZoneId): ActionButton =
             btn("<aqua>${zone.displayName} (${zone.name})</aqua>", "<gray>選択範囲を温度ゾーンとして保存</gray>") { p ->
-                val box = wandController.getSelectionBox(p.uniqueId)
-                if (box == null) {
-                    p.sendMessage(mm.deserialize("<red>先に範囲選択ワンドで pos1 と pos2 を選択してください。</red>"))
-                } else {
-                    configManager.setZone(zone, box)
+                val sel = resolveSelectionOrNotify(p)
+                if (sel != null) {
+                    configManager.setZone(zone, sel.box)
+                    val rangeText = WorldEditSelectionBridge.formatBox(sel.box)
+                    val providerLabel = mm.escapeTags(sel.providerLabel)
                     p.playSound(p.location, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.2f)
-                    p.sendMessage(mm.deserialize("<green>[Setup]</green> ゾーン <aqua>${zone.displayName}</aqua> を保存しました。"))
+                    p.sendMessage(
+                        mm.deserialize(
+                            "<green>[Setup]</green> ゾーン <aqua>${zone.displayName}</aqua> を保存しました。" +
+                                " <gray>(取得元: $providerLabel / 範囲: $rangeText)</gray>"
+                        )
+                    )
                 }
                 openRegions(p)
             }
@@ -271,14 +291,19 @@ class SetupDialog(
             zoneBtn(ZoneId.BRIDGE_RIVER),
             zoneBtn(ZoneId.CITY),
             btn("<gold>破壊エリアを追加</gold> <gray>(${configManager.namedDestructibles.size}件)</gray>", "<gray>選択範囲を自動修復対象に追加</gray>") { p ->
-                val box = wandController.getSelectionBox(p.uniqueId)
-                if (box == null) {
-                    p.sendMessage(mm.deserialize("<red>先に範囲選択ワンドで pos1 と pos2 を選択してください。</red>"))
-                } else {
+                val sel = resolveSelectionOrNotify(p)
+                if (sel != null) {
                     val name = "area_${configManager.namedDestructibles.size + 1}"
-                    configManager.addDestructibleRegion(name, box)
+                    configManager.addDestructibleRegion(name, sel.box)
+                    val rangeText = WorldEditSelectionBridge.formatBox(sel.box)
+                    val providerLabel = mm.escapeTags(sel.providerLabel)
                     p.playSound(p.location, Sound.BLOCK_WOOD_PLACE, 0.8f, 1.2f)
-                    p.sendMessage(mm.deserialize("<green>[Setup]</green> 破壊エリア <yellow>$name</yellow> を追加しました。"))
+                    p.sendMessage(
+                        mm.deserialize(
+                            "<green>[Setup]</green> 破壊エリア <yellow>$name</yellow> を追加しました。" +
+                                " <gray>(取得元: $providerLabel / 範囲: $rangeText)</gray>"
+                        )
+                    )
                 }
                 openRegions(p)
             },

@@ -1,0 +1,46 @@
+header{left:12px;right:12px;text-align:center;letter-spacing:2px;border-bottom:1px solid #b68d48;line-height:14px}
+.cards,.actions,.tiles{position:absolute;display:flex;left:11px;top:26px;gap:3px}
+.cards button{width:90px;height:45px;font-size:10px;line-height:15px}
+#gallery .cards button:nth-child(2){background:linear-gradient(#884536,#692922)}
+.actions{top:116px}
+.actions button{width:90px}
+.actions button:first-child:last-child,.wide{width:276px}
+.actions button:first-child:nth-last-child(2),.actions button:nth-child(2):last-child{width:136px}
+.strip{position:absolute;inset:77px 11px 33px;background:#0f1c2f;border:1px solid #987641;border-radius:3px}
+aside img{width:66px;height:62px;image-rendering:auto}
+article strong,article small{white-space:pre-line;line-height:10px}
+#negotiate main{top:71px;font-size:7px;color:white}
+#frozen_sos aside{height:108px;text-align:left;line-height:18px;padding:4px 10px;background:radial-gradient(ellipse at top right,#306186,#0c1b33)}
+#frozen_sos main{top:26px}
+#frozen_sos main button:last-child{height:27px}
+.tiles{top:44px;display:grid;grid-template-columns:repeat(2,136px);gap:0 4px}
+.tiles div{height:18px;border:1px solid #816741;background:#0e1b30;border-radius:3px;color:#ecc678;line-height:16px;padding-left:3px}
+#vehicle_cargo .actions button{width:66px;font-size:7px}
+#vehicle_cargo nav{top:26px;left:244px;gap:2px}
+#vehicle_cargo nav button{width:21px}
+#vehicle_cargo header img{float:left;width:26px;height:12px}
+#result{background:radial-gradient(ellipse at left,#853f54,#271f34 66%)}
+#result.ice{background:radial-gradient(ellipse at left,#346487,#111c35 66%)}
+#result header{color:#ffd9d5}
+#result header:after{content:"　❀　立春 ・ 防衛成功　❀"}
+#result.ice header:after{content:"　❄　落城 ・ 防衛失敗　❄";color:#beeaff}
+#result aside{left:21px;width:60px;height:60px;top:28px;border:3px double #ffda87;border-radius:50%;background:radial-gradient(#2c2032,#612939);font:900 8px "Yu Mincho";padding-top:7px;box-shadow:0 0 10px #ffd38e55}
+#result.ice aside{background:#203858}
+#result aside:after{content:"◆　◆　◆";display:block;margin-top:17px}
+#result .strip{inset:25px 10px 32px 98px}
+#result .strip b{position:absolute;top:3px;left:5px;font-size:7px}
+#custom header{text-align:left}
+
+#negotiate aside{font-size:7px}
+#negotiate article{padding:2px;grid-template-rows:24px 12px 24px 18px}
+#negotiate article img{width:23px;height:23px}
+#negotiate article strong{font-size:7px}
+#negotiate article small{font-size:6px}
+#gallery .cards{display:grid;grid-template-columns:repeat(3,90px);gap:0 3px}
+.ledger{position:absolute;inset:26px 9px 8px;background:repeating-linear-gradient(#152438 0 17px,#37404a 17px 18px);border-inline:1px solid #c89b4b80}
+
+#frozen_sos aside p{position:absolute;left:8px;line-height:9px;top:8px}
+#frozen_sos aside p:nth-child(2){top:44px}
+#frozen_sos aside p:nth-child(3){top:71px}
+#result .strip b{top:5px;left:8px;letter-spacing:1px}
+#result .strip:after{content:"";position:absolute;left:7px;right:7px;top:66px;border-top:1px solid #c89b4b66}

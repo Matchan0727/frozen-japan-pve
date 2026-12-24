@@ -35,6 +35,7 @@ object ModelDebugCommand {
         onEntityAttached: (Entity, String) -> Unit = { _, _ -> }
     ): LiteralArgumentBuilder<CommandSourceStack> {
         return Commands.literal("model")
+            .requires { WinterPermissions.hasAdmin(it) }
             .then(
                 Commands.literal("list")
                     .executes { ctx -> listModels(ctx, modelBridgeProvider(), modelConfigProvider()) }

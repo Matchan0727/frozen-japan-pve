@@ -257,6 +257,9 @@ class WinterPlugin : JavaPlugin() {
             displayFacade = displayFacade
         )
         sessionRef = sessionImpl
+        baseDefenseService.stats = sessionImpl.stats
+        temperatureService.stats = sessionImpl.stats
+        combatService.stats = sessionImpl.stats
         baseDefenseImpl = baseDefenseService
         temperatureImpl = temperatureService
         hudImpl = hudService
@@ -279,6 +282,8 @@ class WinterPlugin : JavaPlugin() {
             skillService = skillService,
             mochiUsuStation = mochiUsuStation
         )
+        mochiUsuStation.stats = sessionImpl.stats
+        nabeStationService.stats = sessionImpl.stats
         dialogService = DialogService(
             plugin = this,
             combat = combatService,
@@ -291,6 +296,7 @@ class WinterPlugin : JavaPlugin() {
             snowVehicleProvider = { snowVehicleService },
             setupValidator = { mapConfigManager.validate() }
         )
+        sessionImpl.onShowResult = { player, result -> dialogService.openResult(player, result) }
         snowVehicleService.openCargoDialogCallback = { player, vehicleId ->
             dialogService.openVehicleCargo(player, vehicleId)
         }
@@ -442,6 +448,7 @@ class WinterPlugin : JavaPlugin() {
         server.pluginManager.registerEvents(sleepController, this)
         server.pluginManager.registerEvents(temperatureImpl, this)
         server.pluginManager.registerEvents(hudImpl, this)
+        server.pluginManager.registerEvents(dialogService, this)
         server.pluginManager.registerEvents(itemUseListener, this)
         server.pluginManager.registerEvents(weaponUseListener, this)
         server.pluginManager.registerEvents(combatService, this)

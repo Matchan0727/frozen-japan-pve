@@ -16,11 +16,10 @@ import jp.contest.winter.api.TemperatureService
 import jp.contest.winter.api.ToastPriority
 import jp.contest.winter.api.WeaponRegistry
 import jp.contest.winter.core.SessionServiceImpl
-import jp.contest.winter.temp.TemperatureServiceImpl
+import jp.contest.winter.combat.MochiAmmoType
+import jp.contest.winter.combat.MochiLauncherHandler
 import net.kyori.adventure.bossbar.BossBar
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import net.kyori.adventure.title.Title
 import org.bukkit.Bukkit
@@ -65,6 +64,8 @@ class HudServiceImpl(
         val toastBar: BossBar,
         val scoreboard: Scoreboard,
         val objective: Objective,
+        var previewUntil: Long = 0,
+        var previousBoard: Scoreboard? = null,
         var lastTopBarKey: String = "",
         var lastToastVisible: Boolean = false,
         var lastToastId: Long = -1L,
@@ -73,7 +74,6 @@ class HudServiceImpl(
         var lastSidebarKeys: List<String> = emptyList()
     )
 
-    private val mm = MiniMessage.miniMessage()
     private val plainSerializer = PlainTextComponentSerializer.plainText()
     private val playerStates = linkedMapOf<UUID, PlayerHudState>()
     private val toastQueue = ToastQueue()
@@ -105,8 +105,23 @@ class HudServiceImpl(
         schedulerTask = null
     }
 
+    fun preview(player: Player) {
+        val previous = player.scoreboard
+        if (player.uniqueId !in playerStates) {
+            attachPlayer(player)
+            playerStates.getValue(player.uniqueId).previousBoard = previous
+        }
+        val state = playerStates.getValue(player.uniqueId)
+        state.previewUntil = tickCounter + 200
+        renderPlayer(player, state)
+    }
+
     override fun attachPlayer(player: Player) {
-        if (player.uniqueId in playerStates) return
+        playerStates[player.uniqueId]?.let {
+            it.previousBoard = null
+            it.previewUntil = 0
+            return
+        }
 
         val topBar = BossBar.bossBar(
             Component.empty(),
@@ -125,7 +140,7 @@ class HudServiceImpl(
         val objective = scoreboard.registerNewObjective(
             "winter_hud",
             Criteria.DUMMY,
-            mm.deserialize(HudLayout.SIDEBAR_TITLE_MINI)
+            HudStrip("side_title").build()
         )
         objective.displaySlot = DisplaySlot.SIDEBAR
         objective.numberFormat(NumberFormat.blank())
@@ -147,7 +162,7 @@ class HudServiceImpl(
         val state = playerStates.remove(player.uniqueId) ?: return
         player.hideBossBar(state.topBar)
         player.hideBossBar(state.toastBar)
-        player.scoreboard = Bukkit.getScoreboardManager().mainScoreboard
+        player.scoreboard = state.previousBoard ?: Bukkit.getScoreboardManager().mainScoreboard
     }
 
     override fun tickUpdate() {
@@ -177,7 +192,8 @@ class HudServiceImpl(
         if (playerStates.isEmpty()) return
         for ((uuid, state) in playerStates.toMap()) {
             val player = Bukkit.getPlayer(uuid) ?: continue
-            renderPlayer(player, state)
+            if (state.previousBoard != null && tickCounter >= state.previewUntil) detachPlayer(player)
+            else renderPlayer(player, state)
         }
     }
 
@@ -222,12 +238,34 @@ class HudServiceImpl(
             val player = Bukkit.getPlayer(uuid) ?: continue
             player.hideBossBar(state.topBar)
             player.hideBossBar(state.toastBar)
-            player.scoreboard = mainScoreboard
+            player.scoreboard = state.previousBoard ?: mainScoreboard
         }
         playerStates.clear()
     }
 
     private fun renderPlayer(player: Player, state: PlayerHudState) {
+        if (tickCounter < state.previewUntil) {
+            val secondHalf = state.previewUntil - tickCounter <= 100
+            val previewKey = "preview|$secondHalf"
+            if (state.lastTopBarKey == previewKey) {
+                if (tickCounter - state.lastActionBarSentTick >= HudLayout.ACTIONBAR_REFRESH_INTERVAL_TICKS) {
+                    player.sendActionBar(action(78, "safe", secondHalf, "×12"))
+                    state.lastActionBarSentTick = tickCounter
+                }
+                return
+            }
+            state.topBar.name(top(840, 1000, SeasonStage.SHOGATSU, 222, -18))
+            state.toastBar.name(warning(if (state.previewUntil - tickCounter > 100) "野盗接近中！" else "大寒波接近！"))
+            if (!state.lastToastVisible) player.showBossBar(state.toastBar)
+            state.lastToastVisible = true
+            state.lastToastId = -1
+            state.lastTopBarKey = previewKey
+            state.lastActionBarKey = ""
+            player.sendActionBar(action(78, "safe", secondHalf, "×12"))
+            state.lastActionBarSentTick = tickCounter
+            sidebar(state, listOf("24/50", "0", "1/2", "1/1", "2/4人", "大囲炉裏を守ろう"), false)
+            return
+        }
         val session = sessionProvider()
         val baseDefense = baseDefenseProvider()
         val temperature = temperatureProvider()
@@ -247,57 +285,29 @@ class HudServiceImpl(
     ) {
         val hp = baseDefense.hearthHp.roundToInt()
         val maxHp = baseDefense.hearthMaxHp.roundToInt().coerceAtLeast(1)
-        val hpRatio = (baseDefense.hearthHp / baseDefense.hearthMaxHp.coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
         val stage = session.currentStage
         val remaining = session.remainingSeconds
-        val tempC = temperature.getAmbientTemperature(player.location, stage).roundToInt()
+        val tempC = temperature.diagnose(player).effectiveTempC.roundToInt()
 
         val key = "$hp/$maxHp|${stage.name}|$remaining|$tempC"
         if (key == state.lastTopBarKey) return
         state.lastTopBarKey = key
 
-        val stageBadge = stageBadgeText(stage)
-        val timeText = formatStageTime(stage, remaining)
-        val hearthText = " 大囲炉裏 $hp/$maxHp "
-        val timeLabel = "$timeText "
-        val tempLabel = " ${tempC}℃"
+        state.topBar.name(top(hp, maxHp, stage, remaining, tempC))
+    }
 
-        val contentWidthPx =
-            HudLayout.ICON_ADVANCE_PX +
-                HudLayout.estimateTextWidthPx(hearthText) +
-                HudLayout.BAR_ADVANCE_PX +
-                HudLayout.TOPBAR_SECTION_GAP_PX +
-                HudLayout.estimateTextWidthPx(stageBadge) +
-                HudLayout.TOPBAR_RIGHT_GAP_PX +
-                HudLayout.estimateTextWidthPx(timeLabel) +
-                HudLayout.ICON_ADVANCE_PX +
-                HudLayout.estimateTextWidthPx(tempLabel)
+    private fun top(hp: Int, max: Int, stage: SeasonStage, remaining: Int?, temp: Int): Component {
+        val health = "$hp/$max"
+        val time = formatStageTime(stage, remaining)
+        return HudStrip("top").part(28, "hp_${(20.0 * hp / max).roundToInt().coerceIn(0, 20)}")
+            .part(120, "stage_${stage.name.lowercase()}").text(113 - HudLayout.estimateTextWidthPx(health), health)
+            .text(194, time).text(244, "$temp℃", 0xbdeaff).build()
+    }
 
-        val bgWidth = HudLayout.TOPBAR_TOTAL_WIDTH_PX
-        val leftPad = ((bgWidth - contentWidthPx) / 2).coerceAtLeast(HudLayout.TOPBAR_MIN_SIDE_PAD_PX)
-        val rightPad = (bgWidth - leftPad - contentWidthPx).coerceAtLeast(0)
-
-        val bg = seamlessPlate(
-            UiGlyphs.PLATE_TOPBAR_LEFT,
-            UiGlyphs.PLATE_TOPBAR_RIGHT,
-            HudLayout.TOPBAR_JOIN_SHIFT_PX
-        )
-
-        val title = Component.empty()
-            .append(bg)
-            .append(UiGlyphs.shift(-bgWidth + leftPad))
-            .append(UiGlyphs.glyph(UiGlyphs.ICON_FLAME))
-            .append(Component.text(hearthText, NamedTextColor.GOLD))
-            .append(UiGlyphs.barHearth(hpRatio))
-            .append(UiGlyphs.shift(HudLayout.TOPBAR_SECTION_GAP_PX))
-            .append(Component.text(stageBadge, NamedTextColor.YELLOW))
-            .append(UiGlyphs.shift(HudLayout.TOPBAR_RIGHT_GAP_PX))
-            .append(Component.text(timeLabel, NamedTextColor.WHITE))
-            .append(UiGlyphs.glyph(UiGlyphs.ICON_THERMOMETER))
-            .append(Component.text(tempLabel, tempColor(tempC)))
-            .append(UiGlyphs.shift(rightPad))
-
-        state.topBar.name(title)
+    private fun warning(message: String): Component {
+        val value = if (HudLayout.estimateTextWidthPx(message) <= 236) message else message.take(25) + "…"
+        val x = ((288 - HudLayout.estimateTextWidthPx(value)) / 2).coerceAtLeast(30)
+        return HudStrip("warning").text(x, value).build()
     }
 
     private fun renderToastBar(player: Player, state: PlayerHudState) {
@@ -312,33 +322,9 @@ class HudServiceImpl(
         }
 
         if (state.lastToastId != active.id || !state.lastToastVisible) {
-            val icon = when (active.toast.priority) {
-                ToastPriority.CRITICAL -> UiGlyphs.ICON_WARNING
-                ToastPriority.EVENT -> UiGlyphs.ICON_FLAME
-                ToastPriority.INFO -> UiGlyphs.ICON_SHIELD
-            }
-            val bgWidth = HudLayout.TOAST_TOTAL_WIDTH_PX
-            val plainMsg = plainSerializer.serialize(active.toast.message)
-            val contentWidthPx = HudLayout.ICON_ADVANCE_PX +
-                HudLayout.TOAST_ICON_GAP_PX +
-                HudLayout.estimateTextWidthPx(plainMsg)
-            val leftPad = ((bgWidth - contentWidthPx) / 2).coerceAtLeast(HudLayout.TOAST_MIN_SIDE_PAD_PX)
-            val rightPad = (bgWidth - leftPad - contentWidthPx).coerceAtLeast(0)
-
-            val bg = seamlessPlate(
-                UiGlyphs.PLATE_TOAST_LEFT,
-                UiGlyphs.PLATE_TOAST_RIGHT,
-                HudLayout.TOAST_JOIN_SHIFT_PX
-            )
-            val component = Component.empty()
-                .append(bg)
-                .append(UiGlyphs.shift(-bgWidth + leftPad))
-                .append(UiGlyphs.glyph(icon))
-                .append(UiGlyphs.shift(HudLayout.TOAST_ICON_GAP_PX))
-                .append(active.toast.message)
-                .append(UiGlyphs.shift(rightPad))
-
-            state.toastBar.name(component)
+            val message = plainSerializer.serialize(active.toast.message)
+            if (HudLayout.estimateTextWidthPx(message) > 236) player.sendMessage(active.toast.message)
+            state.toastBar.name(warning(message))
             if (!state.lastToastVisible) {
                 player.showBossBar(state.toastBar)
                 state.lastToastVisible = true
@@ -352,76 +338,60 @@ class HudServiceImpl(
         state: PlayerHudState,
         temperature: TemperatureService
     ) {
-        val isFrozen = temperature.isFrozen(player.uniqueId)
-        val blinkOn = (tickCounter / 10L) % 2L == 0L
-
-        val actionBarKey: String
-        val component: Component
-
-        if (isFrozen) {
-            val pct = if (temperature is TemperatureServiceImpl) {
-                temperature.getThawProgressPercent(player.uniqueId).roundToInt()
-            } else {
-                (temperature.getFrozenSnapshot(player).thawProgress * 100.0).roundToInt()
-            }
-            actionBarKey = "FROZEN|$pct|$blinkOn"
-            val prefix = if (blinkOn) "<aqua><bold>❄ 氷漬け中！</bold></aqua>" else "<white><bold>❄ 氷漬け中！</bold></white>"
-            component = mm.deserialize("$prefix <yellow>解凍 ${pct}%</yellow> <gray>（ジャンプでSOS / 仲間を待とう）</gray>")
-        } else {
-            val bodyTemp = temperature.getBodyTemperature(player.uniqueId)
-            val pct = bodyTemp.roundToInt().coerceIn(0, 100)
-            val ratio = (bodyTemp / 100.0).coerceIn(0.0, 1.0)
-            val danger = temperature.getDangerLevel(player.uniqueId)
-            val mochiSnap = resolveMochiHudSnapshot(player)
-            val cdTenths = ((mochiSnap.cooldownRemainingMillis + 99L) / 100L)
-
-            actionBarKey = "NORMAL|$pct|${danger.name}|$blinkOn|${mochiSnap.ammo}/${mochiSnap.maxAmmo}|${mochiSnap.holdingWeapon}|$cdTenths"
-
-            val badge = when (danger) {
-                DangerLevel.SAFE -> Component.text("[安全]", NamedTextColor.AQUA)
-                DangerLevel.CAUTION -> Component.text("[注意]", NamedTextColor.YELLOW)
-                DangerLevel.WARNING -> {
-                    val color = if (blinkOn) NamedTextColor.RED else NamedTextColor.GOLD
-                    Component.text("[警告]", color)
-                }
-                DangerLevel.CRITICAL, DangerLevel.FROZEN -> {
-                    val color = if (blinkOn) NamedTextColor.RED else NamedTextColor.WHITE
-                    Component.text("[危険]", color)
-                }
-            }
-
-            val ammoComponent = when {
-                mochiSnap.holdingWeapon && mochiSnap.ammo <= 0 && player.gameMode != GameMode.CREATIVE ->
-                    Component.text("餅弾 0/${mochiSnap.maxAmmo} [弾切れ]", NamedTextColor.RED)
-                mochiSnap.holdingWeapon && mochiSnap.cooldownRemainingMillis > 0L ->
-                    Component.text("餅弾 ${mochiSnap.ammo}/${mochiSnap.maxAmmo}", NamedTextColor.WHITE)
-                        .append(Component.text(" [装填 %.1fs]".format(mochiSnap.cooldownRemainingMillis / 1000.0), NamedTextColor.YELLOW))
-                mochiSnap.holdingWeapon ->
-                    Component.text("餅弾 ${mochiSnap.ammo}/${mochiSnap.maxAmmo}", NamedTextColor.AQUA)
-                else ->
-                    Component.text("餅弾 ${mochiSnap.ammo}/${mochiSnap.maxAmmo}", NamedTextColor.WHITE)
-            }
-
-            component = Component.empty()
-                .append(UiGlyphs.glyph(UiGlyphs.ICON_THERMOMETER))
-                .append(UiGlyphs.shift(HudLayout.ACTIONBAR_ICON_GAP_PX))
-                .append(Component.text("体温 $pct% ", NamedTextColor.WHITE))
-                .append(UiGlyphs.barTemp(ratio))
-                .append(UiGlyphs.shift(HudLayout.ACTIONBAR_BAR_GAP_PX))
-                .append(badge)
-                .append(UiGlyphs.shift(HudLayout.ACTIONBAR_SECTION_GAP_PX))
-                .append(UiGlyphs.glyph(UiGlyphs.ICON_MOCHI))
-                .append(UiGlyphs.shift(HudLayout.ACTIONBAR_ICON_GAP_PX))
-                .append(ammoComponent)
+        if (tickCounter < state.previewUntil) return
+        val frozen = temperature.isFrozen(player.uniqueId)
+        val danger = if (frozen) DangerLevel.FROZEN else temperature.getDangerLevel(player.uniqueId)
+        val pct = (if (frozen) temperature.getFrozenSnapshot(player).thawProgress * 100
+            else temperature.getBodyTemperature(player.uniqueId)).roundToInt().coerceIn(0, 100)
+        val blink = (tickCounter / 10L) % 2L == 0L
+        val badge = when (danger) {
+            DangerLevel.SAFE -> "safe"
+            DangerLevel.CAUTION -> "caution"
+            DangerLevel.WARNING -> "warning_badge"
+            DangerLevel.CRITICAL -> "critical"
+            DangerLevel.FROZEN -> "frozen"
         }
-
-        val shouldRefresh = actionBarKey != state.lastActionBarKey ||
-            (tickCounter - state.lastActionBarSentTick) >= HudLayout.ACTIONBAR_REFRESH_INTERVAL_TICKS
-        if (shouldRefresh) {
-            player.sendActionBar(component)
-            state.lastActionBarKey = actionBarKey
-            state.lastActionBarSentTick = tickCounter
+        val handler = weaponRegistry.resolveHeldWeapon(player)
+        var roasted = 0
+        var fresh = 0
+        for (stack in player.inventory.contents) {
+            if (stack == null || stack.type.isAir) continue
+            when (skillService.identifyItem(stack)) {
+                ItemId.ROASTED_MOCHI -> roasted += stack.amount
+                ItemId.FRESH_MOCHI -> fresh += stack.amount
+                else -> Unit
+            }
         }
+        val ammo = (handler as? MochiLauncherHandler)?.selectedAmmo(player, roasted, fresh)
+        val baked = ammo == MochiAmmoType.ROASTED || (handler == null && fresh == 0 && roasted > 0)
+        val count = when (ammo) {
+            MochiAmmoType.FRESH -> fresh
+            MochiAmmoType.ROASTED -> roasted
+            null -> roasted + fresh
+        }
+        val cooldown = (handler as? MochiLauncherHandler)?.remainingMillis(player) ?: 0L
+        val label = when {
+            frozen -> "しゃがんでSOS"
+            handler != null && player.gameMode == GameMode.CREATIVE -> "×∞"
+            handler != null && count == 0 -> "弾切れ"
+            cooldown > 0 -> "×$count 装填%.1fs".format(cooldown / 1000.0)
+            else -> "×$count"
+        }
+        val flash = blink && danger in listOf(DangerLevel.CRITICAL, DangerLevel.WARNING, DangerLevel.FROZEN)
+        val key = "$pct|$badge|$baked|$label|$flash"
+        if (key == state.lastActionBarKey &&
+            tickCounter - state.lastActionBarSentTick < HudLayout.ACTIONBAR_REFRESH_INTERVAL_TICKS) return
+        player.sendActionBar(action(pct, badge, baked, label, flash))
+        state.lastActionBarKey = key
+        state.lastActionBarSentTick = tickCounter
+    }
+
+    private fun action(pct: Int, badge: String, baked: Boolean, label: String, flash: Boolean = false): Component {
+        val frozen = badge == "frozen"
+        val line = HudStrip("action").part(10, "heat_${(pct + 2) / 5}").part(92, badge)
+            .text(10, (if (frozen) "解凍 " else "体温 ") + " $pct%", if (flash) 0xff7766 else 0xfff3d5)
+        if (!frozen) line.part(137, if (baked) "roasted" else "fresh")
+        return line.text(156, (if (frozen) "" else if (baked) "焼き餅  " else "餅弾  ") + label).build()
     }
 
     private fun renderSidebar(
@@ -435,76 +405,42 @@ class HudServiceImpl(
         val sleepNotice = (session as? SessionServiceImpl)?.isSleepNoticeActive == true
         val stage = session.currentStage
 
-        val sleepLine = if (sleepNotice) {
-            "<yellow><bold>◆ 就寝状況 ${sleep.sleepingCount}/${sleep.requiredCount}人</bold></yellow>"
-        } else {
-            "<gray>◆</gray> <white>就寝状況 ${sleep.sleepingCount}/${sleep.requiredCount}人</white>"
+        val (snow, dog) = allyCountProvider()
+        sidebar(state, listOf("$pool/${HudLayout.REPAIR_POOL_DISPLAY_CAP}", broken.toString(), "$snow/2", "$dog/1",
+            "${sleep.sleepingCount}/${sleep.requiredCount}人", stageObjectiveText(stage)), sleepNotice)
+    }
+
+    private fun sidebar(state: PlayerHudState, lines: List<String>, notice: Boolean) {
+        val keys = lines + notice.toString()
+        if (state.lastSidebarKeys == keys) return
+        state.lastSidebarKeys = keys
+        val parts = listOf("repair", "damage", "snow", "dog", "sleep", "goal")
+        state.objective.getScore("padding").apply {
+            score = parts.size * 2 + 1
+            customName(HudStrip("side_pad").build())
+            numberFormat(NumberFormat.blank())
         }
-
-        val (snowCount, dogCount) = allyCountProvider()
-        val lines = listOf(
-            "<gray>◆</gray> <white>味方稼働：</white><aqua>雪だるま ${snowCount}/2</aqua><gray>・</gray><gold>犬 ${dogCount}/1</gold>",
-            "<gray>◆</gray> <white>修復資材 ${pool}/${HudLayout.REPAIR_POOL_DISPLAY_CAP}</white> <gray>(破損:${broken})</gray>",
-            sleepLine,
-            "<gold>★</gold> <yellow>目標：${stageObjectiveText(stage)}</yellow>"
-        )
-
-        if (lines == state.lastSidebarKeys) return
-        val prevSize = state.lastSidebarKeys.size
-        if (prevSize > lines.size) {
-            for (idx in lines.size until prevSize) {
-                state.scoreboard.resetScores("line_$idx")
+        lines.forEachIndexed { i, value ->
+            val score = state.objective.getScore("line_$i")
+            score.score = (lines.size - i) * 2
+            // スコアボードの行高は固定。項目間だけに余白と罫線を挿入する。
+            if (i != parts.lastIndex) {
+                val gap = state.objective.getScore("gap_$i")
+                gap.score = score.score - 1
+                gap.customName(HudStrip("side_gap").build())
+                gap.numberFormat(NumberFormat.blank())
             }
-        }
-        state.lastSidebarKeys = lines
-
-        lines.forEachIndexed { idx, miniText ->
-            val scoreValue = lines.size - idx
-            val score = state.objective.getScore("line_$idx")
-            score.score = scoreValue
-            score.customName(mm.deserialize(miniText))
+            val x = 125 - HudLayout.estimateTextWidthPx(value)
+            score.customName(HudStrip("side_${parts[i]}").text(x, value,
+                when (parts[i]) {
+                    "damage" -> if (value == "0") 0xa1dac6 else 0xff977c
+                    "sleep" -> if (notice) 0xff8954 else 0xfff3d5
+                    "goal" -> 0xffdc8a
+                    else -> 0xfff3d5
+                }).build())
             score.numberFormat(NumberFormat.blank())
         }
     }
-
-    private data class MochiHudSnapshot(
-        val ammo: Int,
-        val maxAmmo: Int,
-        val holdingWeapon: Boolean,
-        val cooldownRemainingMillis: Long
-    )
-
-    private fun resolveMochiHudSnapshot(player: Player): MochiHudSnapshot {
-        val heldHandler = weaponRegistry.resolveHeldWeapon(player)
-        if (heldHandler != null) {
-            val hudState = heldHandler.getHudState(player, player.inventory.itemInMainHand)
-            return MochiHudSnapshot(
-                ammo = hudState.ammoCount,
-                maxAmmo = maxOf(HudLayout.DEFAULT_MOCHI_AMMO_CAP, hudState.ammoCount),
-                holdingWeapon = true,
-                cooldownRemainingMillis = hudState.cooldownRemainingMillis
-            )
-        }
-        val mochiCount = player.inventory.contents
-            .filterNotNull()
-            .filter {
-                val id = skillService.identifyItem(it)
-                id == ItemId.FRESH_MOCHI || id == ItemId.ROASTED_MOCHI
-            }
-            .sumOf { it.amount }
-        return MochiHudSnapshot(
-            ammo = mochiCount,
-            maxAmmo = maxOf(HudLayout.DEFAULT_MOCHI_AMMO_CAP, mochiCount),
-            holdingWeapon = false,
-            cooldownRemainingMillis = 0L
-        )
-    }
-
-    private fun seamlessPlate(leftGlyphRaw: String, rightGlyphRaw: String, joinShiftPx: Int): Component =
-        Component.empty()
-            .append(UiGlyphs.glyph(leftGlyphRaw))
-            .append(UiGlyphs.shift(joinShiftPx))
-            .append(UiGlyphs.glyph(rightGlyphRaw))
 
     private fun playToastSound(active: ToastQueue.ActiveToast) {
         val recipients = if (active.targetPlayerIds == null) {
@@ -522,13 +458,6 @@ class HudServiceImpl(
         }
     }
 
-    private fun stageBadgeText(stage: SeasonStage): String = when (stage) {
-        SeasonStage.SHIWASU -> "第1節【師走】"
-        SeasonStage.SHOGATSU -> "第2節【正月】"
-        SeasonStage.SETSUBUN -> "第3節【節分】"
-        SeasonStage.RISSHUN -> "【立春】"
-    }
-
     private fun stageObjectiveText(stage: SeasonStage): String = when (stage) {
         SeasonStage.SHIWASU -> "資源調達と強化"
         SeasonStage.SHOGATSU -> "拠点防衛と修復"
@@ -538,18 +467,11 @@ class HudServiceImpl(
 
     private fun formatStageTime(stage: SeasonStage, remainingSeconds: Int?): String {
         if (stage == SeasonStage.RISSHUN) return "春の朝"
-        if (!stage.hasTimeLimit || remainingSeconds == null) return "∞ ボス戦"
+        if (!stage.hasTimeLimit || remainingSeconds == null) return "ボス戦"
         val safe = remainingSeconds.coerceAtLeast(0)
         val minutes = safe / 60
         val seconds = safe % 60
         return "%02d:%02d".format(minutes, seconds)
-    }
-
-    private fun tempColor(tempC: Int): NamedTextColor = when {
-        tempC >= 10 -> NamedTextColor.GOLD
-        tempC >= 0 -> NamedTextColor.GREEN
-        tempC >= -10 -> NamedTextColor.AQUA
-        else -> NamedTextColor.BLUE
     }
 
     @EventHandler

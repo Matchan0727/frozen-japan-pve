@@ -12,6 +12,7 @@ import jp.contest.winter.api.TemperatureService
 import jp.contest.winter.api.WinterService
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.ui.hud.UiGlyphs
+import jp.contest.winter.ui.hud.HudLayout
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
@@ -262,7 +263,7 @@ class DialogStationController(
         val closeColor = tempColor.replace("<", "</")
         val comp = Component.empty()
             .append(UiGlyphs.glyph(UiGlyphs.ICON_THERMOMETER))
-            .append(mm.deserialize(" <aqua><bold>【ゲート温度計】</bold></aqua> ${tempColor}${tempC}℃${closeColor}\n"))
+            .append(mm.deserialize(" <aqua><bold>【ゲート温度計】</bold></aqua> ${tempColor}${tempC}℃${closeColor}\n").font(HudLayout.textFont))
             .append(mm.deserialize("<gray>右クリックで耐寒診断</gray>"))
         return comp to "temp:$tempC"
     }

@@ -8,7 +8,6 @@ import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.MapStageService
 import jp.contest.winter.api.PdcKeys
 import jp.contest.winter.api.SessionService
-import jp.contest.winter.api.ThawSource
 import jp.contest.winter.api.ToastPriority
 import jp.contest.winter.api.WinterService
 import jp.contest.winter.display.AllyPdcKeys
@@ -141,7 +140,8 @@ class AllySummonService(
             allyId = allyId,
             type = type,
             anchor = anchor,
-            worldName = world.name
+            worldName = world.name,
+            summonerId = summoner?.uniqueId
         )
         val view: AllyView = when (type) {
             AllyType.SNOWMAN -> KarakuriSnowmanView(allyId)
@@ -508,11 +508,10 @@ class AllySummonService(
                     world.playSound(dogLoc, Sound.ENTITY_WOLF_AMBIENT, 1.0f, 1.15f)
                     world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, fxLoc, 6, 0.35, 0.3, 0.35, 0.015)
                     world.spawnParticle(Particle.HEART, fxLoc.clone().add(0.0, 0.4, 0.0), 3, 0.25, 0.2, 0.25, 0.02)
-                    temperatureService.contributeThaw(
+                    temperatureService.contributeDogThaw(
                         targetId = targetPlayer.uniqueId,
                         amount = AllySummonBalance.DOG_THAW_AMOUNT_PER_10TICKS,
-                        source = ThawSource.ALLY_DOG,
-                        helper = null
+                        summonerId = state.summonerId
                     )
                 } else {
                     wolf.pathfinder.moveTo(targetPlayer.location, AllySummonBalance.DOG_MOVE_SPEED_RESCUE)
@@ -526,7 +525,7 @@ class AllySummonService(
                     val totalPoints = AllySummonLogic.repairPointsForDrop(itemId) * stack.amount.coerceAtLeast(1)
                     itemEntity.remove()
                     if (totalPoints > 0) {
-                        val totalPool = baseDefenseService.addRepairMaterial(totalPoints)
+                        val totalPool = baseDefenseService.addRepairMaterial(totalPoints, state.summonerId)
                         world.playSound(dogLoc, Sound.ENTITY_ITEM_PICKUP, 0.85f, 1.3f)
                         world.playSound(dogLoc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.4f)
                         world.spawnParticle(Particle.HEART, dogLoc.clone().add(0.0, 1.0, 0.0), 2, 0.2, 0.15, 0.2, 0.01)

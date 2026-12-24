@@ -8,6 +8,10 @@ import io.papermc.paper.registry.data.dialog.action.DialogAction
 import io.papermc.paper.registry.data.dialog.body.DialogBody
 import io.papermc.paper.registry.data.dialog.input.DialogInput
 import io.papermc.paper.registry.data.dialog.type.DialogType
+import jp.contest.winter.ui.engine.CanvasDialogBuilder
+import jp.contest.winter.ui.engine.Overlay
+import jp.contest.winter.ui.engine.screens
+import jp.contest.winter.ui.engine.withSelection
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Material
 import org.bukkit.inventory.ItemStack
@@ -15,6 +19,32 @@ import org.bukkit.inventory.ItemStack
 object DialogTestScreens {
 
     private val mm = MiniMessage.miniMessage()
+
+    // サーバーコンソールでも Paper のビルダーと ItemStack の変換を検証できる。
+    fun verifyHub() {
+        for (screen in screens.values) {
+            for (shader in listOf(true, false)) {
+                val fields = when (screen.id) {
+                    "lobby" -> listOf(Overlay(9, 20, "選択中  標準    参加予定 1人"),
+                        Overlay(11, 20, "師走 08:00    正月 10:00    節分 無制限"))
+                    "frozen_sos" -> listOf(Overlay(6, 11, part = "heat_13"), Overlay(8, 78, "10.1m"))
+                    "result", "defeat" -> listOf(Overlay(5, 108, "MVP   Matchaan"), Overlay(10, 34, "01:21"))
+                    else -> listOf(Overlay(5, 84, "-23℃"))
+                }
+                val actions = when (screen.id) {
+                    "craft" -> screen.buttons.filter { it.hover != null }.map { it.id }
+                    "lobby" -> jp.contest.winter.api.TimePreset.entries.map { it.name.lowercase() }
+                    else -> listOf(null)
+                }
+                for (action in actions) {
+                    val values = if (screen.id == "craft") {
+                        listOf(Overlay(5, 17, screen.buttons.single { it.id == action }.label))
+                    } else fields
+                    CanvasDialogBuilder.build(screen.withSelection(action), values, emptyMap(), shader, "")
+                }
+            }
+        }
+    }
 
     /**
      * パターン1: basic

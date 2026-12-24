@@ -47,7 +47,7 @@ class MapStageServiceImpl(
     private var pendingBlackoutTask: BukkitTask? = null
 
     var activeStage: SeasonStage = SeasonStage.SHIWASU
-        private set
+        internal set
 
     var isTransitioning: Boolean = false
         private set
@@ -348,9 +348,13 @@ class MapStageServiceImpl(
         }
 
         val fadeInTicks = 10
-        val stayTicks = 20
-        val fadeOutTicks = 10
+        val stayTicks = fadeStayTicks
+        val fadeOutTicks = fadeExitTicks
         hudService.playScreenFade(Bukkit.getOnlinePlayers(), fadeStyle, fadeInTicks, stayTicks, fadeOutTicks)
         pendingBlackoutTask = Bukkit.getScheduler().runTaskLater(plugin, executeBlackout, fadeInTicks.toLong())
     }
+
+    private val fadeStayTicks = 20
+    private val fadeExitTicks = 10
+    internal val fadeTicksAfterBlackout: Long get() = fadeStayTicks.toLong() + fadeExitTicks
 }

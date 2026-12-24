@@ -1,0 +1,5890 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_0_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue900"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_0_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue901"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_0_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue902"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_9_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue903"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_9_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue904"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_9_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue905"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_18_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue906"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_18_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue907"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_18_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue908"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_27_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue909"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_27_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue90a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_27_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue90b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_36_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue90c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_36_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue90d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_36_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue90e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_45_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue90f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_45_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue910"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_45_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue911"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_54_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue912"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_54_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue913"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_54_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue914"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_63_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue915"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_63_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue916"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_63_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue917"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_72_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue918"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_72_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue919"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_72_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue91a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_81_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue91b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_81_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue91c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_81_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue91d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_90_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue91e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_90_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue91f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_90_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue920"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_99_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue921"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_99_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue922"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_99_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue923"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_108_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue924"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_108_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue925"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_108_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue926"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_117_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue927"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_117_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue928"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_117_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue929"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_126_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue92a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_126_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue92b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_126_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue92c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_135_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue92d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_135_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue92e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/ally_135_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue92f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_0_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue932"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_0_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue933"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_0_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue934"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_9_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue935"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_9_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue936"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_9_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue937"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_18_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue938"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_18_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue939"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_18_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue93a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_27_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue93b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_27_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue93c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_27_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue93d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_36_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue93e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_36_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue93f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_36_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue940"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_45_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue941"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_45_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue942"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_45_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue943"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_54_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue944"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_54_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue945"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_54_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue946"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_63_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue947"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_63_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue948"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_63_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue949"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_72_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue94a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_72_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue94b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_72_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue94c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_81_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue94d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_81_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue94e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_81_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue94f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_90_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue950"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_90_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue951"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_90_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue952"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_99_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue953"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_99_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue954"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_99_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue955"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_108_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue956"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_108_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue957"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_108_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue958"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_117_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue959"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_117_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue95a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_117_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue95b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_126_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue95c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_126_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue95d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_126_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue95e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_135_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue95f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_135_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue960"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/base_135_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue961"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_0_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue962"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_0_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue963"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_0_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue964"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_9_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue965"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_9_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue966"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_9_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue967"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_18_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue968"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_18_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue969"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_18_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue96a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_27_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue96b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_27_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue96c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_27_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue96d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_36_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue96e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_36_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue96f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_36_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue970"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_45_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue971"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_45_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue972"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_45_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue973"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_54_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue974"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_54_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue975"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_54_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue976"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_63_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue977"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_63_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue978"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_63_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue979"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_72_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue97a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_72_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue97b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_72_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue97c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_81_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue97d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_81_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue97e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_81_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue97f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_90_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue980"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_90_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue981"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_90_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue982"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_99_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue983"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_99_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue984"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_99_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue985"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_108_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue986"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_108_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue987"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_108_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue988"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_117_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue989"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_117_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue98a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_117_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue98b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_126_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue98c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_126_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue98d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_126_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue98e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_135_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue98f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_135_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue990"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/cold_135_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue991"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_0_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue992"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_0_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue993"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_0_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue994"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_9_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue995"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_9_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue996"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_9_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue997"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_18_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue998"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_18_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue999"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_18_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue99a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_27_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue99b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_27_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue99c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_27_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue99d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_36_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue99e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_36_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue99f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_36_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9a0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_45_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9a1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_45_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9a2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_45_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9a3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_54_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9a4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_54_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9a5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_54_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9a6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_63_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9a7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_63_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9a8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_63_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9a9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_72_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9aa"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_72_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9ab"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_72_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9ac"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_81_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9ad"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_81_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9ae"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_81_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9af"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_90_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9b0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_90_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9b1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_90_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9b2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_99_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9b3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_99_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9b4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_99_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9b5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_108_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9b6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_108_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9b7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_108_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9b8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_117_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9b9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_117_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9ba"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_117_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9bb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_126_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9bc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_126_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9bd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_126_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9be"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_135_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9bf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_135_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9c0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_135_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9c1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/panel_winter_coat_t1.png",
+      "height": 90,
+      "ascent": 7,
+      "chars": [
+        "\ue9c3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/panel_winter_coat_t2.png",
+      "height": 90,
+      "ascent": 7,
+      "chars": [
+        "\ue9c4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/panel_kotatsu_trap.png",
+      "height": 90,
+      "ascent": 7,
+      "chars": [
+        "\ue9c5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/panel_repair_kit.png",
+      "height": 90,
+      "ascent": 7,
+      "chars": [
+        "\ue9c6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/panel_snow_vehicle.png",
+      "height": 90,
+      "ascent": 7,
+      "chars": [
+        "\ue9c7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/panel_mochi_launcher.png",
+      "height": 90,
+      "ascent": 7,
+      "chars": [
+        "\ue9c8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/panel_karakuri_snowman_kit.png",
+      "height": 90,
+      "ascent": 7,
+      "chars": [
+        "\ue9c9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/panel_rescue_dog_whistle.png",
+      "height": 90,
+      "ascent": 7,
+      "chars": [
+        "\ue9ca"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/panel_roasted_mochi.png",
+      "height": 90,
+      "ascent": 7,
+      "chars": [
+        "\ue9cb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_0_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9cc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_0_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9cd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_0_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9ce"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_9_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9cf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_9_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9d0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_9_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9d1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_18_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9d2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_18_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9d3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_18_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9d4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_27_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9d5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_27_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9d6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_27_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9d7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_36_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9d8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_36_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9d9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_36_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9da"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_45_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9db"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_45_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9dc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_45_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9dd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_54_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9de"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_54_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9df"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_54_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9e0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_63_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9e1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_63_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9e2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_63_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9e3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_72_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9e4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_72_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9e5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_72_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9e6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_81_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9e7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_81_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9e8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_81_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9e9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_90_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9ea"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_90_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9eb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_90_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9ec"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_99_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9ed"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_99_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9ee"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_99_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9ef"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_108_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9f0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_108_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9f1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_108_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9f2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_117_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9f3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_117_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9f4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_117_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9f5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_126_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9f6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_126_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9f7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_126_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9f8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_135_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9f9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_135_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9fa"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/custom_135_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9fb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_0_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9fc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_0_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9fd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_0_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9fe"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_9_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ue9ff"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_9_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea00"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_9_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea01"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_18_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea02"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_18_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea03"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_18_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea04"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_27_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea05"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_27_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea06"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_27_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea07"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_36_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea08"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_36_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea09"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_36_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea0a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_45_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea0b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_45_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea0c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_45_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea0d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_54_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea0e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_54_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea0f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_54_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea10"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_63_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea11"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_63_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea12"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_63_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea13"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_72_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea14"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_72_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea15"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_72_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea16"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_81_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea17"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_81_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea18"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_81_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea19"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_90_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea1a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_90_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea1b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_90_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea1c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_99_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea1d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_99_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea1e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_99_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea1f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_108_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea20"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_108_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea21"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_108_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea22"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_117_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea23"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_117_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea24"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_117_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea25"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_126_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea26"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_126_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea27"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_126_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea28"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_135_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea29"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_135_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea2a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/frozen_sos_135_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea2b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_0_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea2d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_0_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea2e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_0_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea2f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_9_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea30"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_9_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea31"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_9_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea32"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_18_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea33"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_18_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea34"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_18_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea35"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_27_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea36"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_27_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea37"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_27_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea38"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_36_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea39"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_36_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea3a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_36_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea3b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_45_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea3c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_45_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea3d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_45_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea3e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_54_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea3f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_54_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea40"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_54_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea41"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_63_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea42"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_63_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea43"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_63_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea44"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_72_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea45"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_72_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea46"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_72_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea47"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_81_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea48"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_81_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea49"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_81_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea4a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_90_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea4b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_90_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea4c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_90_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea4d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_99_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea4e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_99_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea4f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_99_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea50"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_108_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea51"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_108_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea52"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_108_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea53"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_117_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea54"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_117_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea55"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_117_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea56"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_126_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea57"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_126_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea58"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_126_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea59"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_135_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea5a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_135_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea5b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/gallery_135_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea5c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_0_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea5f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_0_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea60"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_0_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea61"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_9_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea62"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_9_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea63"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_9_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea64"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_18_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea65"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_18_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea66"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_18_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea67"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_27_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea68"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_27_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea69"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_27_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea6a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_36_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea6b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_36_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea6c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_36_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea6d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_45_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea6e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_45_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea6f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_45_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea70"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_54_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea71"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_54_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea72"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_54_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea73"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_63_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea74"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_63_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea75"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_63_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea76"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_72_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea77"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_72_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea78"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_72_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea79"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_81_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea7a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_81_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea7b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_81_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea7c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_90_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea7d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_90_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea7e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_90_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea7f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_99_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea80"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_99_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea81"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_99_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea82"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_108_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea83"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_108_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea84"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_108_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea85"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_117_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea86"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_117_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea87"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_117_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea88"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_126_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea89"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_126_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea8a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_126_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea8b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_135_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea8c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_135_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea8d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/lobby_135_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea8e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_0_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea8f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_0_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea90"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_0_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea91"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_9_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea92"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_9_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea93"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_9_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea94"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_18_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea95"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_18_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea96"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_18_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea97"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_27_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea98"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_27_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea99"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_27_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea9a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_36_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea9b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_36_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea9c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_36_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea9d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_45_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea9e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_45_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea9f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_45_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaa0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_54_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaa1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_54_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaa2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_54_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaa3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_63_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaa4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_63_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaa5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_63_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaa6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_72_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaa7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_72_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaa8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_72_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaa9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_81_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaaa"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_81_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaab"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_81_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaac"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_90_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaad"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_90_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaae"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_90_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaaf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_99_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueab0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_99_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueab1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_99_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueab2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_108_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueab3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_108_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueab4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_108_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueab5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_117_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueab6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_117_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueab7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_117_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueab8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_126_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueab9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_126_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaba"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_126_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueabb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_135_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueabc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_135_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueabd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/negotiate_135_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueabe"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/panel_gate_food.png",
+      "height": 90,
+      "ascent": 7,
+      "chars": [
+        "\ueabf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/panel_gate_threat.png",
+      "height": 90,
+      "ascent": 7,
+      "chars": [
+        "\ueac0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/panel_gate_throw.png",
+      "height": 90,
+      "ascent": 7,
+      "chars": [
+        "\ueac1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_0_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueac2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_0_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueac3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_0_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueac4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_9_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueac5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_9_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueac6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_9_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueac7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_18_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueac8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_18_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueac9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_18_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaca"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_27_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueacb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_27_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueacc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_27_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueacd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_36_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueace"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_36_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueacf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_36_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uead0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_45_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uead1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_45_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uead2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_45_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uead3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_54_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uead4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_54_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uead5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_54_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uead6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_63_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uead7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_63_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uead8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_63_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uead9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_72_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueada"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_72_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueadb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_72_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueadc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_81_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueadd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_81_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueade"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_81_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueadf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_90_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueae0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_90_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueae1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_90_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueae2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_99_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueae3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_99_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueae4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_99_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueae5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_108_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueae6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_108_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueae7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_108_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueae8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_117_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueae9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_117_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaea"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_117_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaeb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_126_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaec"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_126_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaed"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_126_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaee"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_135_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaef"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_135_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaf0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/result_135_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaf1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_0_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaf3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_0_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaf4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_0_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaf5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_9_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaf6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_9_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaf7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_9_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaf8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_18_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaf9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_18_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueafa"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_18_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueafb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_27_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueafc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_27_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueafd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_27_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueafe"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_36_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueaff"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_36_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb00"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_36_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb01"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_45_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb02"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_45_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb03"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_45_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb04"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_54_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb05"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_54_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb06"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_54_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb07"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_63_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb08"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_63_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb09"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_63_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb0a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_72_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb0b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_72_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb0c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_72_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb0d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_81_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb0e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_81_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb0f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_81_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb10"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_90_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb11"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_90_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb12"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_90_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb13"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_99_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb14"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_99_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb15"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_99_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb16"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_108_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb17"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_108_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb18"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_108_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb19"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_117_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb1a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_117_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb1b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_117_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb1c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_126_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb1d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_126_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb1e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_126_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb1f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_135_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb20"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_135_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb21"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/defeat_135_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb22"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_0_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb23"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_0_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb24"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_0_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb25"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_9_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb26"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_9_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb27"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_9_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb28"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_18_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb29"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_18_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb2a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_18_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb2b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_27_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb2c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_27_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb2d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_27_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb2e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_36_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb2f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_36_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb30"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_36_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb31"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_45_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb32"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_45_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb33"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_45_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb34"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_54_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb35"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_54_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb36"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_54_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb37"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_63_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb38"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_63_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb39"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_63_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb3a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_72_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb3b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_72_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb3c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_72_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb3d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_81_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb3e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_81_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb3f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_81_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb40"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_90_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb41"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_90_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb42"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_90_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb43"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_99_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb44"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_99_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb45"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_99_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb46"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_108_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb47"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_108_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb48"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_108_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb49"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_117_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb4a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_117_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb4b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_117_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb4c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_126_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb4d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_126_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb4e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_126_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb4f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_135_0.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb50"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_135_100.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb51"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/vehicle_cargo_135_200.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\ueb52"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/highlight.png",
+      "height": 27,
+      "ascent": 7,
+      "chars": [
+        "\ueb55"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_winter_coat_t1_10.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebbb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_winter_coat_t1_13.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebbc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_winter_coat_t1_16.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebbd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_winter_coat_t2_10.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebbe"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_winter_coat_t2_11.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebbf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_winter_coat_t2_13.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebc0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_winter_coat_t2_14.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebc1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_winter_coat_t2_16.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebc2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_winter_coat_t2_17.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebc3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_kotatsu_trap_11.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebc4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_kotatsu_trap_14.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebc5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_kotatsu_trap_17.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebc6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_repair_kit_19.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebc7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_repair_kit_22.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebc8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_repair_kit_25.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebc9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_snow_vehicle_19.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebca"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_snow_vehicle_20.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebcb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_snow_vehicle_22.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebcc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_snow_vehicle_23.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebcd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_snow_vehicle_25.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebce"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_snow_vehicle_26.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebcf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_mochi_launcher_20.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebd0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_mochi_launcher_23.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebd1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_mochi_launcher_26.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebd2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_karakuri_snowman_kit_28.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebd3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_karakuri_snowman_kit_31.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebd4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_karakuri_snowman_kit_34.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebd5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_rescue_dog_whistle_28.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebd6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_rescue_dog_whistle_29.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebd7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_rescue_dog_whistle_31.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebd8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_rescue_dog_whistle_32.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebd9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_rescue_dog_whistle_34.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebda"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_rescue_dog_whistle_35.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebdb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_roasted_mochi_29.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebdc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_roasted_mochi_32.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebdd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_craft_pick_roasted_mochi_35.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebde"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_quick_9.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebdf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_quick_10.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebe0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_quick_12.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebe1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_quick_13.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebe2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_quick_15.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebe3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_quick_16.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebe4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_quick_18.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebe5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_quick_19.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebe6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_quick_21.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebe7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_quick_22.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebe8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_standard_10.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebe9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_standard_13.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebea"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_standard_16.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebeb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_standard_19.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebec"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_standard_22.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebed"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_long_10.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebee"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_long_11.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebef"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_long_13.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebf0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_long_14.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebf1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_long_16.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebf2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_long_17.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebf3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_long_19.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebf4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_long_20.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebf5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_long_22.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebf6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_long_23.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebf7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_custom_39.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebf8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_custom_40.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebf9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_custom_42.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebfa"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/selected_lobby_custom_43.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uebfb"
+      ]
+    }
+  ]
+}

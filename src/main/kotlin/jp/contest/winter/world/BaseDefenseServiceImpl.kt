@@ -1,5 +1,7 @@
 package jp.contest.winter.world
 
+import jp.contest.winter.core.SessionStatsTracker
+
 import jp.contest.winter.api.BaseDefenseService
 import jp.contest.winter.api.BlockPos
 import jp.contest.winter.api.GameConfig
@@ -49,6 +51,7 @@ class BaseDefenseServiceImpl(
     private val config: GameConfig get() = configProvider()
 
     private val mm = MiniMessage.miniMessage()
+    internal var stats: SessionStatsTracker? = null
 
     private val defaultMaxHp: Double =
         config.presets.presets[config.presets.defaultPreset]?.hearthMaxHp
@@ -252,8 +255,9 @@ class BaseDefenseServiceImpl(
         syncBrokenBlocksToActiveWorld(world)
     }
 
-    fun addRepairMaterial(amount: Int): Int {
+    fun addRepairMaterial(amount: Int, contributor: UUID? = null): Int {
         val total = repairQueue.addMaterial(amount)
+        stats?.deposit(amount, contributor)
         updateRepairDepotDisplayIfDirty()
         return total
     }
@@ -268,6 +272,7 @@ class BaseDefenseServiceImpl(
             val blockData = runCatching { Bukkit.createBlockData(dataString) }.getOrNull()
             if (blockData != null) {
                 world.getBlockAt(pos.x, pos.y, pos.z).setBlockData(blockData, false)
+                stats?.autoRepair()
                 val center = pos.toLocation(world).add(0.5, 0.5, 0.5)
                 world.spawnParticle(Particle.BLOCK, center, 12, 0.25, 0.25, 0.25, 0.04, blockData)
                 world.playSound(center, Sound.BLOCK_WOOD_PLACE, 0.9f, 1.0f)
@@ -382,7 +387,7 @@ class BaseDefenseServiceImpl(
             item.amount -= consumeCount
         }
 
-        val totalPool = addRepairMaterial(addedPoints)
+        val totalPool = addRepairMaterial(addedPoints, player.uniqueId)
         player.playSound(entity.location, Sound.BLOCK_WOOD_PLACE, 0.9f, 1.15f)
         player.sendActionBar(
             mm.deserialize("<green>修復資材 +$addedPoints</green> <gray>(合計: <white>$totalPool</white>)</gray>")
