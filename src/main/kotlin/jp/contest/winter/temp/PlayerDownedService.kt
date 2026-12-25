@@ -1,5 +1,7 @@
 package jp.contest.winter.temp
 
+import org.joml.Vector3f
+import jp.contest.winter.display.PropModels
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent
 import jp.contest.winter.api.GameConfig
 import jp.contest.winter.api.GamePhase
@@ -77,6 +79,7 @@ class PlayerDownedService(
         val seatId: UUID,
         val interactionId: UUID,
         val textDisplayId: UUID,
+        val markId: UUID?,
         var lastRenderedText: String = ""
     )
 
@@ -481,10 +484,19 @@ class PlayerDownedService(
             display.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
         }
 
+        // 倒れている場所が遠くからでも分かる赤十字の札（凍結の氷とは別の見た目）
+        val mark = if (PropModels.enabled) {
+            PropModels.spawn(
+                loc, "downed_mark", sessionId,
+                PropModels.transform(Vector3f(0f, 1.1f, 0f), scale = Vector3f(0.45f, 0.45f, 0.45f))
+            ) { it.billboard = Display.Billboard.VERTICAL }
+        } else null
+
         downedEntities[player.uniqueId] = DownedEntityGroup(
             seatId = seat.uniqueId,
             interactionId = interaction.uniqueId,
             textDisplayId = textDisplay.uniqueId,
+            markId = mark?.uniqueId,
             lastRenderedText = initialText
         )
     }
@@ -517,6 +529,7 @@ class PlayerDownedService(
         seat?.remove()
         Bukkit.getEntity(group.interactionId)?.remove()
         Bukkit.getEntity(group.textDisplayId)?.remove()
+        group.markId?.let { Bukkit.getEntity(it)?.remove() }
     }
 
     private fun despawnAllVisuals() {

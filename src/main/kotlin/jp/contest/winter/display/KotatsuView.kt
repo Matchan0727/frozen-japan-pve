@@ -47,61 +47,67 @@ class KotatsuView(
         val baseLoc = state.anchor.toLocation(world)
         baseLoc.chunk.load(true)
 
-        // 1. 赤い掛け布団
-        val futon = world.spawn(baseLoc, BlockDisplay::class.java) { display ->
-            display.block = Material.RED_WOOL.createBlockData()
-            display.transformation = Transformation(
-                Vector3f(-0.775f, 0.0f, -0.775f),
-                Quaternionf(),
-                Vector3f(1.55f, 0.42f, 1.55f),
-                Quaternionf()
-            )
-            display.isPersistent = false
-            tagEntity(display, sessionId)
-        }
-        entityIds.add(futon.uniqueId)
+        if (PropModels.enabled) {
+            // 布団・天板・お盆のみかんと湯のみまで1つのモデル
+            val model = PropModels.spawn(baseLoc, "kotatsu", sessionId) { tagEntity(it, sessionId) }
+            entityIds.add(model.uniqueId)
+        } else {
+            // 1. 赤い掛け布団
+            val futon = world.spawn(baseLoc, BlockDisplay::class.java) { display ->
+                display.block = Material.RED_WOOL.createBlockData()
+                display.transformation = Transformation(
+                    Vector3f(-0.775f, 0.0f, -0.775f),
+                    Quaternionf(),
+                    Vector3f(1.55f, 0.42f, 1.55f),
+                    Quaternionf()
+                )
+                display.isPersistent = false
+                tagEntity(display, sessionId)
+            }
+            entityIds.add(futon.uniqueId)
 
-        // 2. 木製天板
-        val tabletop = world.spawn(baseLoc, BlockDisplay::class.java) { display ->
-            display.block = Material.OAK_PLANKS.createBlockData()
-            display.transformation = Transformation(
-                Vector3f(-0.64f, 0.42f, -0.64f),
-                Quaternionf(),
-                Vector3f(1.28f, 0.14f, 1.28f),
-                Quaternionf()
-            )
-            display.isPersistent = false
-            tagEntity(display, sessionId)
-        }
-        entityIds.add(tabletop.uniqueId)
+            // 2. 木製天板
+            val tabletop = world.spawn(baseLoc, BlockDisplay::class.java) { display ->
+                display.block = Material.OAK_PLANKS.createBlockData()
+                display.transformation = Transformation(
+                    Vector3f(-0.64f, 0.42f, -0.64f),
+                    Quaternionf(),
+                    Vector3f(1.28f, 0.14f, 1.28f),
+                    Quaternionf()
+                )
+                display.isPersistent = false
+                tagEntity(display, sessionId)
+            }
+            entityIds.add(tabletop.uniqueId)
 
-        // 3. お盆
-        val tray = world.spawn(baseLoc, BlockDisplay::class.java) { display ->
-            display.block = Material.DARK_OAK_SLAB.createBlockData()
-            display.transformation = Transformation(
-                Vector3f(-0.21f, 0.56f, -0.21f),
-                Quaternionf(),
-                Vector3f(0.42f, 0.05f, 0.42f),
-                Quaternionf()
-            )
-            display.isPersistent = false
-            tagEntity(display, sessionId)
-        }
-        entityIds.add(tray.uniqueId)
+            // 3. お盆
+            val tray = world.spawn(baseLoc, BlockDisplay::class.java) { display ->
+                display.block = Material.DARK_OAK_SLAB.createBlockData()
+                display.transformation = Transformation(
+                    Vector3f(-0.21f, 0.56f, -0.21f),
+                    Quaternionf(),
+                    Vector3f(0.42f, 0.05f, 0.42f),
+                    Quaternionf()
+                )
+                display.isPersistent = false
+                tagEntity(display, sessionId)
+            }
+            entityIds.add(tray.uniqueId)
 
-        // 4. 天板上の「みかん」
-        val mikan = world.spawn(baseLoc.clone().add(0.0, 0.68, 0.0), ItemDisplay::class.java) { display ->
-            display.setItemStack(ItemStack.of(Material.PUMPKIN))
-            display.transformation = Transformation(
-                Vector3f(0f, 0f, 0f),
-                Quaternionf(),
-                Vector3f(0.26f, 0.26f, 0.26f),
-                Quaternionf()
-            )
-            display.isPersistent = false
-            tagEntity(display, sessionId)
+            // 4. 天板上の「みかん」
+            val mikan = world.spawn(baseLoc.clone().add(0.0, 0.68, 0.0), ItemDisplay::class.java) { display ->
+                display.setItemStack(ItemStack.of(Material.PUMPKIN))
+                display.transformation = Transformation(
+                    Vector3f(0f, 0f, 0f),
+                    Quaternionf(),
+                    Vector3f(0.26f, 0.26f, 0.26f),
+                    Quaternionf()
+                )
+                display.isPersistent = false
+                tagEntity(display, sessionId)
+            }
+            entityIds.add(mikan.uniqueId)
         }
-        entityIds.add(mikan.uniqueId)
 
         // 5. 操作・当たり判定
         val interaction = world.spawn(baseLoc, Interaction::class.java) { entity ->

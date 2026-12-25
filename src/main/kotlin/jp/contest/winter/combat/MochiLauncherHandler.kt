@@ -56,6 +56,9 @@ class MochiLauncherHandler(
 
     override val weaponItemId: ItemId = ItemId.MOCHI_LAUNCHER
 
+    /** 弾を撃ったときの通知（構えの反動アニメーション用）。 */
+    var onFired: (Player) -> Unit = {}
+
     private val mm = MiniMessage.miniMessage()
     private val lastShockwaveMillis = mutableMapOf<UUID, Long>()
     private val lastFiredMillis = mutableMapOf<UUID, Long>()
@@ -199,7 +202,8 @@ class MochiLauncherHandler(
                     trailSnow = false,
                     trailFlame = false,
                     trailZunda = true,
-                    modelBindingKey = null
+                    modelBindingKey = null,
+                    propName = "zunda_shot"
                 )
             }
             MochiAmmoType.FRESH -> {
@@ -248,6 +252,7 @@ class MochiLauncherHandler(
             }
         }
 
+        onFired(player)
         refreshShooterHud(player)
         return true
     }

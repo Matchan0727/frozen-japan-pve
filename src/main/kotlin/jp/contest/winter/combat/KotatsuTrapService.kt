@@ -24,6 +24,7 @@ import org.bukkit.World
 import org.bukkit.block.BlockFace
 import org.bukkit.entity.LivingEntity
 import org.bukkit.entity.Mob
+import org.bukkit.event.Event
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
@@ -97,6 +98,8 @@ class KotatsuTrapService(
     fun onPlaceInteract(event: PlayerInteractEvent) {
         val hand = event.hand ?: return
         if (hand != EquipmentSlot.HAND && hand != EquipmentSlot.OFF_HAND) return
+        // 両手持ち中などでオフハンドの使用が止められている
+        if (hand == EquipmentSlot.OFF_HAND && event.useItemInHand() == Event.Result.DENY) return
         if (event.action != Action.RIGHT_CLICK_BLOCK) return
         val item = event.item ?: return
         if (skillService.identifyItem(item) != ItemId.KOTATSU_TRAP) return

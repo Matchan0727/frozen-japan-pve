@@ -35,6 +35,7 @@ import org.bukkit.entity.Mob
 import org.bukkit.entity.Player
 import org.bukkit.entity.Snowball
 import org.bukkit.entity.Wolf
+import org.bukkit.event.Event
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
@@ -146,7 +147,7 @@ class AllySummonService(
         )
         val view: AllyView = when (type) {
             AllyType.SNOWMAN -> KarakuriSnowmanView(allyId)
-            AllyType.DOG -> RescueDogView(allyId)
+            AllyType.DOG -> RescueDogView(allyId, displayFacade.modelBridge, displayFacade.modelConfig.resolveBoundProp("rescue_dog"))
         }
 
         states[allyId] = state
@@ -495,6 +496,8 @@ class AllySummonService(
                 entity.location.distanceSquared(dogLoc) <= scoutSq
         }
 
+        view.rescuing = false
+        view.hurrying = false
         when (
             val action = AllySummonLogic.decideDogAction(
                 frozenPlayers = frozenCandidates,
@@ -507,6 +510,7 @@ class AllySummonService(
                 val targetPlayer = Bukkit.getPlayer(action.playerId) ?: return
                 if (action.distance <= AllySummonBalance.DOG_RESCUE_REACH) {
                     wolf.pathfinder.stopPathfinding()
+                    view.rescuing = true
                     val fxLoc = targetPlayer.location.clone().add(0.0, 1.0, 0.0)
                     world.playSound(dogLoc, Sound.ENTITY_WOLF_AMBIENT, 1.0f, 1.15f)
                     world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, fxLoc, 6, 0.35, 0.3, 0.35, 0.015)
@@ -525,6 +529,7 @@ class AllySummonService(
                         )
                     }
                 } else {
+                    view.hurrying = true
                     wolf.pathfinder.moveTo(targetPlayer.location, AllySummonBalance.DOG_MOVE_SPEED_RESCUE)
                 }
             }
@@ -535,6 +540,7 @@ class AllySummonService(
                     val itemId = skillService.identifyItem(stack)
                     val totalPoints = AllySummonLogic.repairPointsForDrop(itemId) * stack.amount.coerceAtLeast(1)
                     itemEntity.remove()
+                    view.playOnce("happy", 28)
                     if (totalPoints > 0) {
                         val totalPool = baseDefenseService.addRepairMaterial(totalPoints, state.summonerId)
                         world.playSound(dogLoc, Sound.ENTITY_ITEM_PICKUP, 0.85f, 1.3f)
@@ -551,11 +557,13 @@ class AllySummonService(
                         }
                     }
                 } else {
+                    view.hurrying = true
                     wolf.pathfinder.moveTo(itemEntity.location, AllySummonBalance.DOG_MOVE_SPEED_FETCH)
                 }
             }
             DogAction.ScoutBark -> {
                 state.barkCooldownTicks = AllySummonBalance.DOG_BARK_INTERVAL_TICKS
+                view.playOnce("bark", 16)
                 world.playSound(dogLoc, Sound.ENTITY_WOLF_AMBIENT, 1.0f, 0.85f)
                 world.playSound(dogLoc, Sound.ENTITY_WOLF_AMBIENT, 0.9f, 1.25f)
                 world.spawnParticle(Particle.NOTE, dogLoc.clone().add(0.0, 1.3, 0.0), 5, 0.4, 0.3, 0.4, 0.1)
@@ -649,6 +657,8 @@ class AllySummonService(
     fun onUseKitItem(event: PlayerInteractEvent) {
         val hand = event.hand ?: return
         if (hand != EquipmentSlot.HAND && hand != EquipmentSlot.OFF_HAND) return
+        // 両手持ち中などでオフハンドの使用が止められている
+        if (hand == EquipmentSlot.OFF_HAND && event.useItemInHand() == Event.Result.DENY) return
         if (event.action != Action.RIGHT_CLICK_AIR && event.action != Action.RIGHT_CLICK_BLOCK) return
         val item = event.item ?: return
         val itemId = skillService.identifyItem(item)

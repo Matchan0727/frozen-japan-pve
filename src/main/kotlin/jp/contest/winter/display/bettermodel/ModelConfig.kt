@@ -61,7 +61,9 @@ data class ModelConfig(
     val enemyBindings: Map<EnemyType, EnemyBinding> = emptyMap(),
     val propBindings: Map<String, String> = emptyMap(),
     val enemies: Map<String, EnemyModelDefinition> = emptyMap(),
-    val props: Map<String, PropModelDefinition> = emptyMap()
+    val props: Map<String, PropModelDefinition> = emptyMap(),
+    /** 設置物を ItemDisplay の立体モデルで表示する（false で従来の BlockDisplay）。 */
+    val itemProps: Boolean = true
 ) {
     fun resolveEnemyBinding(type: EnemyType, random: Random = Random.Default): EnemyModelDefinition? {
         val modelId = enemyBindings[type]?.pickModelId(random) ?: return null
@@ -160,6 +162,8 @@ object ModelConfigLoader {
             }
         }
 
+        val itemProps = yaml.getBoolean("item-props", true)
+
         val propBindings = linkedMapOf<String, String>()
         val propBindingsSection = yaml.getConfigurationSection("prop-bindings")
         if (propBindingsSection != null) {
@@ -235,7 +239,8 @@ object ModelConfigLoader {
             enemyBindings = enemyBindings,
             propBindings = propBindings,
             enemies = enemies,
-            props = props
+            props = props,
+            itemProps = itemProps
         )
     }
 }

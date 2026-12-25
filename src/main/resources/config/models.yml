@@ -5,6 +5,10 @@ auto-deploy-models: true
 # 展開先の上書き。相対パスはサーバーの plugins ディレクトリ基準。
 # model-deploy-path: BetterModel/models
 
+# 炉・鍋・臼・こたつ・雪だるま装備・軽トラなどの設置物を、リソースパックの立体モデルで表示する。
+# false にすると従来の BlockDisplay 表示に戻る。
+item-props: true
+
 enemy-bindings:
   BANDIT:
     variants:
@@ -16,9 +20,8 @@ enemy-bindings:
         weight: 25
   SNOW_ONI:
     model-id: yukioni
-  # 雪鬼の子分は専用 .bbmodel 未収録のため空文字（既存 Stray バニラ表示へフォールバック）
   ONI_MINION:
-    model-id: ""
+    model-id: oni_minion
 
 prop-bindings:
   oni_snow_boulder: giant_snowball
@@ -27,12 +30,12 @@ prop-bindings:
   mochi_tether_splat: mochi_foot_splat
   zunda_splat: zunda_splat
   repair_depot: firewood_bundle
-  # 以下は専用 .bbmodel 未収録のため既定で空文字（既存 BlockDisplay / ItemDisplay 表示を使用）
+  # 炉・鍋・こたつ・雪だるま・軽トラは bbmodel ではなく上の item-props（アイテムモデル）で表示する。
   hearth: ""
   nabe_pot: ""
   kotatsu_trap: ""
   karakuri_snowman: ""
-  rescue_dog: ""
+  rescue_dog: rescue_dog
   snow_vehicle: ""
 
 enemies:
@@ -175,6 +178,30 @@ enemies:
       state_some: state_some
       state_full: state_full
 
+  oni_minion:
+    model-id: oni_minion
+    mouth-bone: mouth_center
+    mouth-forward-bone: mouth_forward
+    mouth-hit-radius: 0.6
+    # 当たり判定（Stray × 0.78 ≒ 1.55ブロック）に体の大きさを合わせる。角だけが少し上に出る。
+    scale: 0.85
+    animations:
+      spawn: spawn
+      idle: idle
+      walk: walk
+      run: run
+      attack: attack
+      attack_heavy: attack_heavy
+      hurt: hurt
+      knockback: knockback
+      stun: stun
+      mochi_stuck: mochi_stuck
+      mochi_hot: mochi_hot
+      zunda_stuck: zunda_stuck
+      blown_away: blown_away
+      recover: recover
+      defeat: defeat
+
   # AGENTS.md §5 により冬熊の通常湧きは廃止。デバッグ・将来の拡張用に登録のみ維持。
   winter_bear:
     model-id: winter_bear
@@ -310,3 +337,13 @@ props:
   bandit_mallet:
     model-id: bandit_mallet
     animations: {}
+
+  rescue_dog:
+    model-id: rescue_dog
+    animations:
+      idle: idle
+      walk: walk
+      run: run
+      rescue: rescue
+      happy: happy
+      bark: bark

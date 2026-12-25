@@ -18,6 +18,7 @@ import org.bukkit.entity.BlockDisplay
 import org.bukkit.entity.Display
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Interaction
+import org.bukkit.entity.ItemDisplay
 import org.bukkit.entity.TextDisplay
 import org.bukkit.persistence.PersistentDataType
 import org.bukkit.util.Transformation
@@ -68,8 +69,8 @@ class VehicleView(
 
     private val mm = MiniMessage.miniMessage()
     private val allEntityIds = mutableListOf<UUID>()
-    private val partEntities = linkedMapOf<String, BlockDisplay>()
-    private var cargoCrateRef: BlockDisplay? = null
+    private val partEntities = linkedMapOf<String, Display>()
+    private var cargoCrateRef: Display? = null
     private var cargoCrateId: UUID? = null
     private var lastSyncedCargoSlots: Int = 0
     private var seatRef: TextDisplay? = null
@@ -187,7 +188,18 @@ class VehicleView(
         allEntityIds.add(passengerSeat.uniqueId)
 
         // 2. 複合 BlockDisplay パーツ（Billboard.FIXED + 静的ローカル Transformation）
-        for (spec in bodyParts) {
+        if (PropModels.enabled) {
+            // 車体・前面の排雪板・タイヤまで1モデル。灯火だけ自発光の別モデル
+            for ((part, model) in listOf("body" to "kei_truck", "lights" to "truck_lights")) {
+                val display = PropModels.spawn(poseLoc, model, sessionId) { display ->
+                    display.teleportDuration = 2
+                    if (part == "lights") display.brightness = Display.Brightness(15, 15)
+                    tagEntity(display, sessionId, VehiclePdcKeys.PART_MODEL)
+                }
+                partEntities[part] = display
+                allEntityIds.add(display.uniqueId)
+            }
+        } else for (spec in bodyParts) {
             val bd = world.spawn(poseLoc, BlockDisplay::class.java) { display ->
                 display.block = spec.material.createBlockData()
                 display.billboard = Display.Billboard.FIXED
@@ -293,7 +305,7 @@ class VehicleView(
 
             // 荷台ボックス（積載時のみ存在）
             val crate = cargoCrateRef?.takeIf { it.isValid }
-                ?: cargoCrateId?.let { Bukkit.getEntity(it) as? BlockDisplay }
+                ?: cargoCrateId?.let { Bukkit.getEntity(it) as? Display }
             if (crate != null && crate.world == world) {
                 cargoCrateRef = crate
                 crate.teleport(poseLoc)
@@ -356,13 +368,25 @@ class VehicleView(
         val yOffset = 0.58f + crateScale.y * 0.5f
         val tf = staticLocalTransform(Vector3f(0f, yOffset, -0.60f), crateScale)
 
+        // 荷台の床(10px)を動かさず、積載量で荷の高さだけを変える
+        val loadHeight = 0.6f + 0.4f * fillRatio
+        val loadTf = PropModels.transform(
+            Vector3f(0f, BED_FLOOR_Y * (1f - loadHeight), 0f), scale = Vector3f(1f, loadHeight, 1f)
+        )
+
         val existing = cargoCrateRef?.takeIf { it.isValid }
-            ?: cargoCrateId?.let { Bukkit.getEntity(it) as? BlockDisplay }
+            ?: cargoCrateId?.let { Bukkit.getEntity(it) as? Display }
         if (existing == null || existing.world != world) {
             cargoCrateRef?.remove()
             cargoCrateId?.let { allEntityIds.remove(it) }
             val poseLoc = Location(world, state.x, state.y, state.z, state.yaw, 0f)
-            val crate = world.spawn(poseLoc, BlockDisplay::class.java) { display ->
+            val crate: Display = if (PropModels.enabled) {
+                // 木箱・薪束・俵袋
+                PropModels.spawn(poseLoc, "truck_load", sessionId, loadTf) { display ->
+                    display.teleportDuration = 2
+                    tagEntity(display, sessionId, VehiclePdcKeys.PART_MODEL)
+                }
+            } else world.spawn(poseLoc, BlockDisplay::class.java) { display ->
                 display.block = Material.BARREL.createBlockData()
                 display.billboard = Display.Billboard.FIXED
                 display.interpolationDuration = 0
@@ -377,7 +401,7 @@ class VehicleView(
             lastSyncedCargoSlots = usedSlots
         } else if (usedSlots != lastSyncedCargoSlots) {
             existing.interpolationDuration = 0
-            existing.transformation = tf
+            existing.transformation = if (existing is ItemDisplay) loadTf else tf
             cargoCrateRef = existing
             lastSyncedCargoSlots = usedSlots
         }
@@ -515,5 +539,6 @@ class VehicleView(
         private const val SEAT_FORWARD_OFFSET = 0.35
         private const val SEAT_LATERAL_OFFSET = 0.32
         private const val SEAT_Y_OFFSET = 0.52
+        private const val BED_FLOOR_Y = 0.625f
     }
 }

@@ -13,6 +13,7 @@ import org.bukkit.Bukkit
 import org.bukkit.Color
 import org.bukkit.Material
 import org.bukkit.World
+import jp.contest.winter.display.PropModels
 import org.bukkit.entity.BlockDisplay
 import org.bukkit.entity.Display
 import org.bukkit.entity.Interaction
@@ -68,16 +69,21 @@ class NabeStationView(
         }
         campfireId = campfire.uniqueId
 
-        val pot = world.spawn(baseLoc, BlockDisplay::class.java) { display ->
-            display.block = Material.CAULDRON.createBlockData()
-            display.transformation = Transformation(
-                Vector3f(-0.5f, 0.25f, -0.5f),
-                Quaternionf(),
-                Vector3f(1.0f, 0.78f, 1.0f),
-                Quaternionf()
-            )
-            display.isPersistent = false
-            display.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
+        val pot: Display = if (PropModels.enabled) {
+            // 三脚付きの鉄鍋。焚き火は下の BlockDisplay をそのまま使う
+            PropModels.spawn(baseLoc, "nabe_pot", sessionId)
+        } else {
+            world.spawn(baseLoc, BlockDisplay::class.java) { display ->
+                display.block = Material.CAULDRON.createBlockData()
+                display.transformation = Transformation(
+                    Vector3f(-0.5f, 0.25f, -0.5f),
+                    Quaternionf(),
+                    Vector3f(1.0f, 0.78f, 1.0f),
+                    Quaternionf()
+                )
+                display.isPersistent = false
+                display.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
+            }
         }
         potBodyId = pot.uniqueId
 
