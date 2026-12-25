@@ -72,3 +72,9 @@ sleep-notice-remaining-seconds: 40
 # 制限時間切れの強制移行時に未就寝プレイヤーをどう扱うか
 # STAY_IN_PLACE（その場ステイ） / RETURN_TO_BASE（拠点送還）
 unslept-timeout-policy: STAY_IN_PLACE
+
+# HP 0 ダウン状態・町内会の救急搬送設定（ソロ／全員行動不能時）
+downed-rescue:
+  emergency-countdown-seconds: 10
+  emergency-hearth-hp-penalty: 0.0
+  emergency-time-penalty-seconds: 0

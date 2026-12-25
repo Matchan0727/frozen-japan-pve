@@ -198,8 +198,34 @@ class SkillServiceImpl(
     }
 
     /**
-     * 試合で入手・作成したプラグイン製カスタムアイテム（ItemId PDC 付き）を所持品・防具・オフハンドから一括削除する。
-     * ロビーメニューアイテムや設営ワンド等の ItemId を持たない管理用アイテムは残す。
+     * セッション開始時の初期装備（オリジナル武器「雪国の石鉈」＋バニラ石ツール3種）を重複なく付与する。
+     */
+    fun grantStarterKit(player: Player) {
+        val inv = player.inventory
+        val toAdd = mutableListOf<ItemStack>()
+        if (countItem(player, ItemId.STARTER_WINTER_BLADE) == 0) {
+            toAdd.add(createItem(ItemId.STARTER_WINTER_BLADE, 1))
+        }
+        val existingMaterials = inv.contents
+            .filterNotNull()
+            .filter { !it.type.isAir }
+            .map { it.type }
+            .toSet()
+        for (toolMat in ItemFactory.STARTER_STONE_TOOLS) {
+            if (toolMat !in existingMaterials) {
+                toAdd.add(ItemFactory.createStarterStoneTool(toolMat))
+            }
+        }
+        if (toAdd.isNotEmpty()) {
+            val leftovers = inv.addItem(*toAdd.toTypedArray())
+            leftovers.values.forEach { player.world.dropItemNaturally(player.location, it) }
+        }
+    }
+
+    /**
+     * 試合で入手・作成したプラグイン製カスタムアイテム（ItemId PDC 付き）、初期石ツール、闇鍋を
+     * 所持品・防具・オフハンド・カーソルから一括削除する。
+     * ロビーメニューアイテムや設営ワンド等の管理用アイテムは残す。
      * @return 削除したスタック数
      */
     fun removeSessionItems(player: Player): Int {
@@ -208,13 +234,15 @@ class SkillServiceImpl(
         for (slot in 0 until inv.size) {
             val stack = inv.getItem(slot) ?: continue
             if (stack.type.isAir) continue
-            if (identifyItem(stack) != null) {
+            if (identifyItem(stack) != null || ItemFactory.isStarterTool(stack) || ItemFactory.isYaminabe(stack)) {
                 inv.setItem(slot, null)
                 removed++
             }
         }
         val cursor = player.itemOnCursor
-        if (!cursor.type.isAir && identifyItem(cursor) != null) {
+        if (!cursor.type.isAir &&
+            (identifyItem(cursor) != null || ItemFactory.isStarterTool(cursor) || ItemFactory.isYaminabe(cursor))
+        ) {
             player.setItemOnCursor(null)
             removed++
         }
@@ -238,7 +266,28 @@ class SkillServiceImpl(
             }
             if (remaining <= 0) break
         }
+        if (remaining <= 0 && WinterCoatLogic.isMainCoatItem(itemId)) {
+            val tier = WinterCoatLogic.coatTierOf(itemId)
+            if (tier != null && countItem(player, itemId) == 0) {
+                cleanupCompanionCoatSubParts(player, tier)
+            }
+        }
         return remaining <= 0
+    }
+
+    /**
+     * 指定ティアの付随防寒着サブパーツ（HEAD/LEGS/FEET）を所持品・防具欄から整理する。
+     */
+    fun cleanupCompanionCoatSubParts(player: Player, tier: Int) {
+        val inv = player.inventory
+        for (slot in 0 until inv.size) {
+            val stack = inv.getItem(slot) ?: continue
+            if (stack.type.isAir) continue
+            val id = identifyItem(stack) ?: continue
+            if (WinterCoatLogic.isCompanionSubPart(id) && WinterCoatLogic.coatTierOf(id) == tier) {
+                inv.setItem(slot, null)
+            }
+        }
     }
 
     fun buildInventoryItemCounts(player: Player): Map<ItemId, Int> {

@@ -191,6 +191,7 @@ class CombatServiceImpl(
     var mochiUsusProvider: () -> List<AnchorPoint> = { emptyList() }
     var kotatsuTrapService: KotatsuTrapService? = null
     var allySummonService: AllySummonService? = null
+    var isDownedProvider: (UUID) -> Boolean = { false }
     var modelBridge: ModelBridge = NoOpModelBridge
     var modelConfig: ModelConfig = ModelConfig.EMPTY
     var hearthRegionProvider: () -> jp.contest.winter.world.HearthRegion = {
@@ -1369,7 +1370,9 @@ class CombatServiceImpl(
 
     private fun eligibleDefender(player: Player, mob: Mob): Boolean =
         player.world == mob.world && !player.isDead && player.gameMode != GameMode.CREATIVE &&
-            player.gameMode != GameMode.SPECTATOR && !temperatureService.isFrozen(player.uniqueId) &&
+            player.gameMode != GameMode.SPECTATOR &&
+            !temperatureService.isFrozen(player.uniqueId) &&
+            !isDownedProvider(player.uniqueId) &&
             !(resolveEnemyType(mob) == EnemyType.BANDIT && sessionService.currentStage == SeasonStage.SHIWASU &&
                 mapStageService.resolveZone(player.location) != ZoneId.CITY)
 
@@ -2177,6 +2180,7 @@ class CombatServiceImpl(
                     p.gameMode != GameMode.CREATIVE &&
                     p.gameMode != GameMode.SPECTATOR &&
                     !temperatureService.isFrozen(p.uniqueId) &&
+                    !isDownedProvider(p.uniqueId) &&
                     p.location.distanceSquared(origin) <= maxSq
             }
             .minByOrNull { it.location.distanceSquared(origin) }
@@ -2677,8 +2681,10 @@ class CombatServiceImpl(
             val splashRadiusSq = combatTuning.snowOniBoulderSplashRadius * combatTuning.snowOniBoulderSplashRadius
             for (player in world.players) {
                 if (player.isDead ||
+                    player.gameMode == GameMode.CREATIVE ||
                     player.gameMode == GameMode.SPECTATOR ||
-                    temperatureService.isFrozen(player.uniqueId)
+                    temperatureService.isFrozen(player.uniqueId) ||
+                    isDownedProvider(player.uniqueId)
                 ) {
                     continue
                 }

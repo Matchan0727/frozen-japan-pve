@@ -5,6 +5,9 @@ import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.PresetsConfig
 import jp.contest.winter.api.SeasonStage
 import jp.contest.winter.api.ZoneId
+import jp.contest.winter.skill.ArmorSlotKind
+import jp.contest.winter.skill.WinterCoatLogic
+import org.bukkit.GameMode
 
 /**
  * 耐寒診断Dialog等へそのまま渡せるプレイヤー耐寒力の内訳データ。
@@ -54,10 +57,37 @@ data class FrozenState(
  * skill/ パッケージの実装状況に依存せず参照できる ItemId ごとの防寒・解凍定義表。
  */
 object ColdItemValues {
+    /**
+     * 単体代表値（既存互換）。実装備4スロットの合計は [calculateEquippedArmorResistance] を使用する。
+     */
     fun armorResistance(itemId: ItemId?): Double = when (itemId) {
         ItemId.WINTER_COAT_T1 -> 8.0
         ItemId.WINTER_COAT_T2 -> 16.0
         else -> 0.0
+    }
+
+    /**
+     * 防寒着各部位1スロット分の耐寒寄与値（4部位合計で T1=8℃, T2=16℃）。
+     */
+    fun armorSlotPieceResistance(itemId: ItemId?): Double {
+        val tier = WinterCoatLogic.coatTierOf(itemId) ?: return 0.0
+        return WinterCoatLogic.pieceBonusC(tier)
+    }
+
+    /**
+     * 装備中4スロットから耐寒ボーナスを算出する。
+     * - 4部位×単体値（8×4=32℃等）の二重・四重加算を防止し、T1全身=+8℃ / T2全身=+16℃ に一致させる。
+     * - 同一部位種別の重複は最大値のみ採用する。
+     */
+    fun calculateEquippedArmorResistance(armorItemIds: Iterable<ItemId?>): Double {
+        val perSlotBest = mutableMapOf<ArmorSlotKind, Double>()
+        for (itemId in armorItemIds) {
+            val slot = WinterCoatLogic.slotOf(itemId) ?: continue
+            val bonus = armorSlotPieceResistance(itemId)
+            val prev = perSlotBest[slot] ?: 0.0
+            if (bonus > prev) perSlotBest[slot] = bonus
+        }
+        return perSlotBest.values.sum().coerceIn(0.0, 16.0)
     }
 
     fun offhandResistance(itemId: ItemId?): Double = when (itemId) {
@@ -214,6 +244,36 @@ object TemperatureLogic {
             -(0.6 + coldDeficit * 0.22) * coldSeverityMultiplier.coerceAtLeast(0.1) * intervalSeconds
         }
         return if (townWideImmunityActive) raw.coerceAtLeast(0.0) else raw
+    }
+
+    fun isColdExemptGameMode(gameMode: GameMode?): Boolean =
+        gameMode == GameMode.CREATIVE || gameMode == GameMode.SPECTATOR
+
+    /**
+     * ゲームモードを考慮した体温1ステップ更新。
+     * CREATIVE / SPECTATOR の場合は常に (100.0, 0.0) を返し、体温低下・凍結進行を完全無効化する。
+     */
+    fun stepBodyTemperatureForMode(
+        currentBodyTemp: Double,
+        gameMode: GameMode,
+        effectiveTempC: Double,
+        stage: SeasonStage,
+        coldSeverityMultiplier: Double,
+        intervalSeconds: Double,
+        townWideImmunityActive: Boolean = false
+    ): Pair<Double, Double> {
+        if (isColdExemptGameMode(gameMode)) {
+            return 100.0 to 0.0
+        }
+        val delta = calculateBodyTempDelta(
+            effectiveTempC = effectiveTempC,
+            stage = stage,
+            coldSeverityMultiplier = coldSeverityMultiplier,
+            intervalSeconds = intervalSeconds,
+            townWideImmunityActive = townWideImmunityActive
+        )
+        val updated = (currentBodyTemp + delta).coerceIn(0.0, 100.0)
+        return updated to delta
     }
 
     fun computeDangerLevel(bodyTemp: Double, isFrozen: Boolean): DangerLevel {

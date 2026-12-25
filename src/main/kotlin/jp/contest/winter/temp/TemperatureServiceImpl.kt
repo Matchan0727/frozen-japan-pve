@@ -39,6 +39,7 @@ import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.event.entity.EntityDamageByEntityEvent
 import org.bukkit.event.entity.EntityDismountEvent
+import org.bukkit.event.player.PlayerGameModeChangeEvent
 import org.bukkit.event.player.PlayerInputEvent
 import org.bukkit.event.player.PlayerInteractEntityEvent
 import org.bukkit.event.player.PlayerItemConsumeEvent
@@ -96,6 +97,7 @@ class TemperatureServiceImpl(
     private var debugTempOverride: Double? = null
     var extraHeatProvider: ((Location) -> Double)? = null
     var extraPlayerResistanceProvider: ((Player) -> Double)? = null
+    var downedCheckProvider: (UUID) -> Boolean = { false }
     private var tickTask: BukkitTask? = null
     private var tickCounter: Long = 0L
 
@@ -195,9 +197,9 @@ class TemperatureServiceImpl(
     }
 
     fun getPlayerResistance(player: Player): ColdResistanceBreakdown {
-        val armorBonus = player.inventory.armorContents
-            .filterNotNull()
-            .sumOf { item -> ColdItemValues.armorResistance(skillService.identifyItem(item)) }
+        val armorBonus = ColdItemValues.calculateEquippedArmorResistance(
+            player.inventory.armorContents.map { item -> skillService.identifyItem(item) }
+        )
 
         val buff = warmthBuffs[player.uniqueId]
         val buffBonus = buff?.bonusResistanceC ?: 0.0
@@ -239,19 +241,20 @@ class TemperatureServiceImpl(
         return raw
     }
 
-    private fun isCreativePlayer(playerId: UUID): Boolean =
-        Bukkit.getPlayer(playerId)?.gameMode == GameMode.CREATIVE
+    private fun isColdExemptPlayer(playerId: UUID): Boolean =
+        TemperatureLogic.isColdExemptGameMode(Bukkit.getPlayer(playerId)?.gameMode)
 
     override fun getBodyTemperature(playerId: UUID): Double {
-        if (isCreativePlayer(playerId)) return 100.0
+        if (isColdExemptPlayer(playerId)) return 100.0
         return bodyTemperatures[playerId] ?: 100.0
     }
 
     override fun setBodyTemperature(playerId: UUID, value: Double) {
-        if (isCreativePlayer(playerId)) {
+        if (isColdExemptPlayer(playerId)) {
             bodyTemperatures[playerId] = 100.0
             lastBodyTempDeltas[playerId] = 0.0
             warningToastSent.remove(playerId)
+            sneezeDebuffs.remove(playerId)
             Bukkit.getPlayer(playerId)?.let { it.freezeTicks = 0 }
             return
         }
@@ -394,7 +397,8 @@ class TemperatureServiceImpl(
         frozenStates[playerId]?.thawProgress?.coerceIn(0.0, 100.0) ?: 100.0
 
     override fun freezePlayer(player: Player) {
-        if (player.gameMode == GameMode.CREATIVE) return
+        if (TemperatureLogic.isColdExemptGameMode(player.gameMode)) return
+        if (downedCheckProvider(player.uniqueId)) return
         if (isFrozen(player.uniqueId)) return
 
         val state = FrozenState()
@@ -563,16 +567,25 @@ class TemperatureServiceImpl(
         for (player in Bukkit.getOnlinePlayers()) {
             val id = player.uniqueId
 
-            if (player.gameMode == GameMode.CREATIVE) {
+            if (TemperatureLogic.isColdExemptGameMode(player.gameMode)) {
                 if (id in frozenStates) {
                     contributeThaw(id, 100.0, ThawSource.ADMIN_FORCE, null)
                 }
                 bodyTemperatures[id] = 100.0
                 lastBodyTempDeltas[id] = 0.0
                 warningToastSent.remove(id)
+                sneezeDebuffs.remove(id)
                 if (player.freezeTicks > 0) {
                     player.freezeTicks = 0
                 }
+                continue
+            }
+
+            if (downedCheckProvider(id)) {
+                if (id in frozenStates) {
+                    contributeThaw(id, 100.0, ThawSource.ADMIN_FORCE, null)
+                }
+                lastBodyTempDeltas[id] = 0.0
                 continue
             }
 
@@ -940,6 +953,21 @@ class TemperatureServiceImpl(
         if (from.x != to.x || from.y != to.y || from.z != to.z) {
             event.setTo(from)
         }
+    }
+
+    @EventHandler
+    fun onGameModeChange(event: PlayerGameModeChangeEvent) {
+        if (!TemperatureLogic.isColdExemptGameMode(event.newGameMode)) return
+        val player = event.player
+        val id = player.uniqueId
+        if (id in frozenStates) {
+            contributeThaw(id, 100.0, ThawSource.ADMIN_FORCE, null)
+        }
+        bodyTemperatures[id] = 100.0
+        lastBodyTempDeltas[id] = 0.0
+        warningToastSent.remove(id)
+        sneezeDebuffs.remove(id)
+        player.freezeTicks = 0
     }
 
     @EventHandler

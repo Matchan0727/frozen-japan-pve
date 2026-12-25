@@ -40,6 +40,7 @@ import jp.contest.winter.setup.SetupDialog
 import jp.contest.winter.setup.SetupWandController
 import jp.contest.winter.skill.ItemUseListener
 import jp.contest.winter.skill.SkillServiceImpl
+import jp.contest.winter.temp.PlayerDownedService
 import jp.contest.winter.temp.TemperatureServiceImpl
 import jp.contest.winter.ui.dialog.DialogService
 import jp.contest.winter.ui.dialog.DialogStationController
@@ -98,6 +99,7 @@ class WinterPlugin : JavaPlugin() {
     private lateinit var sessionImpl: SessionServiceImpl
     private lateinit var baseDefenseImpl: BaseDefenseServiceImpl
     private lateinit var temperatureImpl: TemperatureServiceImpl
+    private lateinit var downedService: PlayerDownedService
     private lateinit var hudImpl: HudServiceImpl
     private lateinit var skillImpl: SkillServiceImpl
     private lateinit var nabeStationService: NabeStationService
@@ -167,6 +169,7 @@ class WinterPlugin : JavaPlugin() {
         chunkTickets = ChunkTicketRegistry(this)
         lateinit var hudRef: HudServiceImpl
         lateinit var allySummonRef: AllySummonService
+        lateinit var downedRef: PlayerDownedService
         val skillService = SkillServiceImpl(this) { hudRef }
         skillImpl = skillService
         val weaponRegistry = DefaultWeaponRegistry(skillService)
@@ -179,7 +182,8 @@ class WinterPlugin : JavaPlugin() {
             temperatureProvider = { temperatureRef },
             weaponRegistry = weaponRegistry,
             skillService = skillService,
-            allyCountProvider = { allySummonRef.getActiveCounts() }
+            allyCountProvider = { allySummonRef.getActiveCounts() },
+            downedSnapshotProvider = { playerId -> downedRef.getHudSnapshot(playerId) }
         )
         hudRef = hudService
         val mapStageService = MapStageServiceImpl(this, configProvider, hudService) {
@@ -218,6 +222,18 @@ class WinterPlugin : JavaPlugin() {
             hudService = hudService
         )
         temperatureRef = temperatureService
+        val playerDownedService = PlayerDownedService(
+            plugin = this,
+            configProvider = configProvider,
+            sessionService = sessionProxy,
+            mapStageService = mapStageService,
+            baseDefenseService = baseDefenseService,
+            temperatureService = temperatureService,
+            hudService = hudService
+        )
+        downedRef = playerDownedService
+        downedService = playerDownedService
+        temperatureService.downedCheckProvider = playerDownedService::isDowned
         val combatService = CombatServiceImpl(
             spawnPoints = { mapConfigManager.spawns },
             plugin = this,
@@ -262,8 +278,10 @@ class WinterPlugin : JavaPlugin() {
         displayFacade.isEnemyDisplaced = combatService::isEnemyDisplaced
         combatService.kotatsuTrapService = kotatsuTrapService
         combatService.allySummonService = allySummonService
+        combatService.isDownedProvider = playerDownedService::isDowned
         kotatsuTrapService.chunkTickets = chunkTickets
         allySummonService.chunkTickets = chunkTickets
+        allySummonService.downedService = playerDownedService
         temperatureService.extraHeatProvider = { loc -> kotatsuTrapService.getWarmthBonusAt(loc) }
 
         snowVehicleService = SnowVehicleService(
@@ -285,6 +303,7 @@ class WinterPlugin : JavaPlugin() {
             snowVehicleService.getWarmthBonusForPlayer(player.uniqueId)
         }
         snowVehicleService.chunkTickets = chunkTickets
+        snowVehicleService.downedService = playerDownedService
 
         sessionImpl = SessionServiceImpl(
             plugin = this,
@@ -297,14 +316,18 @@ class WinterPlugin : JavaPlugin() {
             displayFacade = displayFacade
         )
         sessionRef = sessionImpl
+        sessionImpl.downedIdsProvider = playerDownedService::getDownedPlayerIds
         baseDefenseService.stats = sessionImpl.stats
         temperatureService.stats = sessionImpl.stats
         combatService.stats = sessionImpl.stats
+        playerDownedService.stats = sessionImpl.stats
+        playerDownedService.onEmergencyTimePenalty = { sec -> sessionImpl.applyRemainingTimePenalty(sec) }
         baseDefenseImpl = baseDefenseService
         temperatureImpl = temperatureService
         hudImpl = hudService
         sleepController = SleepController(configProvider, sessionImpl, temperatureService)
         sessionImpl.sleepController = sleepController
+        playerDownedService.onBeforeEnterDowned = { player -> sleepController.wakePlayer(player.uniqueId, notify = false) }
 
         mochiUsuStation = MochiUsuStation(
             anchorProvider = { mapConfigManager.mochiUsus },
@@ -380,7 +403,8 @@ class WinterPlugin : JavaPlugin() {
         val itemUseListener = ItemUseListener(
             skillService = skillService,
             temperatureService = temperatureService,
-            baseDefenseService = baseDefenseService
+            baseDefenseService = baseDefenseService,
+            isDownedProvider = playerDownedService::isDowned
         )
 
         val mochiLauncherHandler = MochiLauncherHandler(
@@ -464,13 +488,20 @@ class WinterPlugin : JavaPlugin() {
             nabeStationService.resetAll()
             mochiUsuStation.reset()
             skillService.resetAllSkills()
+            playerDownedService.resetAll()
             nabeStationService.syncAnchorsAndRespawn(startWorld, sid)
             mochiUsuStation.spawn(startWorld, sid)
             dialogStationController.spawnAll(startWorld, sid)
             snowVehicleService.spawnGarageStation(startWorld, sid)
             hearthVisualService.rebuildInWorld(startWorld, sid, applyTemplate = true)
+            // セッション参加プレイヤーへ初期装備（雪国の石鉈＋バニラ石ツール3種）を重複なく付与
+            sessionImpl.getParticipants().mapNotNull { Bukkit.getPlayer(it) }.forEach { player ->
+                skillService.removeSessionItems(player)
+                skillService.grantStarterKit(player)
+            }
         }
         sessionImpl.onSessionStopped = {
+            playerDownedService.resetAll()
             mochiLauncherHandler.resetAll()
             beanMachineGunHandler.resetAll()
             kotatsuTrapService.clearAll()
@@ -493,7 +524,8 @@ class WinterPlugin : JavaPlugin() {
             }
         }
         sessionImpl.onSessionEnded = {
-            // 敗北・クリア後は味方NPC・こたつ・車両も撤去し、試合外でのトースト継続を防ぐ
+            // 敗北・クリア後は味方NPC・こたつ・車両・ダウン状態も撤去し、試合外でのトースト継続を防ぐ
+            playerDownedService.resetAll()
             beanMachineGunHandler.resetAll()
             kotatsuTrapService.clearAll()
             allySummonService.clearAll()
@@ -561,6 +593,7 @@ class WinterPlugin : JavaPlugin() {
         services = serviceContainer
 
         serviceContainer.orderedServices().forEach { it.onEnable() }
+        playerDownedService.onEnable()
         kotatsuTrapService.onEnable()
         allySummonService.onEnable()
         snowVehicleService.onEnable()
@@ -576,6 +609,7 @@ class WinterPlugin : JavaPlugin() {
         server.pluginManager.registerEvents(baseDefenseImpl, this)
         server.pluginManager.registerEvents(sleepController, this)
         server.pluginManager.registerEvents(temperatureImpl, this)
+        server.pluginManager.registerEvents(playerDownedService, this)
         server.pluginManager.registerEvents(hudImpl, this)
         server.pluginManager.registerEvents(dialogService, this)
         server.pluginManager.registerEvents(itemUseListener, this)
@@ -690,6 +724,7 @@ class WinterPlugin : JavaPlugin() {
         }
         // 2. 拡張サービスを停止
         if (::setupWandController.isInitialized) setupWandController.onDisable()
+        if (::downedService.isInitialized) downedService.onDisable()
         if (::nabeStationService.isInitialized) nabeStationService.onDisable()
         if (::mochiUsuStation.isInitialized) mochiUsuStation.onDisable()
         if (::dialogStationController.isInitialized) dialogStationController.onDisable()

@@ -444,6 +444,9 @@ object HearthWeaponGuard {
     private val IGNORED_CUSTOM_ITEMS: Set<ItemId> = setOf(
         ItemId.MOCHI_LAUNCHER,
         ItemId.BEAN_MACHINE_GUN,
+        ItemId.STARTER_WINTER_BLADE,
+        ItemId.WINTER_COAT_T1,
+        ItemId.WINTER_COAT_T2,
         ItemId.KOTATSU_TRAP,
         ItemId.KARAKURI_SNOWMAN_KIT,
         ItemId.RESCUE_DOG_WHISTLE,

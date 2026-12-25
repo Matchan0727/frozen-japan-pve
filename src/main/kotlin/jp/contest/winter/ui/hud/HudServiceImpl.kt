@@ -56,7 +56,8 @@ class HudServiceImpl(
     private val temperatureProvider: () -> TemperatureService,
     private val weaponRegistry: WeaponRegistry,
     private val skillService: SkillService,
-    private val allyCountProvider: () -> Pair<Int, Int> = { 0 to 0 }
+    private val allyCountProvider: () -> Pair<Int, Int> = { 0 to 0 },
+    private val downedSnapshotProvider: (UUID) -> jp.contest.winter.temp.DownedHudSnapshot? = { null }
 ) : HudService, Listener {
 
     private val config: GameConfig get() = configProvider()
@@ -362,6 +363,23 @@ class HudServiceImpl(
         temperature: TemperatureService
     ) {
         if (tickCounter < state.previewUntil) return
+        val downed = downedSnapshotProvider(player.uniqueId)
+        if (downed != null && downed.isDowned) {
+            val pct = downed.reviveProgressPercent
+            val sec = downed.emergencyCountdownSecondsRemaining
+            val key = "downed|$pct|$sec"
+            if (key == state.lastActionBarKey &&
+                tickCounter - state.lastActionBarSentTick < HudLayout.ACTIONBAR_REFRESH_INTERVAL_TICKS) return
+            val suffix = if (sec != null) " <gold>(救急搬送まで ${sec}秒)</gold>" else ""
+            player.sendActionBar(
+                net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize(
+                    "<red><bold>⚠ ダウン中！仲間の救助を待とう</bold></red> <yellow>[救助 ${pct}%]</yellow>$suffix"
+                )
+            )
+            state.lastActionBarKey = key
+            state.lastActionBarSentTick = tickCounter
+            return
+        }
         val frozen = temperature.isFrozen(player.uniqueId)
         val danger = if (frozen) DangerLevel.FROZEN else temperature.getDangerLevel(player.uniqueId)
         val pct = (if (frozen) temperature.getFrozenSnapshot(player).thawProgress * 100

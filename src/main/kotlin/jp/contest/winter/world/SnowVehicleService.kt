@@ -91,6 +91,7 @@ class SnowVehicleService(
     private var garageLabelRef: TextDisplay? = null
 
     var chunkTickets: ChunkTicketRegistry? = null
+    var downedService: jp.contest.winter.temp.PlayerDownedService? = null
 
     override fun onEnable() {
         mapStageService.registerPreTeleportHook("winter_vehicle_pre_tp") {
@@ -1069,9 +1070,10 @@ class SnowVehicleService(
 
         when (part) {
             VehiclePdcKeys.PART_DRIVER -> {
-                // キャビン付近で氷漬けの味方がいる場合は乗車より救出操作を優先する
+                // キャビン付近で氷漬け・ダウン中の味方がいる場合は乗車より救出操作を優先する
                 val rescued = (temperatureService as? TemperatureServiceImpl)
-                    ?.tryRescueNear(player, entity.location, isRightClick = true) == true
+                    ?.tryRescueNear(player, entity.location, isRightClick = true) == true ||
+                    downedService?.tryRescueNear(player, entity.location, isRightClick = true) == true
                 if (rescued) return
                 if (player.isSneaking) {
                     openCargoInventory(player, vehicleId)

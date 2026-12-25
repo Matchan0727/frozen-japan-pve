@@ -8,6 +8,7 @@ import jp.contest.winter.api.PresetsConfig
 import jp.contest.winter.api.SeasonStage
 import jp.contest.winter.api.TimePreset
 import jp.contest.winter.api.ZoneId
+import org.bukkit.GameMode
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -160,5 +161,47 @@ class TemperatureLogicTest {
         assertEquals(TemperatureLogic.FAST_RESCUE_TICKS, TemperatureLogic.requiredRescueTicks(1, 1))
         assertEquals(TemperatureLogic.FAST_RESCUE_TICKS, TemperatureLogic.requiredRescueTicks(3, 3))
         assertEquals(TemperatureLogic.NORMAL_RESCUE_TICKS, TemperatureLogic.requiredRescueTicks(3, 1))
+    }
+
+    @Test
+    fun `creative and spectator modes never lose body temperature even in extreme cold`() {
+        assertTrue(TemperatureLogic.isColdExemptGameMode(GameMode.CREATIVE))
+        assertTrue(TemperatureLogic.isColdExemptGameMode(GameMode.SPECTATOR))
+        assertFalse(TemperatureLogic.isColdExemptGameMode(GameMode.SURVIVAL))
+
+        // 極寒 -34℃ でも CREATIVE / SPECTATOR は低下0・安全値100維持
+        val (creativeTemp, creativeDelta) = TemperatureLogic.stepBodyTemperatureForMode(
+            currentBodyTemp = 18.0,
+            gameMode = GameMode.CREATIVE,
+            effectiveTempC = -34.0,
+            stage = SeasonStage.SETSUBUN,
+            coldSeverityMultiplier = 1.5,
+            intervalSeconds = 0.5
+        )
+        assertEquals(100.0, creativeTemp, 0.001)
+        assertEquals(0.0, creativeDelta, 0.001)
+
+        val (spectatorTemp, spectatorDelta) = TemperatureLogic.stepBodyTemperatureForMode(
+            currentBodyTemp = 50.0,
+            gameMode = GameMode.SPECTATOR,
+            effectiveTempC = -34.0,
+            stage = SeasonStage.SETSUBUN,
+            coldSeverityMultiplier = 1.5,
+            intervalSeconds = 0.5
+        )
+        assertEquals(100.0, spectatorTemp, 0.001)
+        assertEquals(0.0, spectatorDelta, 0.001)
+
+        // SURVIVAL では正常に体温低下する
+        val (survivalTemp, survivalDelta) = TemperatureLogic.stepBodyTemperatureForMode(
+            currentBodyTemp = 50.0,
+            gameMode = GameMode.SURVIVAL,
+            effectiveTempC = -34.0,
+            stage = SeasonStage.SETSUBUN,
+            coldSeverityMultiplier = 1.0,
+            intervalSeconds = 0.5
+        )
+        assertTrue(survivalTemp < 50.0)
+        assertTrue(survivalDelta < 0.0)
     }
 }

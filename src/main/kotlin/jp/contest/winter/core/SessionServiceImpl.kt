@@ -54,6 +54,7 @@ class SessionServiceImpl(
     private val mm = MiniMessage.miniMessage()
 
     var sleepController: SleepController? = null
+    var downedIdsProvider: () -> Set<UUID> = { emptySet() }
     internal var recoverBeforeStart: (() -> Boolean)? = null
     var beforeSessionStart: (() -> Unit)? = null
     internal var onWorldTick: ((Long) -> Unit)? = null
@@ -386,7 +387,7 @@ class SessionServiceImpl(
             .filter { activeWorldName == null || it.world.name == activeWorldName }
             .map { it.uniqueId }
             .toSet()
-        val frozenIds = participants.filter { temperatureService.isFrozen(it) }.toSet()
+        val frozenIds = participants.filter { temperatureService.isFrozen(it) }.toSet() + downedIdsProvider()
         return StageProgressionLogic.computeSleepStatus(
             participants = participants,
             onlineIds = onlineIds,
@@ -394,6 +395,12 @@ class SessionServiceImpl(
             sleepingIds = sleepingPlayers,
             scaling = config.presets.playerScaling
         )
+    }
+
+    fun applyRemainingTimePenalty(penaltySeconds: Int) {
+        if (penaltySeconds <= 0) return
+        val current = remainingSeconds ?: return
+        remainingSeconds = (current - penaltySeconds).coerceAtLeast(1)
     }
 
     override fun forceAdvanceStage() {

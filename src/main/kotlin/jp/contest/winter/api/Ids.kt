@@ -109,7 +109,14 @@ enum class ItemId(
     KOTATSU_TRAP("kotatsu_trap", "魔性のこたつ", Material.RED_CARPET, ItemCategory.TOOL),
     KARAKURI_SNOWMAN_KIT("karakuri_snowman_kit", "カラクリ雪だるまキット", Material.CARVED_PUMPKIN, ItemCategory.TOOL),
     RESCUE_DOG_WHISTLE("rescue_dog_whistle", "町内会の救助犬笛", Material.BONE, ItemCategory.TOOL),
-    SNOW_VEHICLE("snow_vehicle", "雪上軽トラ", Material.MINECART, ItemCategory.TOOL);
+    SNOW_VEHICLE("snow_vehicle", "雪上軽トラ", Material.MINECART, ItemCategory.TOOL),
+    STARTER_WINTER_BLADE("starter_winter_blade", "雪国の石鉈", Material.STONE_SWORD, ItemCategory.WEAPON),
+    WINTER_COAT_T1_HEAD("winter_coat_t1_head", "防寒頭巾 T1", Material.LEATHER_HELMET, ItemCategory.ARMOR),
+    WINTER_COAT_T1_LEGS("winter_coat_t1_legs", "防寒袴 T1", Material.LEATHER_LEGGINGS, ItemCategory.ARMOR),
+    WINTER_COAT_T1_FEET("winter_coat_t1_feet", "雪沓 T1", Material.LEATHER_BOOTS, ItemCategory.ARMOR),
+    WINTER_COAT_T2_HEAD("winter_coat_t2_head", "厚手防寒フード T2", Material.LEATHER_HELMET, ItemCategory.ARMOR),
+    WINTER_COAT_T2_LEGS("winter_coat_t2_legs", "厚手防寒ズボン T2", Material.LEATHER_LEGGINGS, ItemCategory.ARMOR),
+    WINTER_COAT_T2_FEET("winter_coat_t2_feet", "厚手防寒ブーツ T2", Material.LEATHER_BOOTS, ItemCategory.ARMOR);
 
     companion object {
         private val byKey: Map<String, ItemId> = entries.associateBy { it.key }

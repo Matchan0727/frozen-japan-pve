@@ -4,6 +4,11 @@
       {
         "texture": "winter:coat_t2"
       }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "winter:coat_t2"
+      }
     ]
   }
 }

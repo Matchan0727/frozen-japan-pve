@@ -14,9 +14,12 @@ import org.bukkit.entity.Interaction
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
+import org.bukkit.event.block.Action
 import org.bukkit.event.player.PlayerInteractEntityEvent
+import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.event.player.PlayerItemConsumeEvent
 import org.bukkit.inventory.EquipmentSlot
+import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataType
 import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
@@ -28,7 +31,8 @@ import org.bukkit.potion.PotionEffectType
 class ItemUseListener(
     private val skillService: SkillServiceImpl,
     private val temperatureService: TemperatureServiceImpl,
-    private val baseDefenseService: BaseDefenseServiceImpl
+    private val baseDefenseService: BaseDefenseServiceImpl,
+    private val isDownedProvider: (java.util.UUID) -> Boolean = { false }
 ) : Listener {
 
     private val mm = MiniMessage.miniMessage()
@@ -85,6 +89,74 @@ class ItemUseListener(
             }
             else -> Unit
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    fun onUseWinterCoat(event: PlayerInteractEvent) {
+        val hand = event.hand ?: return
+        if (hand != EquipmentSlot.HAND && hand != EquipmentSlot.OFF_HAND) return
+        if (event.action != Action.RIGHT_CLICK_AIR && event.action != Action.RIGHT_CLICK_BLOCK) return
+        val held = event.item ?: return
+        val itemId = skillService.identifyItem(held) ?: return
+        if (!WinterCoatLogic.isMainCoatItem(itemId)) return
+
+        event.isCancelled = true
+        val player = event.player
+        if (temperatureService.isFrozen(player.uniqueId) || isDownedProvider(player.uniqueId)) {
+            player.sendActionBar(mm.deserialize("<red>行動不能中は装備を変更できません</red>"))
+            return
+        }
+
+        val targetTier = WinterCoatLogic.coatTierOf(itemId) ?: return
+        val inv = player.inventory
+        val currentStacks = mapOf(
+            ArmorSlotKind.HEAD to inv.helmet,
+            ArmorSlotKind.CHEST to inv.chestplate,
+            ArmorSlotKind.LEGS to inv.leggings,
+            ArmorSlotKind.FEET to inv.boots
+        )
+        val currentIds = currentStacks.mapValues { (_, stack) -> skillService.identifyItem(stack) }
+        val plan = WinterCoatLogic.planFullEquip(targetTier, currentIds)
+        if (plan.alreadyEquipped) {
+            player.sendActionBar(mm.deserialize("<yellow>すでに全身「${itemId.displayName}」を装着しています</yellow>"))
+            return
+        }
+
+        // 手持ちの防寒着を1個消費
+        if (held.amount <= 1) {
+            if (hand == EquipmentSlot.HAND) inv.setItemInMainHand(null) else inv.setItemInOffHand(null)
+        } else {
+            held.amount -= 1
+        }
+
+        // インベントリ内に残っている付随サブパーツを整理（増殖防止）
+        skillService.cleanupCompanionCoatSubParts(player, 1)
+        skillService.cleanupCompanionCoatSubParts(player, 2)
+
+        // 既存スロットの非サブパーツ（バニラ防具や旧代表防寒着）を安全に退避
+        val toReturn = mutableListOf<ItemStack>()
+        for (slot in plan.slotsToReturn) {
+            val existing = currentStacks[slot] ?: continue
+            if (!existing.type.isAir) toReturn.add(existing.clone())
+        }
+
+        // 全身4部位を装着
+        inv.setHelmet(skillService.createItem(plan.piecesToEquip.getValue(ArmorSlotKind.HEAD), 1))
+        inv.setChestplate(skillService.createItem(plan.piecesToEquip.getValue(ArmorSlotKind.CHEST), 1))
+        inv.setLeggings(skillService.createItem(plan.piecesToEquip.getValue(ArmorSlotKind.LEGS), 1))
+        inv.setBoots(skillService.createItem(plan.piecesToEquip.getValue(ArmorSlotKind.FEET), 1))
+
+        if (toReturn.isNotEmpty()) {
+            val leftovers = inv.addItem(*toReturn.toTypedArray())
+            leftovers.values.forEach { player.world.dropItemNaturally(player.location, it) }
+        }
+
+        val bonus = WinterCoatLogic.totalBonusC(targetTier).toInt()
+        val equipSound = if (targetTier >= 2) Sound.ITEM_ARMOR_EQUIP_CHAIN else Sound.ITEM_ARMOR_EQUIP_LEATHER
+        player.playSound(player.location, equipSound, 1.0f, 1.05f)
+        player.sendActionBar(
+            mm.deserialize("<aqua><bold>${itemId.displayName}</bold></aqua> <green>を全身に装着しました！</green> <aqua>(耐寒 +${bonus}℃)</aqua>")
+        )
     }
 
     @EventHandler(priority = EventPriority.HIGH)

@@ -1,0 +1,32 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "cases": [
+      {
+        "when": "winter:winter_coat_t1_head",
+        "model": {
+          "type": "minecraft:model",
+          "model": "winter:item/winter_coat_t1_head"
+        }
+      },
+      {
+        "when": "winter:winter_coat_t2_head",
+        "model": {
+          "type": "minecraft:model",
+          "model": "winter:item/winter_coat_t2_head"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "minecraft:item/leather_helmet",
+      "tints": [
+        {
+          "type": "minecraft:dye",
+          "default": -6265536
+        }
+      ]
+    }
+  }
+}

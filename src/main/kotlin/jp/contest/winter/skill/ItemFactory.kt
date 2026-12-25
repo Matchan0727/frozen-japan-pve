@@ -4,6 +4,7 @@ import io.papermc.paper.datacomponent.DataComponentTypes
 import io.papermc.paper.datacomponent.item.Consumable
 import io.papermc.paper.datacomponent.item.DyedItemColor
 import io.papermc.paper.datacomponent.item.FoodProperties
+import io.papermc.paper.datacomponent.item.ItemAttributeModifiers
 import io.papermc.paper.datacomponent.item.ItemLore
 import io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation
 import jp.contest.winter.api.ItemId
@@ -12,6 +13,9 @@ import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Color
 import org.bukkit.Material
 import org.bukkit.NamespacedKey
+import org.bukkit.attribute.Attribute
+import org.bukkit.attribute.AttributeModifier
+import org.bukkit.inventory.EquipmentSlotGroup
 import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataType
 
@@ -23,8 +27,22 @@ object ItemFactory {
 
     private val mm = MiniMessage.miniMessage()
 
+    const val STARTER_BLADE_ATTACK_DAMAGE: Double = 5.5
+    const val STARTER_BLADE_ATTACK_SPEED: Double = 1.7
+    const val T1_COAT_COLOR_RGB: Int = 0x2B4C7E
+    const val T2_COAT_COLOR_RGB: Int = 0x2899B8
+
+    val STARTER_STONE_TOOLS: List<Material> = listOf(
+        Material.STONE_AXE,
+        Material.STONE_PICKAXE,
+        Material.STONE_SHOVEL
+    )
+
     val KEY_QUALITY_TIER: NamespacedKey = NamespacedKey(PdcKeys.NAMESPACE, "winter_quality_tier")
     val KEY_YAMINABE: NamespacedKey = NamespacedKey(PdcKeys.NAMESPACE, "winter_yaminabe")
+    val KEY_STARTER_TOOL: NamespacedKey = NamespacedKey(PdcKeys.NAMESPACE, "winter_starter_tool")
+    val KEY_COAT_TIER: NamespacedKey = NamespacedKey(PdcKeys.NAMESPACE, "winter_coat_tier")
+    val KEY_COAT_SLOT: NamespacedKey = NamespacedKey(PdcKeys.NAMESPACE, "winter_coat_slot")
 
     fun createItem(itemId: ItemId, amount: Int = 1, qualityTier: Int = 1): ItemStack {
         val safeTier = qualityTier.coerceIn(1, 3)
@@ -51,13 +69,20 @@ object ItemFactory {
             ItemId.ROASTED_BEANS -> "<yellow>"
             ItemId.MOCHI_LAUNCHER -> "<aqua><bold>"
             ItemId.BEAN_MACHINE_GUN -> "<gold><bold>"
-            ItemId.WINTER_COAT_T1 -> "<aqua>"
-            ItemId.WINTER_COAT_T2 -> "<blue><bold>"
+            ItemId.WINTER_COAT_T1,
+            ItemId.WINTER_COAT_T1_HEAD,
+            ItemId.WINTER_COAT_T1_LEGS,
+            ItemId.WINTER_COAT_T1_FEET -> "<aqua>"
+            ItemId.WINTER_COAT_T2,
+            ItemId.WINTER_COAT_T2_HEAD,
+            ItemId.WINTER_COAT_T2_LEGS,
+            ItemId.WINTER_COAT_T2_FEET -> "<blue><bold>"
             ItemId.REPAIR_KIT -> "<green>"
             ItemId.KOTATSU_TRAP -> "<red><bold>"
             ItemId.KARAKURI_SNOWMAN_KIT -> "<aqua><bold>"
             ItemId.RESCUE_DOG_WHISTLE -> "<gold><bold>"
             ItemId.SNOW_VEHICLE -> "<aqua><bold>"
+            ItemId.STARTER_WINTER_BLADE -> "<aqua><bold>"
         }
 
         val closeTag = if (nameColor.contains("<bold>")) "</bold></${nameColor.substringAfter('<').substringBefore('>')}>" else "</${nameColor.substringAfter('<').substringBefore('>')}>"
@@ -122,12 +147,46 @@ object ItemFactory {
                     Consumable.consumable().consumeSeconds(1.6f).animation(ItemUseAnimation.EAT).build()
                 )
             }
-            ItemId.WINTER_COAT_T1 -> {
-                stack.setData(DataComponentTypes.DYED_COLOR, DyedItemColor.dyedItemColor(Color.fromRGB(0x2B4C7E)))
+            ItemId.STARTER_WINTER_BLADE -> {
+                stack.setData(DataComponentTypes.UNBREAKABLE)
+                val modifiers = ItemAttributeModifiers.itemAttributes()
+                    .addModifier(
+                        Attribute.ATTACK_DAMAGE,
+                        AttributeModifier(
+                            NamespacedKey(PdcKeys.NAMESPACE, "starter_blade_damage"),
+                            STARTER_BLADE_ATTACK_DAMAGE - 1.0,
+                            AttributeModifier.Operation.ADD_NUMBER,
+                            EquipmentSlotGroup.MAINHAND
+                        )
+                    )
+                    .addModifier(
+                        Attribute.ATTACK_SPEED,
+                        AttributeModifier(
+                            NamespacedKey(PdcKeys.NAMESPACE, "starter_blade_speed"),
+                            STARTER_BLADE_ATTACK_SPEED - 4.0,
+                            AttributeModifier.Operation.ADD_NUMBER,
+                            EquipmentSlotGroup.MAINHAND
+                        )
+                    )
+                    .build()
+                stack.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, modifiers)
+            }
+            ItemId.WINTER_COAT_T1,
+            ItemId.WINTER_COAT_T1_HEAD,
+            ItemId.WINTER_COAT_T1_LEGS,
+            ItemId.WINTER_COAT_T1_FEET -> {
+                stack.setData(DataComponentTypes.DYED_COLOR, DyedItemColor.dyedItemColor(Color.fromRGB(T1_COAT_COLOR_RGB)))
                 stack.setData(DataComponentTypes.UNBREAKABLE)
                 ItemLooks.applyWornAsset(stack, "coat_t1")
             }
             ItemId.WINTER_COAT_T2 -> {
+                stack.setData(DataComponentTypes.UNBREAKABLE)
+                ItemLooks.applyWornAsset(stack, "coat_t2")
+            }
+            ItemId.WINTER_COAT_T2_HEAD,
+            ItemId.WINTER_COAT_T2_LEGS,
+            ItemId.WINTER_COAT_T2_FEET -> {
+                stack.setData(DataComponentTypes.DYED_COLOR, DyedItemColor.dyedItemColor(Color.fromRGB(T2_COAT_COLOR_RGB)))
                 stack.setData(DataComponentTypes.UNBREAKABLE)
                 ItemLooks.applyWornAsset(stack, "coat_t2")
             }
@@ -147,11 +206,34 @@ object ItemFactory {
         stack.editPersistentDataContainer { pdc ->
             pdc.set(PdcKeys.ITEM_ID, PersistentDataType.STRING, itemId.key)
             pdc.set(KEY_QUALITY_TIER, PersistentDataType.INTEGER, safeTier)
-            if (itemId == ItemId.MOCHI_LAUNCHER || itemId == ItemId.BEAN_MACHINE_GUN) {
+            if (itemId == ItemId.MOCHI_LAUNCHER || itemId == ItemId.BEAN_MACHINE_GUN || itemId == ItemId.STARTER_WINTER_BLADE) {
                 pdc.set(PdcKeys.WEAPON_ID, PersistentDataType.STRING, itemId.key)
+            }
+            WinterCoatLogic.coatTierOf(itemId)?.let { tier ->
+                pdc.set(KEY_COAT_TIER, PersistentDataType.INTEGER, tier)
+            }
+            WinterCoatLogic.slotOf(itemId)?.let { slot ->
+                pdc.set(KEY_COAT_SLOT, PersistentDataType.STRING, slot.name)
             }
         }
         return stack
+    }
+
+    /**
+     * 初期配布用のバニラ石ツール（耐久無限＋セッション掃除用 PDC タグ付き）。
+     */
+    fun createStarterStoneTool(material: Material): ItemStack {
+        val stack = ItemStack.of(material)
+        stack.setData(DataComponentTypes.UNBREAKABLE)
+        stack.editPersistentDataContainer { pdc ->
+            pdc.set(KEY_STARTER_TOOL, PersistentDataType.BYTE, 1.toByte())
+        }
+        return stack
+    }
+
+    fun isStarterTool(itemStack: ItemStack?): Boolean {
+        if (itemStack == null || itemStack.type.isAir) return false
+        return itemStack.persistentDataContainer.get(KEY_STARTER_TOOL, PersistentDataType.BYTE) == 1.toByte()
     }
 
     /**
@@ -270,12 +352,30 @@ object ItemFactory {
                 "<yellow>雪鬼・雪鬼の子分に 1.5倍 の鬼特効ダメージ！</yellow>"
             )
             ItemId.WINTER_COAT_T1 -> listOf(
-                "<aqua>胴体装備時: 耐寒 +8℃</aqua>",
-                "<gray>はんてん・マフラー相当</gray>"
+                "<aqua>手に持って右クリック: 全身4部位に一括装着</aqua>",
+                "<aqua>全身耐寒 +8℃ (各部位 +2℃)</aqua>",
+                "<gray>はんてん・頭巾・雪沓セット</gray>"
+            )
+            ItemId.WINTER_COAT_T1_HEAD,
+            ItemId.WINTER_COAT_T1_LEGS,
+            ItemId.WINTER_COAT_T1_FEET -> listOf(
+                "<aqua>装備部位耐寒 +2℃ (全身4部位で +8℃)</aqua>",
+                "<gray>防寒着 T1 セット装備パーツ</gray>"
             )
             ItemId.WINTER_COAT_T2 -> listOf(
-                "<aqua>胴体装備時: 耐寒 +16℃</aqua>",
-                "<gray>厚手ダウン相当</gray>"
+                "<aqua>手に持って右クリック: 全身4部位に一括装着</aqua>",
+                "<aqua>全身耐寒 +16℃ (各部位 +4℃)</aqua>",
+                "<gray>厚手ダウン全身セット</gray>"
+            )
+            ItemId.WINTER_COAT_T2_HEAD,
+            ItemId.WINTER_COAT_T2_LEGS,
+            ItemId.WINTER_COAT_T2_FEET -> listOf(
+                "<aqua>装備部位耐寒 +4℃ (全身4部位で +16℃)</aqua>",
+                "<gray>防寒着 T2 セット装備パーツ</gray>"
+            )
+            ItemId.STARTER_WINTER_BLADE -> listOf(
+                "<aqua>雪国仕様の頑丈な護身用石鉈（耐久無限）</aqua>",
+                "<gray>攻撃力: ${STARTER_BLADE_ATTACK_DAMAGE} / 序盤の野盗撃退に最適</gray>"
             )
             ItemId.REPAIR_KIT -> listOf(
                 "<green>修復資材置き場に納品: +5 ポイント</green>"

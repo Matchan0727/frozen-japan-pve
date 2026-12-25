@@ -79,6 +79,7 @@ class AllySummonService(
     private var allyCounter: Int = 0
 
     var isSleepingInKotatsuProvider: (UUID) -> Boolean = { false }
+    var downedService: jp.contest.winter.temp.PlayerDownedService? = null
     var chunkTickets: ChunkTicketRegistry? = null
 
     override fun onEnable() {
@@ -449,12 +450,12 @@ class AllySummonService(
         chunkTickets?.hold("ally:${state.allyId}", world, dogLoc.x, dogLoc.z, 2.0)
         state.barkCooldownTicks = (state.barkCooldownTicks - deltaTicks).coerceAtLeast(0L)
 
-        // 1. 氷漬け味方候補
+        // 1. 氷漬け・ダウン中の味方候補
         val frozenCandidates = world.players
             .filter { p ->
                 !p.isDead &&
                     p.gameMode != GameMode.SPECTATOR &&
-                    temperatureService.isFrozen(p.uniqueId)
+                    (temperatureService.isFrozen(p.uniqueId) || downedService?.isDowned(p.uniqueId) == true)
             }
             .map { p ->
                 FrozenPlayerCandidate(
@@ -510,11 +511,19 @@ class AllySummonService(
                     world.playSound(dogLoc, Sound.ENTITY_WOLF_AMBIENT, 1.0f, 1.15f)
                     world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, fxLoc, 6, 0.35, 0.3, 0.35, 0.015)
                     world.spawnParticle(Particle.HEART, fxLoc.clone().add(0.0, 0.4, 0.0), 3, 0.25, 0.2, 0.25, 0.02)
-                    temperatureService.contributeDogThaw(
-                        targetId = targetPlayer.uniqueId,
-                        amount = AllySummonBalance.DOG_THAW_AMOUNT_PER_10TICKS,
-                        summonerId = state.summonerId
-                    )
+                    if (downedService?.isDowned(targetPlayer.uniqueId) == true) {
+                        downedService?.contributeDogRevive(
+                            targetId = targetPlayer.uniqueId,
+                            amount = jp.contest.winter.temp.DownedBalance.DOG_REVIVE_PER_10TICKS,
+                            summonerId = state.summonerId
+                        )
+                    } else {
+                        temperatureService.contributeDogThaw(
+                            targetId = targetPlayer.uniqueId,
+                            amount = AllySummonBalance.DOG_THAW_AMOUNT_PER_10TICKS,
+                            summonerId = state.summonerId
+                        )
+                    }
                 } else {
                     wolf.pathfinder.moveTo(targetPlayer.location, AllySummonBalance.DOG_MOVE_SPEED_RESCUE)
                 }
