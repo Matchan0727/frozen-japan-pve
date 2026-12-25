@@ -1,7 +1,9 @@
 package jp.contest.winter.temp
 
+import org.bukkit.entity.ItemDisplay
+import jp.contest.winter.display.PropModels
+import jp.contest.winter.combat.TwoHandedLogic
 import jp.contest.winter.core.SessionStatsTracker
-
 import jp.contest.winter.api.BaseDefenseService
 import jp.contest.winter.api.ColdDiagnosisSnapshot
 import jp.contest.winter.api.DangerLevel
@@ -206,7 +208,12 @@ class TemperatureServiceImpl(
         val buffRemainingSeconds = buff?.let { ((it.remainingTicks + 19L) / 20L).toInt() } ?: 0
 
         val offhandItem = player.inventory.itemInOffHand
-        val offhandBonus = ColdItemValues.offhandResistance(skillService.identifyItem(offhandItem))
+        // 両手持ちの武器を構えている間は、オフハンドの道具の効果も受けない
+        val offhandBonus = if (TwoHandedLogic.isTwoHanded(skillService.identifyItem(player.inventory.itemInMainHand))) {
+            0.0
+        } else {
+            ColdItemValues.offhandResistance(skillService.identifyItem(offhandItem))
+        }
 
         val radiusSq = TemperatureLogic.HUDDLE_RADIUS * TemperatureLogic.HUDDLE_RADIUS
         val nearbyUnfrozenCount = player.world.players.count { other ->
@@ -754,7 +761,13 @@ class TemperatureServiceImpl(
         }
         seat.addPassenger(player)
 
-        val iceBlock = world.spawn(loc, BlockDisplay::class.java) { display ->
+        val iceBlock: Display = if (PropModels.enabled) {
+            // 中の姿が見える半透明の氷。解凍が半分を超えるとひび割れに差し替える
+            PropModels.spawn(loc, "ice_shell", sessionId) { display ->
+                display.interpolationDelay = 0
+                display.interpolationDuration = 2
+            }
+        } else world.spawn(loc, BlockDisplay::class.java) { display ->
             display.block = Material.PACKED_ICE.createBlockData()
             display.transformation = baseIceTransformation(0f)
             display.interpolationDelay = 0
@@ -802,6 +815,9 @@ class TemperatureServiceImpl(
         Vector3f(1.25f, 2.05f, 1.25f),
         Quaternionf()
     )
+
+    private fun iceTransformation(ice: Display, offsetX: Float): Transformation =
+        if (ice is ItemDisplay) PropModels.transform(Vector3f(offsetX, 0f, 0f)) else baseIceTransformation(offsetX)
 
     private fun buildSosMiniMessage(state: FrozenState): String {
         val pct = state.thawProgress.roundToInt().coerceIn(0, 100)
@@ -893,16 +909,19 @@ class TemperatureServiceImpl(
         state.lastShakeMillis = now
 
         val group = frozenEntities[player.uniqueId] ?: return
-        val iceBlock = Bukkit.getEntity(group.iceBlockId) as? BlockDisplay
+        val iceBlock = Bukkit.getEntity(group.iceBlockId) as? Display
         if (iceBlock != null) {
             iceBlock.interpolationDelay = 0
             iceBlock.interpolationDuration = 2
-            iceBlock.transformation = baseIceTransformation(0.14f)
+            iceBlock.transformation = iceTransformation(iceBlock, 0.14f)
+            if (iceBlock is ItemDisplay && state.thawProgress >= 50.0) {
+                iceBlock.setItemStack(PropModels.item("ice_shell_cracked"))
+            }
             Bukkit.getScheduler().runTaskLater(plugin, Runnable {
-                val stillIce = Bukkit.getEntity(group.iceBlockId) as? BlockDisplay ?: return@Runnable
+                val stillIce = Bukkit.getEntity(group.iceBlockId) as? Display ?: return@Runnable
                 stillIce.interpolationDelay = 0
                 stillIce.interpolationDuration = 2
-                stillIce.transformation = baseIceTransformation(0f)
+                stillIce.transformation = iceTransformation(stillIce, 0f)
             }, 2L)
         }
         player.world.playSound(player.location, Sound.BLOCK_GLASS_HIT, 0.9f, 0.7f)

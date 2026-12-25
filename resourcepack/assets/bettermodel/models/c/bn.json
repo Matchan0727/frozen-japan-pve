@@ -1,0 +1,1 @@
+{"textures":{"0":"bettermodel:item/u","particle":"bettermodel:item/u"},"elements":[{"from":[8.759,6.505,7.931],"to":[12.025,9.770999,8.050599],"faces":{"north":{"uv":[8.375,5.8125,8.8125,6.25],"tintindex":0,"texture":"#0"}}},{"from":[3.9750001,6.505,7.9494],"to":[7.2409997,9.770999,8.068999],"faces":{"north":{"uv":[8.375,5.8125,8.8125,6.25],"tintindex":0,"texture":"#0"}}}]}

@@ -1,5 +1,9 @@
 package jp.contest.winter
 
+import org.bukkit.configuration.file.YamlConfiguration
+import jp.contest.winter.combat.TwoHandedStanceService
+import jp.contest.winter.combat.TwoHandedPose
+import jp.contest.winter.combat.BetterModelPose
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
 import jp.contest.winter.api.BaseDefenseService
 import jp.contest.winter.api.CombatService
@@ -27,6 +31,7 @@ import jp.contest.winter.core.SleepController
 import jp.contest.winter.core.WinterCommand
 import jp.contest.winter.display.DefaultDisplayFacade
 import jp.contest.winter.display.HearthVisualService
+import jp.contest.winter.display.PropModels
 import jp.contest.winter.display.bettermodel.BetterModelAssetDeployer
 import jp.contest.winter.display.bettermodel.ModelBridge
 import jp.contest.winter.display.bettermodel.ModelBridgeFactory
@@ -112,6 +117,7 @@ class WinterPlugin : JavaPlugin() {
     private lateinit var setupDialog: SetupDialog
     private lateinit var lobbyItemController: LobbyItemController
     private lateinit var resourcePackService: ResourcePackService
+    private lateinit var twoHandedStance: TwoHandedStanceService
     private lateinit var kotatsuTrapService: KotatsuTrapService
     private lateinit var allySummonService: AllySummonService
     private lateinit var snowVehicleService: SnowVehicleService
@@ -157,6 +163,7 @@ class WinterPlugin : JavaPlugin() {
 
         modelConfig = ModelConfigLoader.load(this)
         modelBridge = ModelBridgeFactory.create(this)
+        PropModels.enabled = modelConfig.itemProps
         logger.info(
             "Loaded models.yml: enemies=${modelConfig.enemies.size}, props=${modelConfig.props.size}, " +
                 "betterModelAvailable=${modelBridge.isAvailable}"
@@ -423,6 +430,8 @@ class WinterPlugin : JavaPlugin() {
             displayFacade = displayFacade
         )
         displayFacade.addTwoTickHook(beanMachineGunHandler::tickTwoTick)
+        twoHandedStance = TwoHandedStanceService(this, skillService, temperatureService, sessionProxy, createLauncherPose())
+        mochiLauncherHandler.onFired = twoHandedStance::fire
         val weaponUseListener = WeaponUseListener(weaponRegistry, skillService, combatService::isAttributedWeaponDamage)
 
         val rollback = baseDefenseService.rollback
@@ -638,6 +647,8 @@ class WinterPlugin : JavaPlugin() {
         server.pluginManager.registerEvents(dialogService, this)
         server.pluginManager.registerEvents(itemUseListener, this)
         server.pluginManager.registerEvents(weaponUseListener, this)
+        server.pluginManager.registerEvents(twoHandedStance, this)
+        twoHandedStance.onEnable()
         server.pluginManager.registerEvents(combatService, this)
         server.pluginManager.registerEvents(kotatsuTrapService, this)
         server.pluginManager.registerEvents(allySummonService, this)
@@ -733,6 +744,21 @@ class WinterPlugin : JavaPlugin() {
         }
     }
 
+    /** BetterModel があり、設定で有効な場合だけ両手持ちの構えを作る。 */
+    private fun createLauncherPose(): TwoHandedPose? {
+        val path = "config/launcher.yml"
+        if (!dataFolder.resolve(path).exists()) saveResource(path, false)
+        val config = YamlConfiguration.loadConfiguration(dataFolder.resolve(path))
+        if (!config.getBoolean("two-handed.pose", true)) return null
+        if (!server.pluginManager.isPluginEnabled("BetterModel")) {
+            logger.info("[Launcher] BetterModel が無いため、両手持ちの構えは表示しません。")
+            return null
+        }
+        return runCatching { BetterModelPose(this, config.getBoolean("two-handed.show-to-self", true)) }
+            .onFailure { logger.warning("[Launcher] 構えの準備に失敗しました: ${it.message}") }
+            .getOrNull()
+    }
+
     override fun onDisable() {
         disabling = true
         // 1. 他サービスがまだ有効なうちにセッションを停止（ロビー用ステーションの再生成は行わない）
@@ -747,6 +773,7 @@ class WinterPlugin : JavaPlugin() {
         }
         if (!::serviceContainer.isInitialized) return
         // 2. 拡張サービスを停止
+        if (::twoHandedStance.isInitialized) twoHandedStance.onDisable()
         if (::setupWandController.isInitialized) setupWandController.onDisable()
         if (::downedService.isInitialized) downedService.onDisable()
         if (::nabeStationService.isInitialized) nabeStationService.onDisable()

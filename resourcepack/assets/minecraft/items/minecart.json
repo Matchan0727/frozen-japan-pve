@@ -1,0 +1,19 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "cases": [
+      {
+        "when": "winter:snow_vehicle",
+        "model": {
+          "type": "minecraft:model",
+          "model": "winter:item/snow_vehicle"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "minecraft:item/minecart"
+    }
+  }
+}

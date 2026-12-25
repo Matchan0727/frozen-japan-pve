@@ -3,7 +3,6 @@ package jp.contest.winter.display.bettermodel
 import jp.contest.winter.api.EnemyType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.File
@@ -43,7 +42,7 @@ class ModelConfigAndInventoryTest {
     }
 
     @Test
-    fun `models yml registers all 7 enemy models and 11 prop models`() {
+    fun `models yml registers all 8 enemy models and 12 prop models`() {
         val cfg = loadProjectModelConfig()
         assertEquals(
             setOf(
@@ -53,7 +52,8 @@ class ModelConfigAndInventoryTest {
                 "winter_bandit_sled",
                 "bandit_sled",
                 "winter_bear",
-                "yukioni"
+                "yukioni",
+                "oni_minion"
             ),
             cfg.enemies.keys
         )
@@ -69,7 +69,8 @@ class ModelConfigAndInventoryTest {
                 "furoshiki_food",
                 "loot_sack",
                 "rice_bale",
-                "bandit_mallet"
+                "bandit_mallet",
+                "rescue_dog"
             ),
             cfg.props.keys
         )
@@ -84,7 +85,9 @@ class ModelConfigAndInventoryTest {
         assertEquals(1.5, yukioni?.scale)
         assertEquals(5.1, yukioni?.entityScaleOverride)
         assertEquals(2.75, yukioni?.mouthHitRadius)
-        assertNull(cfg.resolveEnemyBinding(EnemyType.ONI_MINION))
+        val minion = cfg.resolveEnemyBinding(EnemyType.ONI_MINION)
+        assertEquals("oni_minion", minion?.modelId)
+        assertEquals(0.85, minion?.scale)
 
         assertEquals("giant_snowball", cfg.resolveBoundProp("oni_snow_boulder")?.modelId)
         assertEquals("yakimochi", cfg.resolveBoundProp("mochi_projectile_roasted")?.modelId)
@@ -93,7 +96,7 @@ class ModelConfigAndInventoryTest {
         assertEquals("zunda_splat", cfg.resolveBoundProp("zunda_splat")?.modelId)
         assertEquals("firewood_bundle", cfg.resolveBoundProp("repair_depot")?.modelId)
 
-        listOf("winter_bandit", "winter_bandit_firewood", "winter_bandit_food", "yukioni").forEach { enemyKey ->
+        listOf("winter_bandit", "winter_bandit_firewood", "winter_bandit_food", "yukioni", "oni_minion").forEach { enemyKey ->
             assertEquals("zunda_stuck", cfg.enemies[enemyKey]?.animation("zunda_stuck"))
         }
     }

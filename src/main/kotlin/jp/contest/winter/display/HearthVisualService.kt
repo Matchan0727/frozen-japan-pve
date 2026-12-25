@@ -395,43 +395,47 @@ class HearthVisualService(
         val rimCenterX = halfX - rim * 0.5f
         val rimCenterZ = halfZ - rim * 0.5f
 
-        // 1. 下段の石レンガ基礎（外側にわずかに張り出す重厚な台座、Zファイティング回避）
-        val lowerH = 0.24f * h
-        val lowerY = lowerH * 0.5f
-        val lowerLip = 0.14f
-        val lowerOuterX = outerX + lowerLip * 2f
-        val lowerOuterZ = outerZ + lowerLip * 2f
-        val lowerBand = rim + lowerLip
-        val lowerCenterX = halfX + lowerLip - lowerBand * 0.5f
-        val lowerCenterZ = halfZ + lowerLip - lowerBand * 0.5f
+        if (PropModels.enabled) {
+            spawnRimModels(origin, fp, level, sessionId)
+        } else {
+            // 1. 下段の石レンガ基礎（外側にわずかに張り出す重厚な台座、Zファイティング回避）
+            val lowerH = 0.24f * h
+            val lowerY = lowerH * 0.5f
+            val lowerLip = 0.14f
+            val lowerOuterX = outerX + lowerLip * 2f
+            val lowerOuterZ = outerZ + lowerLip * 2f
+            val lowerBand = rim + lowerLip
+            val lowerCenterX = halfX + lowerLip - lowerBand * 0.5f
+            val lowerCenterZ = halfZ + lowerLip - lowerBand * 0.5f
 
-        val lowerMat = Material.STONE_BRICKS
-        spawnCenteredPart(world, origin, lowerMat, Vector3f(0f, lowerY, -lowerCenterZ), Vector3f(lowerOuterX, lowerH, lowerBand), sessionId = sessionId)
-        spawnCenteredPart(world, origin, lowerMat, Vector3f(0f, lowerY, lowerCenterZ), Vector3f(lowerOuterX, lowerH, lowerBand), sessionId = sessionId)
-        spawnCenteredPart(world, origin, lowerMat, Vector3f(-lowerCenterX, lowerY, 0f), Vector3f(lowerBand, lowerH, innerZ), sessionId = sessionId)
-        spawnCenteredPart(world, origin, lowerMat, Vector3f(lowerCenterX, lowerY, 0f), Vector3f(lowerBand, lowerH, innerZ), sessionId = sessionId)
+            val lowerMat = Material.STONE_BRICKS
+            spawnCenteredPart(world, origin, lowerMat, Vector3f(0f, lowerY, -lowerCenterZ), Vector3f(lowerOuterX, lowerH, lowerBand), sessionId = sessionId)
+            spawnCenteredPart(world, origin, lowerMat, Vector3f(0f, lowerY, lowerCenterZ), Vector3f(lowerOuterX, lowerH, lowerBand), sessionId = sessionId)
+            spawnCenteredPart(world, origin, lowerMat, Vector3f(-lowerCenterX, lowerY, 0f), Vector3f(lowerBand, lowerH, innerZ), sessionId = sessionId)
+            spawnCenteredPart(world, origin, lowerMat, Vector3f(lowerCenterX, lowerY, 0f), Vector3f(lowerBand, lowerH, innerZ), sessionId = sessionId)
 
-        // 2. 上段の明るい滑らかな石枠（5枚目のワイドな石縁）
-        val upperH = 0.18f * h
-        val upperY = lowerH + upperH * 0.5f
-        val upperMat = Material.SMOOTH_STONE
-        spawnCenteredPart(world, origin, upperMat, Vector3f(0f, upperY, -rimCenterZ), Vector3f(outerX, upperH, rim), sessionId = sessionId)
-        spawnCenteredPart(world, origin, upperMat, Vector3f(0f, upperY, rimCenterZ), Vector3f(outerX, upperH, rim), sessionId = sessionId)
-        spawnCenteredPart(world, origin, upperMat, Vector3f(-rimCenterX, upperY, 0f), Vector3f(rim, upperH, innerZ), sessionId = sessionId)
-        spawnCenteredPart(world, origin, upperMat, Vector3f(rimCenterX, upperY, 0f), Vector3f(rim, upperH, innerZ), sessionId = sessionId)
+            // 2. 上段の明るい滑らかな石枠（5枚目のワイドな石縁）
+            val upperH = 0.18f * h
+            val upperY = lowerH + upperH * 0.5f
+            val upperMat = Material.SMOOTH_STONE
+            spawnCenteredPart(world, origin, upperMat, Vector3f(0f, upperY, -rimCenterZ), Vector3f(outerX, upperH, rim), sessionId = sessionId)
+            spawnCenteredPart(world, origin, upperMat, Vector3f(0f, upperY, rimCenterZ), Vector3f(outerX, upperH, rim), sessionId = sessionId)
+            spawnCenteredPart(world, origin, upperMat, Vector3f(-rimCenterX, upperY, 0f), Vector3f(rim, upperH, innerZ), sessionId = sessionId)
+            spawnCenteredPart(world, origin, upperMat, Vector3f(rimCenterX, upperY, 0f), Vector3f(rim, upperH, innerZ), sessionId = sessionId)
 
-        // Lv.4 は石枠の四隅にさりげない金象嵌（視界を遮る柱なし）
-        if (level >= 4) {
-            val inlaySize = rim * 0.55f
-            val inlayY = lowerH + upperH + 0.015f
-            for ((cx, cz) in listOf(-rimCenterX to -rimCenterZ, rimCenterX to -rimCenterZ, -rimCenterX to rimCenterZ, rimCenterX to rimCenterZ)) {
-                spawnCenteredPart(
-                    world, origin, Material.GOLD_BLOCK,
-                    Vector3f(cx, inlayY, cz),
-                    Vector3f(inlaySize, 0.03f, inlaySize),
-                    sessionId = sessionId,
-                    fullBright = true
-                )
+            // Lv.4 は石枠の四隅にさりげない金象嵌（視界を遮る柱なし）
+            if (level >= 4) {
+                val inlaySize = rim * 0.55f
+                val inlayY = lowerH + upperH + 0.015f
+                for ((cx, cz) in listOf(-rimCenterX to -rimCenterZ, rimCenterX to -rimCenterZ, -rimCenterX to rimCenterZ, rimCenterX to rimCenterZ)) {
+                    spawnCenteredPart(
+                        world, origin, Material.GOLD_BLOCK,
+                        Vector3f(cx, inlayY, cz),
+                        Vector3f(inlaySize, 0.03f, inlaySize),
+                        sessionId = sessionId,
+                        fullBright = true
+                    )
+                }
             }
         }
 
@@ -501,10 +505,61 @@ class HearthVisualService(
 
         // 5. レベルごとに劇的に増える薪の山（6本 → 14本 → 24本 → 36本）
         val fireBaseY = pitFloorH + emberH * 0.85f
-        spawnLogPile(world, origin, innerX, innerZ, fireBaseY, h, level, sessionId)
+        if (PropModels.enabled) {
+            val span = (min(innerX, innerZ) * 0.5f).coerceIn(0.8f, 2.2f)
+            spawnHearthModel(origin, "hearth_core_$level", Vector3f(0f, pitFloorH, 0f), 0f, Vector3f(span, span * 0.7f, span), sessionId)
+        } else {
+            spawnLogPile(world, origin, innerX, innerZ, fireBaseY, h, level, sessionId)
+        }
 
         // 6. レベルごとに巨大化する Material.FIRE 多層立体アニメーション炎ピラミッド（煙ゼロ・火傷ゼロ）
         spawnLayeredFire(world, origin, innerX, innerZ, fireBaseY, h, level, sessionId)
+    }
+
+    /** 石縁を「1ブロックの辺」と「角」のモデルで敷き詰める。大きさは設置範囲（footprint）に合わせる。 */
+    private fun spawnRimModels(origin: Location, fp: HearthFootprint, level: Int, sessionId: String) {
+        val tier = level.coerceIn(1, 4)
+        val rim = fp.rimWidth
+        val height = 0.75f * fp.heightScale
+        val centerX = fp.outerX * 0.5f - rim * 0.5f
+        val centerZ = fp.outerZ * 0.5f - rim * 0.5f
+        val corner = Vector3f(rim, height, rim)
+        // yaw 0 のモデルは外面が +Z、角は (+X, +Z) 側
+        spawnHearthModel(origin, "hearth_corner_$tier", Vector3f(centerX, 0f, centerZ), 0f, corner, sessionId)
+        spawnHearthModel(origin, "hearth_corner_$tier", Vector3f(centerX, 0f, -centerZ), 90f, corner, sessionId)
+        spawnHearthModel(origin, "hearth_corner_$tier", Vector3f(-centerX, 0f, -centerZ), 180f, corner, sessionId)
+        spawnHearthModel(origin, "hearth_corner_$tier", Vector3f(-centerX, 0f, centerZ), -90f, corner, sessionId)
+
+        val lengthX = fp.outerX - rim * 2f
+        val countX = lengthX.roundToInt().coerceAtLeast(1)
+        val pieceX = lengthX / countX
+        for (i in 0 until countX) {
+            val x = -lengthX * 0.5f + pieceX * (i + 0.5f)
+            val scale = Vector3f(pieceX, height, rim)
+            spawnHearthModel(origin, "hearth_side_$tier", Vector3f(x, 0f, centerZ), 0f, scale, sessionId)
+            spawnHearthModel(origin, "hearth_side_$tier", Vector3f(x, 0f, -centerZ), 180f, scale, sessionId)
+        }
+        val lengthZ = fp.outerZ - rim * 2f
+        val countZ = lengthZ.roundToInt().coerceAtLeast(1)
+        val pieceZ = lengthZ / countZ
+        for (i in 0 until countZ) {
+            val z = -lengthZ * 0.5f + pieceZ * (i + 0.5f)
+            val scale = Vector3f(pieceZ, height, rim)
+            spawnHearthModel(origin, "hearth_side_$tier", Vector3f(centerX, 0f, z), 90f, scale, sessionId)
+            spawnHearthModel(origin, "hearth_side_$tier", Vector3f(-centerX, 0f, z), -90f, scale, sessionId)
+        }
+    }
+
+    private fun spawnHearthModel(
+        origin: Location,
+        name: String,
+        offset: Vector3f,
+        turnDegrees: Float,
+        scale: Vector3f,
+        sessionId: String
+    ) {
+        val turn = Quaternionf().rotateY(Math.toRadians(turnDegrees.toDouble()).toFloat())
+        track(PropModels.spawn(origin, name, sessionId, PropModels.transform(offset, turn, scale)) { it.viewRange = 2.0f })
     }
 
     private fun spawnLogPile(

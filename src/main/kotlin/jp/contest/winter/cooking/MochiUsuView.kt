@@ -11,8 +11,11 @@ import org.bukkit.Material
 import org.bukkit.Particle
 import org.bukkit.Sound
 import org.bukkit.World
+import jp.contest.winter.display.PropModels
+import kotlin.math.PI
 import org.bukkit.entity.BlockDisplay
 import org.bukkit.entity.Display
+import org.bukkit.entity.ItemDisplay
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Interaction
 import org.bukkit.entity.TextDisplay
@@ -29,9 +32,10 @@ class MochiUsuView(val anchor: AnchorPoint) {
     private val entities = mutableListOf<Entity>()
     private var interaction: Interaction? = null
     private var statusDisplay: TextDisplay? = null
-    private var mochi: BlockDisplay? = null
+    private var mochi: Display? = null
     private var malletHandle: BlockDisplay? = null
     private var malletHead: BlockDisplay? = null
+    private var mallet: ItemDisplay? = null
     private var liftMalletAt: Long? = null
     private var lastRenderedKey: StatusKey? = null
     private var lastMochiProgress: Double? = null
@@ -51,17 +55,24 @@ class MochiUsuView(val anchor: AnchorPoint) {
             yaw = 0f
             pitch = 0f
         }
-        spawnBlock(loc, sessionId, Material.SPRUCE_LOG, Vector3f(-0.39f, 0f, -0.39f), Vector3f(0.78f, 0.29f, 0.78f))
-        spawnBlock(loc, sessionId, Material.BARREL, Vector3f(-0.57f, 0.26f, -0.57f), Vector3f(1.14f, 0.43f, 1.14f))
-        // 樽の縁を4片で覆い、中央に白餅が見えるくぼみを作る。
-        for (side in listOf(-0.57f, 0.43f)) {
-            spawnBlock(loc, sessionId, Material.STRIPPED_SPRUCE_WOOD, Vector3f(side, 0.67f, -0.57f), Vector3f(0.14f, 0.14f, 1.14f))
-            spawnBlock(loc, sessionId, Material.STRIPPED_SPRUCE_WOOD, Vector3f(-0.43f, 0.67f, side), Vector3f(0.86f, 0.14f, 0.14f))
+        if (PropModels.enabled) {
+            spawnProp(loc, sessionId, "usu")
+            mochi = spawnProp(loc, sessionId, "mochi_lump")
+            mallet = spawnProp(loc, sessionId, "kine")
+            moveMallet(raised = true, duration = 0)
+        } else {
+            spawnBlock(loc, sessionId, Material.SPRUCE_LOG, Vector3f(-0.39f, 0f, -0.39f), Vector3f(0.78f, 0.29f, 0.78f))
+            spawnBlock(loc, sessionId, Material.BARREL, Vector3f(-0.57f, 0.26f, -0.57f), Vector3f(1.14f, 0.43f, 1.14f))
+            // 樽の縁を4片で覆い、中央に白餅が見えるくぼみを作る。
+            for (side in listOf(-0.57f, 0.43f)) {
+                spawnBlock(loc, sessionId, Material.STRIPPED_SPRUCE_WOOD, Vector3f(side, 0.67f, -0.57f), Vector3f(0.14f, 0.14f, 1.14f))
+                spawnBlock(loc, sessionId, Material.STRIPPED_SPRUCE_WOOD, Vector3f(-0.43f, 0.67f, side), Vector3f(0.86f, 0.14f, 0.14f))
+            }
+            mochi = spawnBlock(loc, sessionId, Material.SNOW_BLOCK, Vector3f(), Vector3f(1f))
+            malletHandle = spawnBlock(loc, sessionId, Material.STRIPPED_SPRUCE_WOOD, Vector3f(), Vector3f(1f))
+            malletHead = spawnBlock(loc, sessionId, Material.DARK_OAK_WOOD, Vector3f(), Vector3f(1f))
+            moveMallet(raised = true, duration = 0)
         }
-        mochi = spawnBlock(loc, sessionId, Material.SNOW_BLOCK, Vector3f(), Vector3f(1f))
-        malletHandle = spawnBlock(loc, sessionId, Material.STRIPPED_SPRUCE_WOOD, Vector3f(), Vector3f(1f))
-        malletHead = spawnBlock(loc, sessionId, Material.DARK_OAK_WOOD, Vector3f(), Vector3f(1f))
-        moveMallet(raised = true, duration = 0)
 
         interaction = world.spawn(loc, Interaction::class.java) { entity ->
             entity.interactionWidth = 1.18f
@@ -92,6 +103,7 @@ class MochiUsuView(val anchor: AnchorPoint) {
         mochi = null
         malletHandle = null
         malletHead = null
+        mallet = null
         liftMalletAt = null
         lastRenderedKey = null
         lastMochiProgress = null
@@ -113,12 +125,18 @@ class MochiUsuView(val anchor: AnchorPoint) {
             mochi?.apply {
                 interpolationDelay = 0
                 interpolationDuration = if (lastMochiProgress == null) 0 else 5
-                transformation = Transformation(
-                    Vector3f(-size / 2, height, -size / 2),
-                    Quaternionf(),
-                    Vector3f(size, size * 0.28f, size),
-                    Quaternionf()
-                )
+                transformation = if (this is ItemDisplay) {
+                    // モデルは幅10px・原点が底面。臼のくぼみ（幅11px・床9px）に収まる大きさで育てる
+                    val grown = if (progress < 0) 0.01f else 0.66f + 0.40f * progress.toFloat()
+                    PropModels.transform(Vector3f(0f, 0.57f, 0f), scale = Vector3f(grown, grown, grown))
+                } else {
+                    Transformation(
+                        Vector3f(-size / 2, height, -size / 2),
+                        Quaternionf(),
+                        Vector3f(size, size * 0.28f, size),
+                        Quaternionf()
+                    )
+                }
             }
             lastMochiProgress = progress
         }
@@ -184,6 +202,9 @@ class MochiUsuView(val anchor: AnchorPoint) {
         track(display, sessionId)
     }
 
+    private fun spawnProp(loc: Location, sessionId: String, name: String): ItemDisplay =
+        PropModels.spawn(loc, name, sessionId) { entities.add(it) }
+
     private fun track(entity: Entity, sessionId: String) {
         entity.isPersistent = false
         entity.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
@@ -195,6 +216,12 @@ class MochiUsuView(val anchor: AnchorPoint) {
         val yaw = Quaternionf().rotationY(Math.toRadians(-anchor.yaw.toDouble()).toFloat())
         val rotation = Quaternionf(yaw).rotateZ(angle)
         val pivot = yaw.transform(Vector3f(-0.76f, 1.22f, 0f))
+        mallet?.apply {
+            interpolationDelay = 0
+            interpolationDuration = duration
+            // ItemDisplay はモデルを半回転して描くので、柄の向きを戻してから振る
+            transformation = PropModels.transform(pivot, Quaternionf(rotation).rotateY(PI.toFloat()))
+        }
         val handleOffset = rotation.transform(Vector3f(0f, -0.04f, -0.04f)).add(pivot)
         val headOffset = rotation.transform(Vector3f(0.68f, -0.19f, -0.13f)).add(pivot)
         malletHandle?.apply {

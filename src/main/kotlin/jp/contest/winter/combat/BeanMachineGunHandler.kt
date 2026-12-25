@@ -1,5 +1,6 @@
 package jp.contest.winter.combat
 
+import jp.contest.winter.display.PropModels
 import jp.contest.winter.api.EnemyType
 import jp.contest.winter.api.HudService
 import jp.contest.winter.api.ItemId
@@ -204,7 +205,10 @@ class BeanMachineGunHandler(
     private val activeBeanProjectiles = linkedMapOf<UUID, Int>()
     private val lastDryFireNoticeMillis = mutableMapOf<UUID, Long>()
     private val beanDustOptions = Particle.DustOptions(Color.fromRGB(0xE8C060), 0.7f)
-    private val beanDisplayItem: ItemStack by lazy { skillService.createItem(ItemId.ROASTED_BEANS, 1) }
+    // 飛ぶ弾は豆1粒の見た目。所持品の「煎り豆」アイコンは升ごとなので使わない
+    private val beanDisplayItem: ItemStack by lazy {
+        if (PropModels.enabled) PropModels.item("bean_shot") else skillService.createItem(ItemId.ROASTED_BEANS, 1)
+    }
 
     override fun onPrimaryUse(player: Player, itemStack: ItemStack): Boolean {
         val id = player.uniqueId

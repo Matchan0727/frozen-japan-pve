@@ -129,7 +129,7 @@ class DefaultDisplayFacade(
 
     private data class ProjectileVisual(
         val projectileRef: Entity,
-        val displayRef: BlockDisplay,
+        val displayRef: Display,
         val displayId: UUID,
         val halfScale: Float,
         val trailSnow: Boolean,
@@ -309,19 +309,21 @@ class DefaultDisplayFacade(
         val dz = targetEntity.location.z - anchorLoc.z
         val initialTf = MochiStretchMath.computeStretchTransform(dx, dy, dz)
 
-        val display = world.spawn(anchorLoc, BlockDisplay::class.java) { entity ->
-            entity.block = Material.WHITE_CONCRETE.createBlockData()
+        fun prepare(entity: Display) {
             entity.isPersistent = false
             entity.interpolationDelay = 0
             entity.interpolationDuration = 2
-            entity.transformation = Transformation(
-                initialTf.translation,
-                initialTf.leftRotation,
-                initialTf.scale,
-                Quaternionf()
-            )
             entity.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
             entity.persistentDataContainer.set(KEY_COMBAT_DISPLAY, PersistentDataType.STRING, "mochi_tether")
+        }
+        val display: Display = if (PropModels.enabled) {
+            PropModels.spawn(anchorLoc, "mochi_strand", sessionId, tetherTransform(initialTf)) { prepare(it) }
+        } else {
+            world.spawn(anchorLoc, BlockDisplay::class.java) { entity ->
+                prepare(entity)
+                entity.block = Material.WHITE_CONCRETE.createBlockData()
+                entity.transformation = tetherTransform(initialTf)
+            }
         }
 
         activeMochis[targetEntity.uniqueId] = ActiveMochiTether(
@@ -379,7 +381,17 @@ class DefaultDisplayFacade(
             }
         }
 
-        if (propKeys.isEmpty()) {
+        // ダメージが入る半径いっぱいに、縁のはっきりした地面の跡を1枚だけ敷いて範囲を示す
+        if (PropModels.enabled) {
+            val ground = Location(world, center.x, center.y + 0.02, center.z, 0f, 0f)
+            val scale = Vector3f(radius.toFloat(), 1f, radius.toFloat())
+            val splash = PropModels.spawn(ground, "zunda_zone", sessionId, PropModels.transform(scale = scale)) { entity ->
+                entity.persistentDataContainer.set(KEY_COMBAT_DISPLAY, PersistentDataType.STRING, "zunda_zone")
+            }
+            fallbackDisplayIds.add(splash.uniqueId)
+        }
+
+        if (propKeys.isEmpty() && !PropModels.enabled) {
             val loc = Location(world, center.x, center.y + 0.02, center.z, 0f, 0f)
             val display = world.spawn(loc, BlockDisplay::class.java) { entity ->
                 entity.block = Material.SLIME_BLOCK.createBlockData()
@@ -404,6 +416,19 @@ class DefaultDisplayFacade(
         )
     }
 
+    /**
+     * 伸びる餅の変形。BlockDisplay は角が原点なので計算結果をそのまま使い、中心が原点の
+     * 立体モデル（`mochi_strand`）は伸びる方向へ半分ずらして両端をアンカーと敵に合わせる。
+     */
+    private fun tetherTransform(tf: MochiTransformData): Transformation {
+        val translation = if (PropModels.enabled) {
+            tf.leftRotation.transform(Vector3f(0f, 0f, tf.scale.z * 0.5f))
+        } else {
+            tf.translation
+        }
+        return Transformation(translation, tf.leftRotation, tf.scale, Quaternionf())
+    }
+
     fun removeZundaZoneVisual(zoneId: Long) {
         val vis = zundaZoneVisuals.remove(zoneId) ?: return
         vis.propKeys.forEach { modelBridge.removePropModel(it) }
@@ -421,7 +446,8 @@ class DefaultDisplayFacade(
         trailSnow: Boolean = true,
         trailFlame: Boolean = false,
         trailZunda: Boolean = false,
-        modelBindingKey: String? = null
+        modelBindingKey: String? = null,
+        propName: String? = null
     ) {
         if (!projectile.isValid || projectile.isDead) return
         removeProjectileDisplay(projectile.uniqueId)
@@ -452,20 +478,28 @@ class DefaultDisplayFacade(
         val world = projectile.world
         val half = (scale * 0.5f).coerceAtLeast(0.05f)
         val spawnLoc = Location(world, projectile.location.x, projectile.location.y, projectile.location.z, 0f, 0f)
-        val display = world.spawn(spawnLoc, BlockDisplay::class.java) { entity ->
-            entity.block = blockData
+        fun prepare(entity: Display) {
             entity.isPersistent = false
             entity.interpolationDelay = 0
             entity.interpolationDuration = 2
             entity.teleportDuration = 0
-            entity.transformation = Transformation(
-                Vector3f(-half, -half, -half),
-                Quaternionf(),
-                Vector3f(scale, scale, scale),
-                Quaternionf()
-            )
             entity.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
             entity.persistentDataContainer.set(KEY_COMBAT_DISPLAY, PersistentDataType.STRING, "projectile_visual")
+        }
+        // 専用の立体モデルがある弾は ItemDisplay、無いものは従来のブロック表示
+        val display: Display = if (propName != null && PropModels.enabled) {
+            PropModels.spawn(spawnLoc, propName, sessionId) { prepare(it) }
+        } else {
+            world.spawn(spawnLoc, BlockDisplay::class.java) { entity ->
+                prepare(entity)
+                entity.block = blockData
+                entity.transformation = Transformation(
+                    Vector3f(-half, -half, -half),
+                    Quaternionf(),
+                    Vector3f(scale, scale, scale),
+                    Quaternionf()
+                )
+            }
         }
         val mounted = if (projectile.isVisibleByDefault) {
             projectile.addPassenger(display)
@@ -702,7 +736,7 @@ class DefaultDisplayFacade(
             entry.ticksElapsed += 2
 
             val target = Bukkit.getEntity(entry.targetId)
-            val display = Bukkit.getEntity(entry.displayId) as? BlockDisplay
+            val display = Bukkit.getEntity(entry.displayId) as? Display
             if (
                 entry.remainingTicks <= 0 ||
                 target == null ||
@@ -732,12 +766,7 @@ class DefaultDisplayFacade(
 
             display.interpolationDelay = 0
             display.interpolationDuration = 2
-            display.transformation = Transformation(
-                tf.translation,
-                tf.leftRotation,
-                tf.scale,
-                Quaternionf()
-            )
+            display.transformation = tetherTransform(tf)
 
             if (target is LivingEntity) {
                 target.addPotionEffect(
@@ -812,7 +841,7 @@ class DefaultDisplayFacade(
         while (iterator.hasNext()) {
             val (projId, vis) = iterator.next()
             val proj = vis.projectileRef.takeIf { it.isValid } ?: Bukkit.getEntity(projId)
-            val display = vis.displayRef.takeIf { it.isValid } ?: Bukkit.getEntity(vis.displayId) as? BlockDisplay
+            val display = vis.displayRef.takeIf { it.isValid } ?: Bukkit.getEntity(vis.displayId) as? Display
             if (
                 proj == null ||
                 !proj.isValid ||

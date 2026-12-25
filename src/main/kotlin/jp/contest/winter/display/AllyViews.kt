@@ -1,5 +1,7 @@
 package jp.contest.winter.display
 
+import jp.contest.winter.display.bettermodel.PropModelDefinition
+import jp.contest.winter.display.bettermodel.ModelBridge
 import com.destroystokyo.paper.entity.ai.VanillaGoal
 import jp.contest.winter.api.PdcKeys
 import jp.contest.winter.combat.AllyState
@@ -19,6 +21,7 @@ import org.bukkit.entity.BlockDisplay
 import org.bukkit.entity.Display
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Interaction
+import org.bukkit.entity.ItemDisplay
 import org.bukkit.entity.Snowman
 import org.bukkit.entity.TextDisplay
 import org.bukkit.entity.Wolf
@@ -98,6 +101,8 @@ class KarakuriSnowmanView(
     private var gearAId: UUID? = null
     private var gearBId: UUID? = null
     private var gearAxleId: UUID? = null
+    private var gearBodyId: UUID? = null
+    private var cogId: UUID? = null
     private var textDisplayId: UUID? = null
     private var textDisplayRef: TextDisplay? = null
     private var lastRenderedKey: String = ""
@@ -141,6 +146,13 @@ class KarakuriSnowmanView(
             return display.uniqueId
         }
 
+        if (PropModels.enabled) {
+            // 陣笠・赤マフラー・竹の餅筒（1モデル）と、背中で回るゼンマイ歯車
+            gearBodyId = PropModels.spawn(origin, "snowman_gear", sessionId) { tagEntity(it, sessionId) }.uniqueId
+            cogId = PropModels.spawn(origin, "snowman_cog", sessionId) { tagEntity(it, sessionId) }.uniqueId
+            entityIds.add(gearBodyId!!)
+            entityIds.add(cogId!!)
+        } else {
         // カラクリ陣笠・桶帽子
         hatBrimId = spawnPart(Material.DARK_OAK_PLANKS)
         hatTopId = spawnPart(Material.RED_TERRACOTTA)
@@ -159,6 +171,7 @@ class KarakuriSnowmanView(
         gearAId = spawnPart(Material.GOLD_BLOCK)
         gearBId = spawnPart(Material.GOLD_BLOCK)
         gearAxleId = spawnPart(Material.POLISHED_BLACKSTONE)
+        }
 
         applyPartTransforms(baseLoc.yaw, animate = false)
 
@@ -213,6 +226,18 @@ class KarakuriSnowmanView(
             bd.transformation = AllyDisplayMath.centeredRotatedTransform(offset, scale, yaw, rollZ)
         }
 
+        val turn = Quaternionf().rotateY(Math.toRadians(-yaw.toDouble()).toFloat())
+        fun updateModel(id: UUID?, offset: Vector3f, scale: Float, rollZ: Float = 0f) {
+            val display = id?.let { Bukkit.getEntity(it) as? ItemDisplay } ?: return
+            display.interpolationDelay = 0
+            display.interpolationDuration = if (animate) 2 else 0
+            display.transformation = PropModels.transform(
+                turn.transform(Vector3f(offset)), Quaternionf(turn).rotateZ(rollZ), Vector3f(scale, scale, scale)
+            )
+        }
+        updateModel(gearBodyId, Vector3f(), 1f)
+        updateModel(cogId, Vector3f(0f, 1.02f, -0.36f), 0.6f, gearSpinRad)
+
         // 陣笠・桶帽子（頭頂 y=1.78 にフィット）
         update(hatBrimId, Vector3f(0f, 1.79f, 0f), Vector3f(0.58f, 0.06f, 0.58f))
         update(hatTopId, Vector3f(0f, 1.89f, 0f), Vector3f(0.38f, 0.15f, 0.38f))
@@ -262,6 +287,8 @@ class KarakuriSnowmanView(
         gearAId = null
         gearBId = null
         gearAxleId = null
+        gearBodyId = null
+        cogId = null
         for (id in entityIds) {
             Bukkit.getEntity(id)?.remove()
         }
@@ -299,7 +326,9 @@ class KarakuriSnowmanView(
  * - 頭上温かさゲージ（TextDisplay / 完全透過 / VERTICAL / 2tick 追従 / ダーティ更新）
  */
 class RescueDogView(
-    override val allyId: String
+    override val allyId: String,
+    private val modelBridge: ModelBridge? = null,
+    private val model: PropModelDefinition? = null
 ) : AllyView {
     override val type: AllyType = AllyType.DOG
     private val mm = MiniMessage.miniMessage()
@@ -318,6 +347,17 @@ class RescueDogView(
     private var lastSyncY: Double = Double.NaN
     private var lastSyncZ: Double = Double.NaN
     private var lastSyncYaw: Float = Float.NaN
+    private var modelled = false
+    private var playing = ""
+    private var oneShotTicks = 0
+    private var gaitX = Double.NaN
+    private var gaitZ = Double.NaN
+
+    /** 救助中（氷を掻き出す動作）。救助サービスが 10tick ごとに設定する。 */
+    var rescuing = false
+
+    /** 走って向かっている（救助・回収）。false は見回りの歩き。 */
+    var hurrying = false
 
     override fun spawn(world: World, sessionId: String, state: AllyState) {
         despawn()
@@ -341,6 +381,14 @@ class RescueDogView(
         configureRescueWolfAi(wolf)
         wolfId = wolf.uniqueId
         entityIds.add(wolf.uniqueId)
+        modelled = model != null && modelBridge?.attachEntityModel(wolf, model.modelId) == true
+        playing = ""
+        if (modelled) {
+            play("idle")
+        }
+
+        // 専用モデルは救助袋と首輪を含むため、樽と帯の BlockDisplay はモデルが使えない時だけ出す
+        if (!modelled) {
 
         val barrel = world.spawn(origin, BlockDisplay::class.java) { display ->
             display.block = Material.BARREL.createBlockData()
@@ -375,6 +423,7 @@ class RescueDogView(
         strapId = strap.uniqueId
         strapRef = strap
         entityIds.add(strap.uniqueId)
+        }
 
         val textLoc = origin.clone().add(0.0, 1.55, 0.0)
         val initialText = buildPlateComponent(state)
@@ -423,6 +472,7 @@ class RescueDogView(
         if (!wolf.isValid || wolf.isDead) return
 
         val loc = wolf.location
+        updateGait(loc)
         val worldName = loc.world?.name.orEmpty()
         val dx = loc.x - lastSyncX
         val dy = loc.y - lastSyncY
@@ -492,9 +542,53 @@ class RescueDogView(
         td.text(buildPlateComponent(state))
     }
 
+    /** 喜び・吠えなどの一回きりの動作。終わるまで歩行アニメーションで上書きしない。 */
+    fun playOnce(stateKey: String, ticks: Int) {
+        if (play(stateKey, loop = false)) {
+            oneShotTicks = ticks
+        }
+    }
+
+    /** 2tick ごとの移動量から待機・歩き・走り・救助を選ぶ。変わった時だけ再生命令を出す。 */
+    private fun updateGait(loc: Location) {
+        if (!modelled) return
+        val moved = if (gaitX.isNaN()) 0.0 else {
+            val dx = loc.x - gaitX
+            val dz = loc.z - gaitZ
+            dx * dx + dz * dz
+        }
+        gaitX = loc.x
+        gaitZ = loc.z
+        if (oneShotTicks > 0) {
+            oneShotTicks -= 2
+            return
+        }
+        play(
+            when {
+                moved > 4.0e-4 -> if (hurrying) "run" else "walk"
+                rescuing -> "rescue"
+                else -> "idle"
+            }
+        )
+    }
+
+    private fun play(stateKey: String, loop: Boolean = true): Boolean {
+        val name = model?.animation(stateKey) ?: return false
+        if (loop && name == playing) return true
+        val wolf = wolfId?.let { Bukkit.getEntity(it) } ?: return false
+        val started = modelBridge?.playAnimation(wolf, name, loop = loop, forceRestart = true) == true
+        if (started) playing = name
+        return started
+    }
+
     override fun getBaseEntity(): Entity? = wolfId?.let { Bukkit.getEntity(it) }
 
     override fun despawn() {
+        wolfId?.let { modelBridge?.detachModel(it) }
+        modelled = false
+        playing = ""
+        oneShotTicks = 0
+        gaitX = Double.NaN
         textDisplayRef?.remove()
         barrelRef?.remove()
         strapRef?.remove()

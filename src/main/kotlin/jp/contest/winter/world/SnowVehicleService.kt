@@ -31,6 +31,7 @@ import org.bukkit.entity.Interaction
 import org.bukkit.entity.LivingEntity
 import org.bukkit.entity.Player
 import org.bukkit.entity.TextDisplay
+import org.bukkit.event.Event
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
@@ -999,6 +1000,8 @@ class SnowVehicleService(
     fun onUseVehicleItem(event: PlayerInteractEvent) {
         val hand = event.hand ?: return
         if (hand != EquipmentSlot.HAND && hand != EquipmentSlot.OFF_HAND) return
+        // 両手持ち中などでオフハンドの使用が止められている
+        if (hand == EquipmentSlot.OFF_HAND && event.useItemInHand() == Event.Result.DENY) return
         if (event.action != Action.RIGHT_CLICK_BLOCK && event.action != Action.RIGHT_CLICK_AIR) return
         val item = event.item ?: return
         if (skillService.identifyItem(item) != ItemId.SNOW_VEHICLE) return

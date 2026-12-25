@@ -33,6 +33,7 @@ repositories {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:26.3.build.+")
+    // ランチャーの両手持ちアニメーション。サーバーに導入されていれば使う（任意）
     compileOnly("io.github.toxicity188:bettermodel-bukkit-api:3.8.0")
     testImplementation("io.papermc.paper:paper-api:26.3.build.+")
     testCompileOnly("io.github.toxicity188:bettermodel-bukkit-api:3.8.0")
