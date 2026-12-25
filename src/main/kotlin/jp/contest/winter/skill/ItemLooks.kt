@@ -1,6 +1,8 @@
 package jp.contest.winter.skill
 
 import io.papermc.paper.datacomponent.DataComponentTypes
+import io.papermc.paper.datacomponent.item.ChargedProjectiles
+import org.bukkit.Material
 import io.papermc.paper.datacomponent.item.CustomModelData
 import net.kyori.adventure.key.Key
 import org.bukkit.inventory.ItemStack
@@ -16,6 +18,18 @@ object ItemLooks {
         stack.setData(
             DataComponentTypes.CUSTOM_MODEL_DATA,
             CustomModelData.customModelData().addString("winter:$id").build()
+        )
+    }
+
+    /**
+     * 他のプレイヤーに見せる構え用の見た目。装填済みクロスボウは腕を両手持ちの構えにする。
+     * 表示専用で、実際の持ち物には使わない。
+     */
+    fun posedLauncher(): ItemStack = ItemStack.of(Material.CROSSBOW).also { stack ->
+        apply(stack, "mochi_launcher")
+        stack.setData(
+            DataComponentTypes.CHARGED_PROJECTILES,
+            ChargedProjectiles.chargedProjectiles().add(ItemStack.of(Material.ARROW)).build()
         )
     }
 

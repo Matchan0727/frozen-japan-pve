@@ -1,5 +1,7 @@
 package jp.contest.winter.ui.dialog
 
+import jp.contest.winter.combat.WeaponAim
+import org.bukkit.inventory.ItemStack
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.BaseDefenseService
 import jp.contest.winter.api.GameConfig
@@ -367,6 +369,9 @@ class DialogStationController(
             return
         }
 
+        // 武器を持っている間は画面を開かない（射撃は武器側が行う）
+        if (WeaponAim.yieldsToWeapon(typeRaw) && isRangedWeapon(player.inventory.itemInMainHand)) return
+
         when (typeRaw) {
             StationType.HEARTH.name -> {
                 val isDashboardOnly = entity.persistentDataContainer.get(dashboardOnlyKey, PersistentDataType.BYTE) == 1.toByte()
@@ -381,6 +386,9 @@ class DialogStationController(
             }
         }
     }
+
+    private fun isRangedWeapon(item: ItemStack): Boolean =
+        skillService.identifyItem(item).let { it == ItemId.MOCHI_LAUNCHER || it == ItemId.BEAN_MACHINE_GUN }
 
     @EventHandler
     fun onFrozenSneak(event: PlayerToggleSneakEvent) {

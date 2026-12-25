@@ -43,6 +43,9 @@ interface ModelBridge {
         forceRestart: Boolean = false
     ): Boolean
 
+    /** モデル内のアニメーションの長さ（等速で再生した tick 数）。分からなければ null。 */
+    fun animationTicks(entity: Entity, animationName: String): Long? = null
+
     fun stopAnimation(entity: Entity, animationName: String): Boolean
     fun stopAnimation(propKey: String, animationName: String): Boolean
 
