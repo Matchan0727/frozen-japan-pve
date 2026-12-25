@@ -14,6 +14,10 @@ import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.ui.hud.HudServiceImpl
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Color
+import org.bukkit.FluidCollisionMode
+import org.bukkit.attribute.Attribute
+import org.bukkit.entity.Entity
+import org.bukkit.event.player.PlayerInteractEntityEvent
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.Particle
@@ -56,9 +60,6 @@ class MochiLauncherHandler(
 
     override val weaponItemId: ItemId = ItemId.MOCHI_LAUNCHER
 
-    /** 弾を撃ったときの通知（構えの反動アニメーション用）。 */
-    var onFired: (Player) -> Unit = {}
-
     private val mm = MiniMessage.miniMessage()
     private val lastShockwaveMillis = mutableMapOf<UUID, Long>()
     private val lastFiredMillis = mutableMapOf<UUID, Long>()
@@ -67,7 +68,12 @@ class MochiLauncherHandler(
 
     override fun onPrimaryUse(player: Player, itemStack: ItemStack): Boolean {
         val id = player.uniqueId
-        if (temperatureService.isFrozen(id) || sessionService.isSleeping(id)) {
+        if (temperatureService.isFrozen(id)) {
+            WeaponDebug.log(player, FireResult.FROZEN)
+            return true
+        }
+        if (sessionService.isSleeping(id)) {
+            WeaponDebug.log(player, FireResult.SLEEPING)
             return true
         }
 
@@ -95,6 +101,7 @@ class MochiLauncherHandler(
 
         val now = System.currentTimeMillis()
         if (!CombatLogic.canFireWeapon(now, lastFiredMillis[id])) {
+            WeaponDebug.log(player, FireResult.COOLDOWN)
             return true
         }
 
@@ -110,6 +117,7 @@ class MochiLauncherHandler(
             zundaCount = zundaCount
         )
         if (selection.check == AmmoCheckResult.OUT_OF_AMMO || selection.ammoType == null) {
+            WeaponDebug.log(player, FireResult.NO_AMMO)
             player.playSound(player.location, Sound.BLOCK_DISPENSER_FAIL, 0.9f, 1.35f)
             player.playSound(player.location, Sound.UI_BUTTON_CLICK, 0.7f, 0.8f)
             val lastNotice = lastDryFireNoticeMillis[id] ?: 0L
@@ -126,6 +134,7 @@ class MochiLauncherHandler(
         val ammoType = selection.ammoType
         if (selection.check == AmmoCheckResult.FIRE_CONSUME_ONE) {
             if (!skillService.consumeItem(player, ammoType.itemId, 1)) {
+                WeaponDebug.log(player, FireResult.AMMO_CONSUME_FAILED)
                 return true
             }
         }
@@ -252,7 +261,7 @@ class MochiLauncherHandler(
             }
         }
 
-        onFired(player)
+        WeaponDebug.log(player, if (snowball.isValid) FireResult.FIRED else FireResult.PROJECTILE_SPAWN_FAILED)
         refreshShooterHud(player)
         return true
     }
@@ -357,13 +366,11 @@ class WeaponUseListener(
         when (event.action) {
             Action.RIGHT_CLICK_AIR, Action.RIGHT_CLICK_BLOCK -> {
                 event.setUseItemInHand(Event.Result.DENY)
-                // 鍋・ダッシュボード・布団・修復資材置き場・氷漬け救助 Interaction への操作を優先
-                val lookingAtInteraction = player.world.rayTraceEntities(
-                    player.eyeLocation,
-                    player.eyeLocation.direction,
-                    3.5
-                ) { it is Interaction } != null
-                if (lookingAtInteraction) return
+                // 手の届く位置に見えている救助・鍋・布団などの操作対象を優先する
+                if (aimsAtOperableInteraction(player)) {
+                    WeaponDebug.log(player, FireResult.INTERACTION_BLOCKED)
+                    return
+                }
 
                 if (handler.onPrimaryUse(player, item)) {
                     event.isCancelled = true
@@ -377,6 +384,37 @@ class WeaponUseListener(
             else -> Unit
         }
     }
+
+    /**
+     * 囲炉裏の管理画面やゲート温度計を直接右クリックした場合も、武器を持っていれば発射する。
+     * 画面側は武器を持っている間は開かない。
+     */
+    @EventHandler(priority = EventPriority.HIGH)
+    fun onStationEntity(event: PlayerInteractEntityEvent) {
+        if (event.hand != EquipmentSlot.HAND) return
+        val station = event.rightClicked as? Interaction ?: return
+        if (!WeaponAim.yieldsToWeapon(stationTypeOf(station))) return
+        val player = event.player
+        val handler = weaponRegistry.resolveHeldWeapon(player) ?: return
+        event.isCancelled = true
+        handler.onPrimaryUse(player, player.inventory.itemInMainHand)
+    }
+
+    /**
+     * 視線が最初に当たるものが操作対象の Interaction かどうか。
+     * 手の届く距離より遠いもの、ブロックの陰にあるものは数えない。
+     */
+    private fun aimsAtOperableInteraction(player: Player): Boolean {
+        val reach = player.getAttribute(Attribute.ENTITY_INTERACTION_RANGE)?.value ?: DEFAULT_REACH
+        val eye = player.eyeLocation
+        val hit = player.world.rayTrace(eye, eye.direction, reach, FluidCollisionMode.NEVER, true, 0.0) {
+            it is Interaction && !WeaponAim.yieldsToWeapon(stationTypeOf(it))
+        }
+        return hit?.hitEntity != null
+    }
+
+    private fun stationTypeOf(entity: Entity): String? =
+        entity.persistentDataContainer.get(PdcKeys.STATION_TYPE, PersistentDataType.STRING)
 
     @EventHandler(ignoreCancelled = true)
     fun onLauncherMelee(event: EntityDamageByEntityEvent) {
@@ -404,6 +442,10 @@ class WeaponUseListener(
         val migrated = skillService.createItem(expectedId, item.amount)
         player.inventory.setItemInMainHand(migrated)
         return migrated
+    }
+
+    private companion object {
+        const val DEFAULT_REACH = 3.0
     }
 
     @EventHandler

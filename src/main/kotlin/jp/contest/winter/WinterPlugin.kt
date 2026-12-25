@@ -2,8 +2,7 @@ package jp.contest.winter
 
 import org.bukkit.configuration.file.YamlConfiguration
 import jp.contest.winter.combat.TwoHandedStanceService
-import jp.contest.winter.combat.TwoHandedPose
-import jp.contest.winter.combat.BetterModelPose
+import jp.contest.winter.combat.WeaponDebug
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
 import jp.contest.winter.api.BaseDefenseService
 import jp.contest.winter.api.CombatService
@@ -430,8 +429,10 @@ class WinterPlugin : JavaPlugin() {
             displayFacade = displayFacade
         )
         displayFacade.addTwoTickHook(beanMachineGunHandler::tickTwoTick)
-        twoHandedStance = TwoHandedStanceService(this, skillService, temperatureService, sessionProxy, createLauncherPose())
-        mochiLauncherHandler.onFired = twoHandedStance::fire
+        val launcherConfig = loadLauncherConfig()
+        WeaponDebug.enabled = launcherConfig.getBoolean("debug-log", false)
+        WeaponDebug.sink = logger::info
+        twoHandedStance = TwoHandedStanceService(this, skillService, launcherConfig.getBoolean("two-handed.pose", true))
         val weaponUseListener = WeaponUseListener(weaponRegistry, skillService, combatService::isAttributedWeaponDamage)
 
         val rollback = baseDefenseService.rollback
@@ -744,19 +745,10 @@ class WinterPlugin : JavaPlugin() {
         }
     }
 
-    /** BetterModel があり、設定で有効な場合だけ両手持ちの構えを作る。 */
-    private fun createLauncherPose(): TwoHandedPose? {
+    private fun loadLauncherConfig(): YamlConfiguration {
         val path = "config/launcher.yml"
         if (!dataFolder.resolve(path).exists()) saveResource(path, false)
-        val config = YamlConfiguration.loadConfiguration(dataFolder.resolve(path))
-        if (!config.getBoolean("two-handed.pose", true)) return null
-        if (!server.pluginManager.isPluginEnabled("BetterModel")) {
-            logger.info("[Launcher] BetterModel が無いため、両手持ちの構えは表示しません。")
-            return null
-        }
-        return runCatching { BetterModelPose(this, config.getBoolean("two-handed.show-to-self", true)) }
-            .onFailure { logger.warning("[Launcher] 構えの準備に失敗しました: ${it.message}") }
-            .getOrNull()
+        return YamlConfiguration.loadConfiguration(dataFolder.resolve(path))
     }
 
     override fun onDisable() {

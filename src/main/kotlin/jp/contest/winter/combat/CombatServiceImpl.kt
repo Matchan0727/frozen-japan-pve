@@ -117,6 +117,9 @@ class CombatServiceImpl(
         var pendingOniTargetLoc: Location? = null,
         var modelDef: EnemyModelDefinition? = null,
         var oneShotAnimTicks: Long = 0L,
+        var moving: Boolean = false,
+        var idleTicks: Long = 0L,
+        var skillHoldUntilTick: Long = 0L,
         var mouthOpenElapsedTicks: Long = 0L,
         var mouthStuffedElapsedTicks: Long = 0L,
         var zundaStuckGraceTicks: Long = 0L,
@@ -335,7 +338,9 @@ class CombatServiceImpl(
             homeLocation = Location(world, spawnLoc.x, spawnLoc.y, spawnLoc.z),
             lastNameplate = plate,
             modelDef = modelDef,
-            oneShotAnimTicks = if (modelDef?.animation("spawn") != null) 40L else 0L
+            // 出現の動作は、モデルの長さぶん移動アニメーションで上書きしない
+            oneShotAnimTicks = modelDef?.animation("spawn")
+                ?.let { EnemyAnimationTiming.protectTicks(40L, modelBridge.animationTicks(entity, it), 1.0f) } ?: 0L
         )
         return entity
     }
@@ -418,8 +423,11 @@ class CombatServiceImpl(
     ) {
         val def = state.modelDef ?: return
         val animName = def.animation(stateKey) ?: return
-        if (modelBridge.playAnimation(entity, animName, loop = loop, forceRestart = forceRestart, speed = speed) && protectTicks > 0L) {
-            state.oneShotAnimTicks = protectTicks
+        if (!modelBridge.playAnimation(entity, animName, loop = loop, forceRestart = forceRestart, speed = speed)) return
+        WeaponDebug.trace { "[Anim] t=$combatTick ${state.type} $animName speed=$speed" }
+        if (protectTicks > 0L) {
+            state.oneShotAnimTicks =
+                EnemyAnimationTiming.protectTicks(protectTicks, modelBridge.animationTicks(entity, animName), speed)
         }
     }
 
@@ -1044,7 +1052,8 @@ class CombatServiceImpl(
                 mob.addPotionEffect(PotionEffect(PotionEffectType.SLOWNESS, 15, 6, false, false, false))
                 mob.addPotionEffect(PotionEffect(PotionEffectType.WEAKNESS, 15, 4, false, false, false))
 
-                if (state.stateRemainingTicks <= 10L) {
+                // 吐き出す動作（1秒）が最後まで見える時間を残して始める
+                if (state.stateRemainingTicks <= 20L) {
                     playEnemyStateAnim(mob, state, "mochi_spit", loop = null)
                 } else if (type == EnemyType.SNOW_ONI && state.mouthStuffedElapsedTicks == 10L && state.modelDef?.animation("mochi_cheeks_expand") != null) {
                     playEnemyStateAnim(mob, state, "mochi_cheeks_expand", loop = null)
@@ -1064,6 +1073,7 @@ class CombatServiceImpl(
                     state.mouthOpenCooldownTicks = nextBanditMouthOpenInterval()
                     displayFacade.removeMochiCheeks(mob.uniqueId)
                     playEnemyStateAnim(mob, state, "mochi_recover", loop = null, forceRestart = true, protectTicks = 20L)
+                    state.skillHoldUntilTick = combatTick + state.oneShotAnimTicks
                 }
                 continue
             }
@@ -1101,9 +1111,11 @@ class CombatServiceImpl(
                         state.pendingOniTargetLoc = null
                         when (skill) {
                             SnowOniWindupSkill.BOULDER -> {
-                                playEnemyStateAnim(mob, state, "snowball_throw", loop = null, forceRestart = true, protectTicks = 20L)
-                                val targetLoc = pendingTarget ?: hearthLoc.clone().add(0.0, 1.0, 0.0)
-                                throwSnowBoulder(mob, targetLoc)
+                                val speed = EnemyAnimationTiming.WINDUP_THROW_SPEED
+                                playEnemyStateAnim(mob, state, "snowball_throw", loop = null, forceRestart = true, protectTicks = 20L, speed = speed)
+                                // 雪玉は、手を離れる瞬間に出す
+                                state.quickThrowTargetLoc = pendingTarget ?: hearthLoc.clone().add(0.0, 1.0, 0.0)
+                                state.quickThrowFireTick = combatTick + EnemyAnimationTiming.releaseDelay(speed)
                             }
                             SnowOniWindupSkill.SUMMON -> {
                                 playEnemyStateAnim(mob, state, "roar_start", loop = null, forceRestart = true, protectTicks = 20L)
@@ -1143,12 +1155,19 @@ class CombatServiceImpl(
                     kotatsuTrapService?.checkAndSmashBySnowOni(mob)
                     tickSnowOniSkills(mob, state)
                     if (state.actionState != EnemyActionState.NORMAL) continue
+                    // 投げ終わるまではその場で投擲モーションを見せる（足が滑らず、途中で別の攻撃もしない）
+                    if (state.quickThrowFireTick != null) {
+                        holdEnemy(mob, state)
+                        continue
+                    }
                 }
             }
             advanceEnemy(mob, state, pathBudget, attackBase = type != EnemyType.BANDIT || currentStage != SeasonStage.SHIWASU)
             if (state.actionState == EnemyActionState.NORMAL) playLocomotion(mob, state)
         }
     }
+
+    private val DEATH_TICKS = 20L
 
     private fun playLocomotion(mob: Mob, state: EnemyRuntimeState) {
         if (state.oneShotAnimTicks > 0L) return
@@ -1162,11 +1181,19 @@ class CombatServiceImpl(
             state.navigation.isSteeringDirectly || mob.pathfinder.hasPath() -> EnemyTravel.MARCHING.animation
             else -> "idle"
         }
+        if (key == "idle") {
+            state.idleTicks += CombatBalance.AI_TICK_INTERVAL
+            if (state.moving && state.idleTicks < EnemyAnimationTiming.IDLE_SETTLE_TICKS) return
+        } else {
+            state.idleTicks = 0L
+        }
+        state.moving = key != "idle"
         playEnemyStateAnim(mob, state, key, loop = true)
     }
 
     private fun tickSnowOniSkills(mob: Mob, state: EnemyRuntimeState) {
-        if (state.quickThrowFireTick != null) return
+        // 投擲中と、着地・餅からの復帰の動作中は、次の技を始めない
+        if (state.quickThrowFireTick != null || combatTick < state.skillHoldUntilTick) return
         val region = hearthRegion
         val surfaceTarget = region.nearestSurfacePoint(mob.location).toLocation(mob.world)
         val canOpenMouth = state.mouthOpenCooldownTicks <= 0L
@@ -1198,7 +1225,12 @@ class CombatServiceImpl(
                     )
                 } else {
                     faceLocation(mob, targetLoc)
-                    playEnemyStateAnim(mob, state, "snowball_throw", loop = null, forceRestart = true, protectTicks = combatTuning.snowOniBoulderWindupTicks, speed = 1.6f)
+                    val speed = EnemyAnimationTiming.speedToFit(
+                        EnemyAnimationTiming.SNOWBALL_RELEASE_TICKS,
+                        EnemyAnimationTiming.SNOWBALL_RELEASE_TICKS,
+                        combatTuning.snowOniBoulderWindupTicks
+                    )
+                    playEnemyStateAnim(mob, state, "snowball_throw", loop = null, forceRestart = true, protectTicks = combatTuning.snowOniBoulderWindupTicks, speed = speed)
                     mob.world.playSound(mob.location, Sound.ENTITY_IRON_GOLEM_ATTACK, 0.9f, 0.65f)
                     state.quickThrowTargetLoc = targetLoc
                     state.quickThrowFireTick = combatTick + combatTuning.snowOniBoulderWindupTicks
@@ -1261,6 +1293,8 @@ class CombatServiceImpl(
     ) {
         holdEnemy(mob, state)
         state.pendingStrike = null
+        state.quickThrowFireTick = null
+        state.quickThrowTargetLoc = null
         state.actionState = EnemyActionState.MOUTH_OPEN
         state.stateRemainingTicks = durationTicks
         state.mouthOpenElapsedTicks = 0L
@@ -1345,6 +1379,7 @@ class CombatServiceImpl(
         val velocity = aimRaw.multiply(boulderSpeed / aimDist)
             .add(Vector(0.0, min(0.24, horizDist * (0.015 / boulderSpeed)), 0.0))
 
+        WeaponDebug.trace { "[Anim] t=$combatTick SNOW_ONI boulder-spawn" }
         boss.swingMainHand()
         boss.world.playSound(boss.location, Sound.ENTITY_IRON_GOLEM_ATTACK, 1.0f, 0.65f)
         boss.world.playSound(boss.location, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.9f, 0.55f)
@@ -1353,6 +1388,8 @@ class CombatServiceImpl(
             proj.shooter = boss
             proj.item = org.bukkit.inventory.ItemStack.of(Material.PACKED_ICE)
             proj.velocity = velocity
+            // 見た目は雪玉モデルだけにする（バニラの氷塊が重なって二重に見えないように）
+            proj.isVisibleByDefault = false
             proj.persistentDataContainer.set(
                 PdcKeys.SESSION_ID,
                 PersistentDataType.STRING,
@@ -1553,7 +1590,9 @@ class CombatServiceImpl(
         val forward = mob.location.apply { pitch = 0f }.direction
         state.pendingStrike = PendingStrike(move, target, forward, attackBase)
         state.clock.attack(move, combatTick)
-        playEnemyStateAnim(mob, state, move.animation, forceRestart = true, speed = move.animationSpeed)
+        val clipTicks = state.modelDef?.animation(move.animation)?.let { modelBridge.animationTicks(mob, it) }
+        val speed = EnemyAnimationTiming.speedToFit(clipTicks, move.modelDuration, move.duration)
+        playEnemyStateAnim(mob, state, move.animation, forceRestart = true, speed = speed)
         val boss = state.type == EnemyType.SNOW_ONI
         if (boss) {
             mob.world.playSound(mob.location, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.9f, 0.55f)
@@ -1836,6 +1875,8 @@ class CombatServiceImpl(
     }
 
     private fun tryStartSnowOniBigJump(mob: Mob, state: EnemyRuntimeState, here: Location): Boolean {
+        // 投げかけの雪玉は投げ終えてから跳ぶ（投擲モーションが途中で消えるのを防ぐ）
+        if (state.quickThrowFireTick != null) return false
         val terrainReady = state.jumpCooldownTicks <= 0L
         val assaultReady = state.assaultJumpCooldownTicks <= 0L
         if (!terrainReady && !assaultReady) return false
@@ -1960,6 +2001,7 @@ class CombatServiceImpl(
         state.navigation.replan()
 
         playEnemyStateAnim(mob, state, "jump_land", loop = null, forceRestart = true, protectTicks = 16L, speed = 1.6f)
+        state.skillHoldUntilTick = combatTick + state.oneShotAnimTicks
         world.playSound(center, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 1.0f, 0.40f)
         world.playSound(center, Sound.BLOCK_DEEPSLATE_BREAK, 1.0f, 0.50f)
         world.spawnParticle(Particle.CLOUD, center, 40, 2.8, 0.25, 2.8, 0.15)
@@ -2086,6 +2128,8 @@ class CombatServiceImpl(
     ) {
         holdEnemy(mob, state)
         state.pendingStrike = null
+        state.quickThrowFireTick = null
+        state.quickThrowTargetLoc = null
         state.pendingOniSkill = null
         state.pendingOniTargetLoc = null
         state.mouthOpenElapsedTicks = 0L
@@ -2781,7 +2825,10 @@ class CombatServiceImpl(
             entity.isInvisible = true
             entity.equipment?.clear()
             if (deadState?.modelDef != null) {
-                playEnemyStateAnim(entity, deadState, "defeat", loop = null, forceRestart = true)
+                // 元の生き物は 20tick で消えるので、その間に倒れきる速さにする
+                val clipTicks = deadState.modelDef?.animation("defeat")?.let { modelBridge.animationTicks(entity, it) }
+                val speed = EnemyAnimationTiming.speedToFit(clipTicks, DEATH_TICKS, DEATH_TICKS)
+                playEnemyStateAnim(entity, deadState, "defeat", loop = null, forceRestart = true, speed = speed)
             }
         }
         kotatsuTrapService?.onEnemyRemoved(entity.uniqueId)

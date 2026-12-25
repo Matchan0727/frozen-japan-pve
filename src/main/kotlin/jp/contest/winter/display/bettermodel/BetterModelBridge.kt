@@ -309,6 +309,12 @@ class BetterModelBridge(
         return runCatching { entry.tracker.stopAnimation(animationName) }.getOrDefault(false)
     }
 
+    override fun animationTicks(entity: Entity, animationName: String): Long? {
+        val entry = entityTrackers[entity.uniqueId] ?: return null
+        val animation = entry.tracker.renderer().animation(animationName).orElse(null) ?: return null
+        return kotlin.math.ceil(animation.length() * 20.0f - 0.001f).toLong()
+    }
+
     override fun getBoneWorldLocation(entity: Entity, boneName: String): Location? {
         val entry = entityTrackers[entity.uniqueId] ?: return null
         if (entry.tracker.isClosed) return null

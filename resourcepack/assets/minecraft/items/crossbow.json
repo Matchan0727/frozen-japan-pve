@@ -18,7 +18,7 @@
               ],
               "model": {
                 "type": "minecraft:model",
-                "model": "winter:item/mochi_launcher_3d"
+                "model": "winter:item/mochi_launcher_shouldered"
               }
             }
           ],

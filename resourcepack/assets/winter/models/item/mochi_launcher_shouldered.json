@@ -1,0 +1,39 @@
+{
+  "parent": "winter:item/mochi_launcher_3d",
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        5.73,
+        -17.19,
+        -0.0
+      ],
+      "translation": [
+        3.14,
+        0.54,
+        1.58
+      ],
+      "scale": [
+        0.72,
+        0.72,
+        0.72
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        5.73,
+        -17.19,
+        -0.0
+      ],
+      "translation": [
+        3.14,
+        0.54,
+        1.58
+      ],
+      "scale": [
+        0.72,
+        0.72,
+        0.72
+      ]
+    }
+  }
+}
