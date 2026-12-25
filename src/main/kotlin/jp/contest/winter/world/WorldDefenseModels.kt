@@ -93,6 +93,8 @@ class RepairQueueModel<TData>(
 ) {
     private val originalBlocks = linkedMapOf<BlockPos, TData>()
     private val brokenQueue = linkedSetOf<BlockPos>()
+    private var displayDirty = true
+    val brokenCount get() = brokenQueue.size
 
     var repairMaterialPool: Int = 0
         private set
@@ -105,6 +107,7 @@ class RepairQueueModel<TData>(
     }
 
     fun clearRegistrations() {
+        if (brokenQueue.isNotEmpty()) displayDirty = true
         originalBlocks.clear()
         brokenQueue.clear()
     }
@@ -120,7 +123,15 @@ class RepairQueueModel<TData>(
      */
     fun breakBlock(pos: BlockPos): TData? {
         val data = originalBlocks[pos] ?: return null
-        return if (brokenQueue.add(pos)) data else null
+        if (!brokenQueue.add(pos)) return null
+        displayDirty = true
+        return data
+    }
+
+    internal fun consumeDisplayDirty(): Boolean {
+        val dirty = displayDirty
+        displayDirty = false
+        return dirty
     }
 
     fun getBrokenBlocks(): Set<BlockPos> = brokenQueue.toSet()
@@ -130,6 +141,7 @@ class RepairQueueModel<TData>(
     fun addMaterial(amount: Int): Int {
         if (amount > 0) {
             repairMaterialPool += amount
+            displayDirty = true
         }
         return repairMaterialPool
     }
@@ -144,6 +156,7 @@ class RepairQueueModel<TData>(
         val pos = iterator.next()
         iterator.remove()
         repairMaterialPool -= cost
+        displayDirty = true
         val data = originalBlocks[pos] ?: return null
         return pos to data
     }
@@ -152,6 +165,7 @@ class RepairQueueModel<TData>(
      * 破損キューと資材プールをリセットし、復元すべき全ブロックのスナップショットを返す。
      */
     fun collectBrokenAndReset(): Map<BlockPos, TData> {
+        if (brokenQueue.isNotEmpty() || repairMaterialPool != 0) displayDirty = true
         val toRestore = linkedMapOf<BlockPos, TData>()
         for (pos in brokenQueue) {
             originalBlocks[pos]?.let { toRestore[pos] = it }
@@ -166,6 +180,7 @@ class RepairQueueModel<TData>(
      * ゲーム終了・/winter stop 時に「キュー未登録の破壊ブロック」も含めて完全復元する用途。
      */
     fun collectAllOriginalAndReset(): Map<BlockPos, TData> {
+        if (brokenQueue.isNotEmpty() || repairMaterialPool != 0) displayDirty = true
         val toRestore = originalBlocks.toMap()
         brokenQueue.clear()
         repairMaterialPool = 0

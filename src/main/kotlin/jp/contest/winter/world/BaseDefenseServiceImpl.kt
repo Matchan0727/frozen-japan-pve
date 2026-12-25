@@ -24,6 +24,7 @@ import org.bukkit.Material
 import org.bukkit.Particle
 import org.bukkit.Sound
 import org.bukkit.World
+import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
 import org.bukkit.block.data.Bisected
 import org.bukkit.block.data.type.Bed
@@ -55,7 +56,9 @@ class BaseDefenseServiceImpl(
 ) : BaseDefenseService, Listener {
 
     internal val rollback = WorldBlockRollbackService(
-        BlockRollbackJournal(plugin.dataFolder.toPath().resolve("block-rollback.wal"))
+        BlockRollbackJournal(plugin.dataFolder.toPath().resolve("block-rollback.wal")) { error ->
+            plugin.logger.log(java.util.logging.Level.SEVERE, "ブロック復元記録の書き込みに失敗しました", error)
+        }
     )
     private val config: GameConfig get() = configProvider()
 
@@ -312,9 +315,8 @@ class BaseDefenseServiceImpl(
         val now = System.currentTimeMillis()
         if (now - lastBarricadeToastMillis >= 5_000L) {
             lastBarricadeToastMillis = now
-            onBarricadeBroken?.invoke(repairQueue.getBrokenBlocks().size)
+            onBarricadeBroken?.invoke(repairQueue.brokenCount)
         }
-        updateRepairDepotDisplayIfDirty()
         return true
     }
 
@@ -326,57 +328,34 @@ class BaseDefenseServiceImpl(
         world: World,
         pos: BlockPos,
         trackInRepairQueue: Boolean,
-        silentEffect: Boolean = false
+        silentEffect: Boolean = false,
+        reserveBlocks: (Int) -> Boolean = { true }
     ): Boolean {
         val block = world.getBlockAt(pos.x, pos.y, pos.z)
         if (block.type.isAir) return false
         val originalData = block.blockData
-        val originalDataString = originalData.asString
-
-        if (trackInRepairQueue) {
-            if (!repairQueue.isRegistered(pos)) {
-                repairQueue.register(pos, originalDataString)
-            }
-            repairQueue.breakBlock(pos)
-        }
-
-        // 2ブロック構成のドア・ベッドは相方ブロックも先に記録・撤去して半欠けや未記録連鎖を防ぐ
-        when (originalData) {
+        // ドア・ベッドの相方と付着物を含めて、変更前に必要な予算を確保する。
+        val other = when (originalData) {
             is Bed -> {
-                val otherFace = if (originalData.part == Bed.Part.FOOT) originalData.facing else originalData.facing.oppositeFace
-                val other = block.getRelative(otherFace)
-                if (other.type == block.type) {
-                    if (trackInRepairQueue) {
-                        val otherPos = BlockPos(other.x, other.y, other.z)
-                        if (!repairQueue.isRegistered(otherPos)) {
-                            repairQueue.register(otherPos, other.blockData.asString)
-                        }
-                        repairQueue.breakBlock(otherPos)
-                    }
-                    rollback.recordBeforeChange(other)
-                    other.setType(Material.AIR, false)
-                }
+                val face = if (originalData.part == Bed.Part.FOOT) originalData.facing else originalData.facing.oppositeFace
+                block.getRelative(face).takeIf { it.type == block.type }
             }
             is Door -> {
-                val otherFace = if (originalData.half == Bisected.Half.TOP) BlockFace.DOWN else BlockFace.UP
-                val other = block.getRelative(otherFace)
-                if (other.type == block.type && (other.blockData as? Door)?.half != originalData.half) {
-                    if (trackInRepairQueue) {
-                        val otherPos = BlockPos(other.x, other.y, other.z)
-                        if (!repairQueue.isRegistered(otherPos)) {
-                            repairQueue.register(otherPos, other.blockData.asString)
-                        }
-                        repairQueue.breakBlock(otherPos)
-                    }
-                    rollback.recordBeforeChange(other)
-                    other.setType(Material.AIR, false)
+                val face = if (originalData.half == Bisected.Half.TOP) BlockFace.DOWN else BlockFace.UP
+                block.getRelative(face).takeIf {
+                    it.type == block.type && (it.blockData as? Door)?.half != originalData.half
                 }
             }
+            else -> null
         }
-
-        rollback.recordBeforeChange(block)
-        block.setType(Material.AIR, false)
-        clearDependentAttachments(world, pos, trackInRepairQueue = trackInRepairQueue, silentEffect = silentEffect)
+        val attachments = dependentAttachments(world, pos)
+        val affected = listOfNotNull(other, block) + attachments
+        if (!reserveBlocks(affected.size)) return false
+        affected.forEach(rollback::recordBeforeChange)
+        for (removed in affected) {
+            if (!silentEffect && removed in attachments && removed.type == Material.SNOW) playRemovedSnowEffect(removed)
+            removeRecordedBlock(removed, trackInRepairQueue)
+        }
 
         if (!silentEffect) {
             val center = pos.toLocation(world).add(0.5, 0.5, 0.5)
@@ -388,9 +367,8 @@ class BaseDefenseServiceImpl(
             val now = System.currentTimeMillis()
             if (now - lastBarricadeToastMillis >= 5_000L) {
                 lastBarricadeToastMillis = now
-                onBarricadeBroken?.invoke(repairQueue.getBrokenBlocks().size)
+                onBarricadeBroken?.invoke(repairQueue.brokenCount)
             }
-            updateRepairDepotDisplayIfDirty()
         }
         return true
     }
@@ -405,46 +383,41 @@ class BaseDefenseServiceImpl(
         trackInRepairQueue: Boolean,
         silentEffect: Boolean
     ) {
+        for (block in dependentAttachments(world, pos)) {
+            rollback.recordBeforeChange(block)
+            if (!silentEffect && block.type == Material.SNOW) playRemovedSnowEffect(block)
+            removeRecordedBlock(block, trackInRepairQueue)
+        }
+    }
+
+    private fun dependentAttachments(world: World, pos: BlockPos): List<Block> = buildList {
         val region = hearthRegion
         for (cy in (pos.y + 1)..(pos.y + 3)) {
-            if (cy >= world.maxHeight) break
-            if (region.containsBlock(pos.x, cy, pos.z)) break
+            if (cy >= world.maxHeight || region.containsBlock(pos.x, cy, pos.z)) break
             val above = world.getBlockAt(pos.x, cy, pos.z)
             if (!EnemyBlockBreakRules.isDependentSurfaceCover(above.type)) break
-            val isSnow = above.type == Material.SNOW
-            val abovePos = BlockPos(pos.x, cy, pos.z)
-            if (trackInRepairQueue) {
-                if (!repairQueue.isRegistered(abovePos)) {
-                    repairQueue.register(abovePos, above.blockData.asString)
-                }
-                repairQueue.breakBlock(abovePos)
-            }
-            rollback.recordBeforeChange(above)
-            above.setType(Material.AIR, false)
-            if (!silentEffect || isSnow) {
-                val fx = abovePos.toLocation(world).add(0.5, 0.25, 0.5)
-                if (isSnow) {
-                    world.spawnParticle(Particle.SNOWFLAKE, fx, 4, 0.25, 0.12, 0.25, 0.03)
-                }
-            }
+            add(above)
         }
-
         val belowY = pos.y - 1
         if (belowY >= world.minHeight && !region.containsBlock(pos.x, belowY, pos.z)) {
             val below = world.getBlockAt(pos.x, belowY, pos.z)
             val isHangingLantern = (below.blockData as? Lantern)?.isHanging == true
-            if (EnemyBlockBreakRules.isHangingUnderCover(below.type, isHangingLantern)) {
-                val belowPos = BlockPos(pos.x, belowY, pos.z)
-                if (trackInRepairQueue) {
-                    if (!repairQueue.isRegistered(belowPos)) {
-                        repairQueue.register(belowPos, below.blockData.asString)
-                    }
-                    repairQueue.breakBlock(belowPos)
-                }
-                rollback.recordBeforeChange(below)
-                below.setType(Material.AIR, false)
-            }
+            if (EnemyBlockBreakRules.isHangingUnderCover(below.type, isHangingLantern)) add(below)
         }
+    }
+
+    private fun playRemovedSnowEffect(block: Block) {
+        val fx = block.location.add(0.5, 0.25, 0.5)
+        block.world.spawnParticle(Particle.SNOWFLAKE, fx, 4, 0.25, 0.12, 0.25, 0.03)
+    }
+
+    private fun removeRecordedBlock(block: Block, trackInRepairQueue: Boolean) {
+        if (trackInRepairQueue) {
+            val pos = BlockPos(block.x, block.y, block.z)
+            if (!repairQueue.isRegistered(pos)) repairQueue.register(pos, block.blockData.asString)
+            repairQueue.breakBlock(pos)
+        }
+        block.setType(Material.AIR, false)
     }
 
     override fun markBlockBroken(pos: BlockPos): Boolean = breakBlock(pos)
@@ -480,7 +453,6 @@ class BaseDefenseServiceImpl(
     fun addRepairMaterial(amount: Int, contributor: UUID? = null): Int {
         val total = repairQueue.addMaterial(amount)
         stats?.deposit(amount, contributor)
-        updateRepairDepotDisplayIfDirty()
         return total
     }
 
@@ -503,7 +475,6 @@ class BaseDefenseServiceImpl(
                 world.playSound(center, Sound.BLOCK_ANVIL_USE, 0.4f, 1.35f)
             }
         }
-        updateRepairDepotDisplayIfDirty()
         return 1
     }
 
@@ -526,6 +497,7 @@ class BaseDefenseServiceImpl(
         }
         repairDepotEntityId = interaction.uniqueId
 
+        repairQueue.consumeDisplayDirty()
         val (comp, key) = buildRepairDepotComponent()
         val textDisplay = world.spawn(loc.clone().add(0.0, 1.95, 0.0), TextDisplay::class.java) { td ->
             td.text(comp)
@@ -551,6 +523,7 @@ class BaseDefenseServiceImpl(
             ?: repairDepotTextId?.let { Bukkit.getEntity(it) as? TextDisplay }
             ?: return
         repairDepotTextRef = td
+        if (!repairQueue.consumeDisplayDirty()) return
         val (comp, key) = buildRepairDepotComponent()
         if (key != lastRepairDepotKey) {
             lastRepairDepotKey = key
@@ -560,7 +533,7 @@ class BaseDefenseServiceImpl(
 
     private fun buildRepairDepotComponent(): Pair<Component, String> {
         val pool = repairQueue.repairMaterialPool
-        val broken = repairQueue.getBrokenBlocks().size
+        val broken = repairQueue.brokenCount
         val key = "$pool|$broken"
         val brokenColor = if (broken > 0) "<red>$broken</red>" else "<gray>0</gray>"
         val comp = Component.empty()
@@ -636,12 +609,11 @@ class BaseDefenseServiceImpl(
         val pos = BlockPos.from(event.block.location)
         if (!repairQueue.isRegistered(pos)) return
         repairQueue.breakBlock(pos)
-        updateRepairDepotDisplayIfDirty()
     }
 
     fun restoreAllDestructiblesAcrossWorlds(): Int {
         // 試合中は各ワールドの実際の初期状態を共通ロールバックで復元する。
-        if (rollback.active) {
+        if (rollback.active || rollback.pendingRecovery) {
             repairQueue.collectBrokenAndReset()
             repairQueue.clearRegistrations()
             return 0
@@ -683,6 +655,5 @@ class BaseDefenseServiceImpl(
         hearthUpgradeTracker.reset()
         val initialMaxHp = hearthUpgradeConfig.levelSpec(1).maxHp.coerceAtLeast(1.0)
         hearthModel.reset(initialMaxHp)
-        updateRepairDepotDisplayIfDirty()
     }
 }

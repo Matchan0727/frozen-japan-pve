@@ -770,6 +770,7 @@ class HearthVisualService(
 
     private fun tickLoop() {
         tickStep++
+        baseDefenseService.updateRepairDepotDisplayIfDirty()
         val session = sessionProvider()
         if (session.phase == GamePhase.ACTIVE) {
             baseDefenseService.tickHearthPassiveRegen(intervalSeconds = 0.5)

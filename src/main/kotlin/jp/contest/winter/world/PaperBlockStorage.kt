@@ -13,7 +13,6 @@ import java.util.UUID
 internal interface BlockStorage {
     fun loaded(id: UUID): Boolean
     fun restore(key: WorldBlock, snapshot: BlockSnapshot)
-    fun save(id: UUID)
 }
 
 /** ワールドへのアクセスは復旧中もすべてサーバーのメインスレッドに限定する。 */
@@ -49,6 +48,4 @@ internal class PaperBlockStorage : BlockStorage {
         if (block.blockData != data) block.setBlockData(data, false)
         check(block.blockData == data) { "ブロックの復元に失敗しました $key" }
     }
-
-    override fun save(id: UUID) = world(id).save(true)
 }

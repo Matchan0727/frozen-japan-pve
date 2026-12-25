@@ -104,10 +104,10 @@ object CombatBalance {
     const val SNOW_ONI_BOULDER_HEARTH_HIT_RADIUS: Double = 4.0
     const val SNOW_ONI_SUMMON_INITIAL_COOLDOWN_TICKS: Long = 100L
     const val SNOW_ONI_SUMMON_COOLDOWN_TICKS: Long = 150L
-    const val SNOW_ONI_CRUSH_INTERVAL_TICKS: Long = 2L
+    const val SNOW_ONI_CRUSH_INTERVAL_TICKS: Long = 6L
     const val SNOW_ONI_CRUSH_FORWARD_REACH: Double = 0.95
     const val SNOW_ONI_CRUSH_WIDTH_MARGIN: Double = 0.65
-    const val SNOW_ONI_CRUSH_MAX_BLOCKS_PER_STEP: Int = 28
+    const val SNOW_ONI_CRUSH_MAX_BLOCKS_PER_STEP: Int = 10
     const val SNOW_ONI_CRUSH_STALL_TICKS: Long = 10L
     const val SNOW_ONI_MAX_STEP_CLIMB_BLOCKS: Int = 2
     const val SNOW_ONI_JUMP_INITIAL_COOLDOWN_TICKS: Long = 30L
@@ -146,6 +146,17 @@ object CombatBalance {
     val KEY_MOCHI_AMMO_TYPE: NamespacedKey = NamespacedKey(PdcKeys.NAMESPACE, "winter_mochi_ammo_type")
     val KEY_ENEMY_DROP: NamespacedKey = NamespacedKey(PdcKeys.NAMESPACE, "winter_enemy_drop")
     val KEY_INTENTIONAL_BURN_UNTIL: NamespacedKey = NamespacedKey(PdcKeys.NAMESPACE, "winter_intentional_burn_until")
+}
+
+internal class SnowOniBreakBudget(configuredLimit: Int) {
+    var remaining: Int = configuredLimit.coerceIn(1, CombatBalance.SNOW_ONI_CRUSH_MAX_BLOCKS_PER_STEP)
+        private set
+
+    fun reserve(blocks: Int): Boolean {
+        if (blocks > remaining) return false
+        remaining -= blocks
+        return true
+    }
 }
 
 /**
@@ -316,7 +327,7 @@ data class CombatTuning(
                 snowOniMouthOpenDurationTicks = (s?.getLong("mouth-open-duration-ticks", d.snowOniMouthOpenDurationTicks)
                     ?: d.snowOniMouthOpenDurationTicks).coerceAtLeast(10L),
                 snowOniCrushIntervalTicks = (s?.getLong("crush-interval-ticks", d.snowOniCrushIntervalTicks)
-                    ?: d.snowOniCrushIntervalTicks).coerceAtLeast(2L),
+                    ?: d.snowOniCrushIntervalTicks).coerceIn(4L, 6L),
                 snowOniCrushForwardReach = (s?.getDouble("crush-forward-reach", d.snowOniCrushForwardReach)
                     ?: d.snowOniCrushForwardReach).coerceAtLeast(0.5),
                 snowOniCrushWidthMargin = (s?.getDouble("crush-width-margin", d.snowOniCrushWidthMargin)

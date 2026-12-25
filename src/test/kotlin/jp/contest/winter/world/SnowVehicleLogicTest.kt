@@ -194,9 +194,9 @@ class SnowVehicleLogicTest {
             override fun restore(key: WorldBlock, snapshot: BlockSnapshot) {
                 stored[key] = snapshot.data
             }
-            override fun save(id: UUID) = Unit
         }
         val rollback = WorldBlockRollbackService(BlockRollbackJournal(dir.resolve("plow.wal")), storage)
+        rollback.awaitRecovery()
         rollback.include(worldId)
 
         val snowBlock = fakeBlock(worldId, BlockPos(1, 65, 2), Material.SNOW, "minecraft:snow[layers=2]", stored)
@@ -213,7 +213,8 @@ class SnowVehicleLogicTest {
         assertFalse(SnowPlowLogic.tryPlowBlock(packedIce, rollback))
         assertEquals(Material.PACKED_ICE, packedIce.type)
 
-        rollback.finish()
+        rollback.finishAndRecover()
+        rollback.shutdown()
         assertEquals(1, stored.size)
         assertEquals("minecraft:snow[layers=2]", stored[WorldBlock(worldId, BlockPos(1, 65, 2))])
         assertFalse(WorldBlock(worldId, BlockPos(2, 65, 2)) in stored)

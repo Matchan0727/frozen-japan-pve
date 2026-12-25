@@ -50,10 +50,10 @@ snow-oni:
   mouth-open-interval-min-ticks: 320
   mouth-open-interval-max-ticks: 420
   mouth-open-duration-ticks: 40
-  crush-interval-ticks: 2
+  crush-interval-ticks: 6
   crush-forward-reach: 0.95
   crush-width-margin: 0.65
-  crush-max-blocks-per-step: 28
+  crush-max-blocks-per-step: 10
   crush-stall-ticks: 10
   max-step-climb-blocks: 2
   jump-cooldown-ticks: 80

@@ -446,28 +446,52 @@ class WinterPlugin : JavaPlugin() {
             snowControl.tick()
         }
 
+        var recoveryTask: org.bukkit.scheduler.BukkitTask? = null
+        var afterRecovery: (() -> Unit)? = null
         fun recoverWorldChanges(): Boolean {
             if (!rollback.pendingRecovery) return true
-            return try {
-                val count = rollback.recover()
-                logger.info("前回の試合のブロックを ${count} 件復元し、ワールドを保存しました。")
-                true
-            } catch (e: Exception) {
-                logger.log(java.util.logging.Level.SEVERE,
-                    "ブロック復旧を保留しました。block-rollback.wal を保持し、復旧まで試合開始を停止します。", e)
-                false
-            }
+            if (recoveryTask != null || disabling) return false
+            rollback.beginRecovery()
+            recoveryTask = server.scheduler.runTaskTimer(this, Runnable {
+                val count = try {
+                    rollback.tickRecovery()
+                } catch (e: Exception) {
+                    recoveryTask?.cancel()
+                    recoveryTask = null
+                    afterRecovery = null
+                    logger.log(java.util.logging.Level.SEVERE,
+                        "ブロック復旧を保留しました。block-rollback.wal を保持し、復旧まで試合開始を停止します。", e)
+                    return@Runnable
+                } ?: return@Runnable
+                recoveryTask?.cancel()
+                recoveryTask = null
+                if (count > 0) logger.info("ブロックを ${count} 件復元し、ワールドを保存しました。")
+                val resume = afterRecovery
+                afterRecovery = null
+                resume?.invoke()
+                if (sessionImpl.phase == jp.contest.winter.api.GamePhase.LOBBY) {
+                    mapStageService.getWorld(sessionImpl.currentStage)?.let {
+                        spawnAllBaseStations(it, sessionImpl.sessionId)
+                    }
+                }
+            }, 1L, 1L)
+            return false
         }
 
         fun finishWorldChanges() {
             snowControl.reset()
             harvest.clear()
-            runCatching { rollback.finish() }.onFailure {
-                logger.log(java.util.logging.Level.SEVERE, "試合終了時のブロック復元に失敗しました", it)
-            }
+            rollback.finish()
+            if (!disabling) recoverWorldChanges()
         }
 
         sessionImpl.recoverBeforeStart = ::recoverWorldChanges
+        sessionImpl.deferReplayUntilRecovered = { replay ->
+            if (recoverWorldChanges()) false else {
+                afterRecovery = replay
+                true
+            }
+        }
         sessionImpl.beforeSessionStart = {
             setupWandController.stopPreviews()
             val warnings = mapConfigManager.spawns.warnings(mapConfigManager.currentConfig.mapAnchors)
@@ -710,18 +734,18 @@ class WinterPlugin : JavaPlugin() {
     }
 
     override fun onDisable() {
-        if (!::serviceContainer.isInitialized) return
         disabling = true
         // 1. 他サービスがまだ有効なうちにセッションを停止（ロビー用ステーションの再生成は行わない）
         try {
-            if (::sessionImpl.isInitialized) sessionImpl.shutdownForDisable()
+            if (::serviceContainer.isInitialized && ::sessionImpl.isInitialized) sessionImpl.shutdownForDisable()
         } finally {
-            if (::baseDefenseImpl.isInitialized && baseDefenseImpl.rollback.active) {
-                runCatching { baseDefenseImpl.rollback.finish() }.onFailure {
-                    logger.log(java.util.logging.Level.SEVERE, "復元記録を保持して次回起動時に再試行します。", it)
+            if (::baseDefenseImpl.isInitialized) {
+                runCatching { baseDefenseImpl.rollback.shutdown() }.onFailure {
+                    logger.log(java.util.logging.Level.SEVERE, "ブロック復元記録のフラッシュに失敗しました", it)
                 }
             }
         }
+        if (!::serviceContainer.isInitialized) return
         // 2. 拡張サービスを停止
         if (::setupWandController.isInitialized) setupWandController.onDisable()
         if (::downedService.isInitialized) downedService.onDisable()

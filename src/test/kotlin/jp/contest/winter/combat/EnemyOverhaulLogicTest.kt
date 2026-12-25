@@ -13,6 +13,8 @@ import jp.contest.winter.world.BlockStorage
 import jp.contest.winter.world.HearthRegion
 import jp.contest.winter.world.WorldBlock
 import jp.contest.winter.world.WorldBlockRollbackService
+import jp.contest.winter.world.awaitRecovery
+import jp.contest.winter.world.finishAndRecover
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import org.bukkit.Material
@@ -34,6 +36,22 @@ import java.nio.charset.StandardCharsets
 import java.util.UUID
 
 class EnemyOverhaulLogicTest {
+    @Test
+    fun snowOniCrushCapsLegacyLimitAndCountsAttachedBlocksInTheSameBatch() {
+        val budget = SnowOniBreakBudget(28)
+        var physicallyRemoved = 0
+        for (groupSize in listOf(4, 3, 4, 2, 1, 1, 1)) {
+            if (budget.reserve(groupSize)) physicallyRemoved += groupSize
+        }
+        assertEquals(10, physicallyRemoved)
+        assertEquals(0, budget.remaining)
+        assertEquals(false, budget.reserve(1))
+
+        val configured = SnowOniBreakBudget(8)
+        assertEquals(true, configured.reserve(8))
+        assertEquals(false, configured.reserve(1))
+    }
+
 
     private val hearthRegion = HearthRegion.of(-1, 65, -1, 1, 66, 1)
     private val baseTownZone = BoundingBox3i.of(-20, 60, -20, 20, 90, 20)
@@ -172,9 +190,9 @@ class EnemyOverhaulLogicTest {
             override fun restore(key: WorldBlock, snapshot: BlockSnapshot) {
                 blocks[key] = Material.matchMaterial(snapshot.data) ?: Material.AIR
             }
-            override fun save(id: UUID) = Unit
         }
         val rollback = WorldBlockRollbackService(BlockRollbackJournal(tempDir.resolve("rollback.wal")), storage)
+        rollback.awaitRecovery()
         rollback.include(worldId)
 
         val callOrder = mutableListOf<String>()
@@ -221,7 +239,8 @@ class EnemyOverhaulLogicTest {
         assertTrue(callOrder.isEmpty())
 
         // ゲーム終了時に完全復元される
-        rollback.finish()
+        rollback.finishAndRecover()
+        rollback.shutdown()
         assertEquals(Material.OAK_PLANKS, blocks[key])
     }
 

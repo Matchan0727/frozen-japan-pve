@@ -5,6 +5,7 @@ import jp.contest.winter.api.BoundingBox3i
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.ZoneId
 import org.bukkit.Material
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -12,15 +13,36 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ThreadFactory
+import java.util.concurrent.TimeUnit.SECONDS
+import java.time.Duration
+
+internal fun WorldBlockRollbackService.awaitRecovery(afterTick: () -> Unit = {}): Int {
+    if (!pendingRecovery) return 0
+    beginRecovery()
+    val deadline = System.nanoTime() + SECONDS.toNanos(5)
+    while (System.nanoTime() < deadline) {
+        val count = tickRecovery()
+        afterTick()
+        if (count != null) return count
+        Thread.sleep(1)
+    }
+    error("ブロック復旧が時間内に完了しませんでした")
+}
+
+internal fun WorldBlockRollbackService.finishAndRecover() {
+    finish()
+    awaitRecovery()
+}
 
 class WorldBlockServiceTest {
     @TempDir lateinit var dir: Path
     private val file get() = dir.resolve("block-rollback.wal")
     private val blocks = mutableMapOf<WorldBlock, String>()
-    private val saved = mutableListOf<UUID>()
     private var unavailable: UUID? = null
-    private var failSave: UUID? = null
     private var failRestore: WorldBlock? = null
+    private val games = mutableListOf<WorldBlockRollbackService>()
     private val storage = object : BlockStorage {
         override fun loaded(id: UUID) = id != unavailable
         override fun restore(key: WorldBlock, snapshot: BlockSnapshot) {
@@ -28,51 +50,64 @@ class WorldBlockServiceTest {
             check(key != failRestore)
             blocks[key] = snapshot.data
         }
-        override fun save(id: UUID) {
-            check(Files.exists(file))
-            check(id != failSave)
-            saved.add(id)
-        }
     }
 
-    private fun service() = WorldBlockRollbackService(BlockRollbackJournal(file), storage)
+    private fun service() = WorldBlockRollbackService(BlockRollbackJournal(file), storage).also(games::add)
+
+    @AfterEach
+    fun closeJournals() = games.forEach { it.shutdown() }
 
     private val key = WorldBlock(UUID.randomUUID(), BlockPos(-3, 65, 4))
+
+    @Test
+    fun successiveBreaksLeaveOneRepairDepotDisplayUpdateForTheSharedTick() {
+        val queue = RepairQueueModel<String>()
+        queue.consumeDisplayDirty()
+        val positions = List(10) { BlockPos(it, 65, 4) }
+        val renderedCounts = mutableListOf<Int>()
+        fun displayTick() {
+            if (queue.consumeDisplayDirty()) renderedCounts.add(queue.brokenCount)
+        }
+        positions.forEach {
+            queue.register(it, "stone")
+            queue.breakBlock(it)
+        }
+        assertTrue(renderedCounts.isEmpty())
+        displayTick()
+        displayTick()
+        assertEquals(listOf(10), renderedCounts)
+    }
 
     @Test
     fun restartRestoresFourWorldsEvenIfRecoveryItselfIsInterrupted() {
         val keys = List(4) { key.copy(world = UUID.randomUUID()) }
         val journal = BlockRollbackJournal(file)
         val game = WorldBlockRollbackService(journal, storage)
+        assertEquals(0, game.awaitRecovery())
         keys.forEachIndexed { index, at ->
             game.include(at.world)
             game.remember(at) { BlockSnapshot("original$index") }
             game.remember(at) { error("同一座標は再記録しない") }
             blocks[at] = "air"
         }
-        // finish を呼ばずプロセス終了を模擬。
+        // ワールド復元前にプラグインが停止した状態を模擬する。
         journal.close()
         unavailable = keys.last().world
         val restart = service()
-        assertThrows(IllegalStateException::class.java) { restart.recover() }
+        assertThrows(IllegalStateException::class.java) { restart.awaitRecovery() }
         assertThrows(IllegalStateException::class.java) { restart.include(key.world) }
         assertTrue(restart.pendingRecovery)
         unavailable = null
         failRestore = keys[1]
-        assertThrows(IllegalStateException::class.java) { restart.recover() }
+        assertThrows(IllegalStateException::class.java) { restart.awaitRecovery() }
         assertEquals("original0", blocks[keys.first()])
         assertEquals("air", blocks[keys[1]])
         failRestore = null
-        failSave = keys.last().world
-        assertThrows(IllegalStateException::class.java) { service().recover() }
         assertTrue(Files.exists(file))
-        failSave = null
-        saved.clear()
-        assertEquals(4, service().recover())
-        assertEquals(keys.map { it.world }, saved)
+        assertEquals(4, restart.awaitRecovery())
         keys.forEachIndexed { index, at -> assertEquals("original$index", blocks[at]) }
         assertFalse(Files.exists(file))
-        assertEquals(0, service().recover())
+        assertEquals(0, restart.awaitRecovery())
     }
 
     @Test
@@ -84,8 +119,10 @@ class WorldBlockServiceTest {
             it.append(key.copy(pos = BlockPos(1, 2, 3)), BlockSnapshot("minecraft:stone"))
         }
         Files.newByteChannel(file, StandardOpenOption.WRITE).use { it.truncate(it.size() - 2) }
-        assertArrayEquals(tile, journal.read().getValue(key).tile)
-        assertEquals(1, service().recover())
+        BlockRollbackJournal(file).use {
+            assertArrayEquals(tile, it.prepareRecovery().get(5, SECONDS).blocks.getValue(key).tile)
+        }
+        assertEquals(1, service().awaitRecovery())
         assertEquals("minecraft:chest[facing=north]", blocks[key])
     }
 
@@ -95,51 +132,112 @@ class WorldBlockServiceTest {
         val bytes = Files.readAllBytes(file)
         bytes[bytes.lastIndex] = 0
         Files.write(file, bytes)
-        assertThrows(IllegalStateException::class.java) { service().recover() }
+        assertThrows(IllegalStateException::class.java) { service().awaitRecovery() }
         assertArrayEquals(bytes, Files.readAllBytes(file))
-        assertTrue(saved.isEmpty())
+        assertTrue(blocks.isEmpty())
     }
 
     @Test
-    fun failedJournalWriteDoesNotChangeBlockGrantRewardOrReserveRespawn() {
-        val journal = BlockRollbackJournal(dir.resolve("missing/rollback.wal"))
+    fun failedAsyncWriteRetainsAcceptedEntryAndRejectsNewEntriesUntilRetry() {
+        val path = dir.resolve("missing/rollback.wal")
+        val failed = CountDownLatch(1)
+        val journal = BlockRollbackJournal(path) { failed.countDown() }
         val game = WorldBlockRollbackService(journal, storage)
+        game.awaitRecovery()
         val harvest = HarvestableBlockService(listOf(HarvestableBlockRule.logs()))
         game.include(key.world)
+        game.remember(key) { BlockSnapshot("minecraft:oak_log[axis=x]") }
+        assertTrue(failed.await(5, SECONDS))
+        val other = key.copy(pos = BlockPos(2, 65, 4))
         var block = Material.OAK_LOG
-        assertThrows(java.io.IOException::class.java) {
-            harvest.harvest(key, block, {}, {
-                game.remember(key) { BlockSnapshot("minecraft:oak_log[axis=x]") }
+        assertThrows(IllegalStateException::class.java) {
+            harvest.harvest(other, block, {}, {
+                game.remember(other) { BlockSnapshot("minecraft:oak_log[axis=x]") }
                 block = it
             }, { _, _ -> error("保存失敗時に薪を付与しない") })
         }
         assertEquals(Material.OAK_LOG, block)
-        assertFalse(harvest.waiting(key))
-        Files.createDirectory(dir.resolve("missing"))
-        game.remember(key) { BlockSnapshot("minecraft:oak_log[axis=x]") }
+        assertFalse(harvest.waiting(other))
+        Files.createDirectory(path.parent)
         journal.close()
-        assertEquals("minecraft:oak_log[axis=x]", journal.read().getValue(key).data)
+        BlockRollbackJournal(path).use {
+            val records = it.prepareRecovery().get(5, SECONDS).blocks
+            assertEquals(setOf(key), records.keys)
+            assertEquals("minecraft:oak_log[axis=x]", records.getValue(key).data)
+        }
     }
 
     @Test
-    fun cleanFinishWaitsForSaveAndCanRetryAfterFailure() {
+    fun enqueueDoesNotWaitForWriterAndFlushAndClosePersistEveryEntry() {
+        val writerReady = CountDownLatch(1)
+        val allowWrite = CountDownLatch(1)
+        val factory = ThreadFactory { task ->
+            Thread {
+                writerReady.countDown()
+                allowWrite.await()
+                task.run()
+            }.apply { isDaemon = true }
+        }
+        val journal = BlockRollbackJournal(file, factory)
+        val count = 3000
+        val keys = List(count) { key.copy(pos = BlockPos(it, 65, 4)) }
+        try {
+            assertTrue(writerReady.await(5, SECONDS))
+            assertTimeoutPreemptively(Duration.ofSeconds(2)) {
+                keys.forEachIndexed { index, at -> journal.append(at, BlockSnapshot("original$index")) }
+            }
+            assertFalse(Files.exists(file))
+            val flush = journal.prepareRecovery()
+            assertFalse(flush.isDone)
+            allowWrite.countDown()
+            assertEquals(count, flush.get(5, SECONDS).blocks.size)
+        } finally {
+            allowWrite.countDown()
+            journal.close()
+        }
+        BlockRollbackJournal(file).use {
+            val records = it.prepareRecovery().get(5, SECONDS).blocks
+            assertEquals(count, records.size)
+            keys.forEachIndexed { index, at -> assertEquals("original$index", records.getValue(at).data) }
+        }
+    }
+
+    @Test
+    fun recoveryAppliesAtMostTwoHundredBlocksPerTickAndDeletesJournalAfterLastBatch() {
         val game = service()
+        game.awaitRecovery()
+        game.include(key.world)
+        repeat(451) { index -> game.remember(key.copy(pos = BlockPos(index, 65, 4))) { BlockSnapshot("stone") } }
+        game.finish()
+        val batchSizes = mutableListOf<Int>()
+        var previousSize = 0
+        assertEquals(451, game.awaitRecovery {
+            if (blocks.size != previousSize) batchSizes.add(blocks.size - previousSize)
+            previousSize = blocks.size
+            if (blocks.size in 1 until 451) assertTrue(Files.exists(file))
+        })
+        assertEquals(listOf(200, 200, 51), batchSizes)
+        assertFalse(Files.exists(file))
+    }
+
+    @Test
+    fun consecutiveRecoveriesCanRecordTheSameBlockAgain() {
+        val game = service()
+        game.awaitRecovery()
         game.include(key.world)
         game.remember(key) { BlockSnapshot("minecraft:oak_log[axis=z]") }
-        failSave = key.world
-        assertThrows(IllegalStateException::class.java) { game.finish() }
-        assertTrue(game.pendingRecovery)
-        failSave = null
-        assertEquals(1, game.recover())
+        game.finishAndRecover()
+        assertEquals("minecraft:oak_log[axis=z]", blocks[key])
         game.include(key.world)
         game.remember(key) { BlockSnapshot("minecraft:stone") }
-        game.finish()
+        game.finishAndRecover()
         assertEquals("minecraft:stone", blocks[key])
     }
 
     @Test
     fun firstChangeSurvivesBlackoutAndRepeatedWrites() {
         val rollback = service()
+        rollback.awaitRecovery()
         val other = key.copy(world = UUID.randomUUID())
         blocks.putAll(mapOf(key to "oak_log[axis=x]", other to "snow[layers=3]"))
         var captures = 0
@@ -160,12 +258,12 @@ class WorldBlockServiceTest {
         write(other, "stone")
         assertEquals(2, captures)
         assertEquals("air", blocks[key])
-        rollback.finish()
+        rollback.finishAndRecover()
         assertTrue(rollback.playerPlacedBlocks.isEmpty())
         assertEquals("oak_log[axis=x]", blocks[key])
         assertEquals("snow[layers=3]", blocks[other])
         blocks[key] = "new"
-        rollback.finish()
+        rollback.finishAndRecover()
         assertEquals("new", blocks[key])
     }
 
@@ -207,13 +305,14 @@ class WorldBlockServiceTest {
     @Test
     fun unzonedBreakIsAllowedAndRestoredAtGameEnd() {
         val rollback = service()
+        rollback.awaitRecovery()
         rollback.include(key.world)
         blocks[key] = "stone"
         assertTrue(WorldBlockRules.canBreak(emptyMap(), key.pos, placed = false, locked = false))
         rollback.remember(key) { BlockSnapshot(blocks.getValue(key)) }
         blocks[key] = "air"
         assertEquals("air", blocks[key])
-        rollback.finish()
+        rollback.finishAndRecover()
         assertEquals("stone", blocks[key])
         assertFalse(Files.exists(file))
     }
@@ -270,9 +369,10 @@ class WorldBlockServiceTest {
     fun batchedSnowAndSnowyGrassAreRestoredAfterRestart() {
         val ground = key.copy(pos = key.pos.copy(y = key.pos.y - 1))
         BlockRollbackJournal(file).use {
-            it.appendAll(mapOf(key to BlockSnapshot("snow[layers=3]"), ground to BlockSnapshot("grass_block[snowy=true]")))
+            it.append(key, BlockSnapshot("snow[layers=3]"))
+            it.append(ground, BlockSnapshot("grass_block[snowy=true]"))
         }
-        assertEquals(2, service().recover())
+        assertEquals(2, service().awaitRecovery())
         assertEquals("snow[layers=3]", blocks[key])
         assertEquals("grass_block[snowy=true]", blocks[ground])
     }

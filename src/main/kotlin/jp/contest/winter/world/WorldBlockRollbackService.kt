@@ -9,6 +9,8 @@ import org.bukkit.block.Block
 import org.bukkit.block.BlockState
 import org.bukkit.block.TileState
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
 
 internal data class WorldBlock(val world: UUID, val pos: BlockPos) {
     constructor(block: Block) : this(block.world.uid, BlockPos(block.x, block.y, block.z))
@@ -24,12 +26,18 @@ class WorldBlockRollbackService internal constructor(
     internal val playerPlacedBlocks = mutableSetOf<WorldBlock>()
     private val worlds = mutableSetOf<UUID>()
     internal val active get() = worlds.isNotEmpty()
-    internal var pendingRecovery = journal.pending
+    internal var pendingRecovery = true
         private set
-    private var restoring = false
+    private var recovery: Recovery? = null
+
+    private class Recovery(val loading: CompletableFuture<RecoveryRecords>) {
+        var blocks: Iterator<Map.Entry<WorldBlock, BlockSnapshot>>? = null
+        var count = 0
+        var deletion: CompletableFuture<Unit>? = null
+    }
 
     internal fun include(world: UUID) {
-        check(!pendingRecovery && !restoring && (active || !journal.pending)) { "未復旧のブロック記録が残っています" }
+        check(!pendingRecovery) { "未復旧のブロック記録が残っています" }
         worlds.add(world)
     }
 
@@ -42,16 +50,12 @@ class WorldBlockRollbackService internal constructor(
         recorded.add(key)
     }
 
-    /** 除雪前に雪層と地面をまとめて同期し、雪の量に比例したディスク同期待ちを避ける。 */
+    /** 除雪前に雪層と地面を記録する。 */
     internal fun recordSnowSurface(blocks: Collection<Block>) {
-        val batch = linkedMapOf<WorldBlock, BlockSnapshot>()
         for (block in blocks) {
             check(tracks(block))
-            val key = WorldBlock(block)
-            if (key !in recorded) batch[key] = BlockSnapshot(block.blockData.asString)
+            remember(WorldBlock(block)) { BlockSnapshot(block.blockData.asString) }
         }
-        journal.appendAll(batch)
-        recorded.addAll(batch.keys)
     }
 
     fun record(block: Block, replaced: BlockState? = null) {
@@ -75,52 +79,66 @@ class WorldBlockRollbackService internal constructor(
     fun recordBeforeChange(block: Block) = beforeReplace(block)
 
     internal fun finish() {
-        pendingRecovery = journal.pending
+        if (!active) return
+        pendingRecovery = true
         worlds.clear()
         playerPlacedBlocks.clear()
         recorded.clear()
-        try {
-            journal.close()
-            recover()
-        } finally {
-            liveTiles.clear()
-        }
     }
 
-    /** 復旧途中で停止した場合も、同じ初期状態を全件再適用できる。 */
-    internal fun recover(): Int {
-        check(!active && !restoring)
-        pendingRecovery = journal.pending
-        if (!pendingRecovery) return 0
-        restoring = true
+    internal fun beginRecovery() {
+        check(!active)
+        if (pendingRecovery && recovery == null) recovery = Recovery(journal.prepareRecovery())
+    }
+
+    /** 1 tick に最大 200 ブロックを復元する。チャンクの保存は Paper の自動保存に任せる。 */
+    internal fun tickRecovery(): Int? {
+        val work = recovery ?: return null
         try {
-            val records = journal.read()
-            val targets = records.keys.mapTo(linkedSetOf()) { it.world }
-            val missing = targets.filterNot(storage::loaded)
-            check(missing.isEmpty()) { "復元対象のワールドが未ロードです $missing" }
-            val failures = mutableListOf<Exception>()
-            for ((key, snapshot) in records) {
-                try {
+            val deletion = work.deletion
+            if (deletion != null) {
+                if (!deletion.isDone) return null
+                deletion.join()
+                return completeRecovery(work.count)
+            }
+            if (work.blocks == null) {
+                if (!work.loading.isDone) return null
+                val records = work.loading.join()
+                if (!records.exists) return completeRecovery(0)
+                val missing = records.worlds.filterNot(storage::loaded)
+                check(missing.isEmpty()) { "復元対象のワールドが未ロードです $missing" }
+                work.blocks = records.blocks.iterator()
+                work.count = records.blocks.size
+            }
+            val blocks = checkNotNull(work.blocks)
+            if (blocks.hasNext()) {
+                repeat(200) {
+                    if (!blocks.hasNext()) return null
+                    val (key, snapshot) = blocks.next()
                     val live = liveTiles[key]
                     if (live == null) storage.restore(key, snapshot)
                     else check(live.update(true, false)) { "ブロックエンティティ復元失敗 $key" }
-                } catch (e: Exception) {
-                    failures.add(IllegalStateException("ブロック復元失敗 $key", e))
                 }
+                return null
             }
-            if (failures.isNotEmpty()) {
-                val error = IllegalStateException("ブロックを ${failures.size} 件復元できませんでした")
-                failures.forEach(error::addSuppressed)
-                throw error
-            }
-            // チャンクの保存完了までは、全ワールド分の記録を残す。
-            targets.forEach(storage::save)
-            journal.complete()
-            pendingRecovery = false
-            return records.size
-        } finally {
-            restoring = false
+            work.deletion = journal.complete()
+            return null
+        } catch (e: Exception) {
+            recovery = null
+            throw if (e is CompletionException) e.cause ?: e else e
         }
+    }
+
+    private fun completeRecovery(count: Int): Int {
+        liveTiles.clear()
+        recovery = null
+        pendingRecovery = false
+        return count
+    }
+
+    internal fun shutdown() {
+        finish()
+        journal.close()
     }
 }
 

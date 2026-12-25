@@ -56,6 +56,7 @@ class SessionServiceImpl(
     var sleepController: SleepController? = null
     var downedIdsProvider: () -> Set<UUID> = { emptySet() }
     internal var recoverBeforeStart: (() -> Boolean)? = null
+    internal var deferReplayUntilRecovered: ((() -> Unit) -> Boolean)? = null
     var beforeSessionStart: (() -> Unit)? = null
     internal var onWorldTick: ((Long) -> Unit)? = null
     var onSessionStarted: ((World, String) -> Unit)? = null
@@ -333,9 +334,15 @@ class SessionServiceImpl(
         resultLifecycle.runAction(result.sessionId, sessionId.takeIf { isCurrentResult(result) }) {
             stopSession()
             if (replay) {
-                selectPreset(result.preset)
-                if (result.preset == TimePreset.CUSTOM) applyCustomSettings(result.presetEntry)
-                startSessionWithEntry(result.presetEntry)
+                val lobbySession = sessionId
+                fun restart(): Boolean {
+                    selectPreset(result.preset)
+                    if (result.preset == TimePreset.CUSTOM) applyCustomSettings(result.presetEntry)
+                    return startSessionWithEntry(result.presetEntry)
+                }
+                deferReplayUntilRecovered?.invoke {
+                    if (phase == GamePhase.LOBBY && sessionId == lobbySession) restart()
+                } == true || restart()
             } else {
                 true
             }
