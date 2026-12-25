@@ -8,7 +8,10 @@ import jp.contest.winter.api.SeasonStage
 import jp.contest.winter.api.StationAnchor
 import jp.contest.winter.api.StationType
 import jp.contest.winter.api.ZoneId
+import jp.contest.winter.api.BlockPos
+import jp.contest.winter.world.HearthRegion
 import org.bukkit.Bukkit
+import java.util.UUID
 import org.bukkit.World
 import org.bukkit.configuration.InvalidConfigurationException
 import org.bukkit.configuration.file.YamlConfiguration
@@ -31,6 +34,9 @@ class MapConfigManager(private val plugin: JavaPlugin) {
     var currentConfig: GameConfig = GameConfig.load(plugin)
         private set
 
+    var spawns = SpawnPoints.read(YamlConfiguration.loadConfiguration(anchorsFile()))
+        private set
+
     var dashboardAnchor: AnchorPoint? = null
         private set
 
@@ -40,12 +46,23 @@ class MapConfigManager(private val plugin: JavaPlugin) {
     var mochiUsuAnchor: AnchorPoint? = null
         private set
 
+    var explicitHearthRegion: HearthRegion? = null
+        private set
+
+    val hearthRegion: HearthRegion
+        get() = explicitHearthRegion ?: HearthRegion.defaultFromCenter(currentConfig.mapAnchors.hearth)
+
+    private val hearthPos1Map = mutableMapOf<UUID, BlockPos>()
+    private val hearthPos2Map = mutableMapOf<UUID, BlockPos>()
+    private val pendingOversizeHearth = mutableMapOf<UUID, Pair<HearthRegion, Long>>()
+
     var namedDestructibles: MutableList<NamedDestructibleRegion> = mutableListOf()
         private set
 
     var forceLoadChunkRadius: Int = 2
         private set
 
+    var onSpawnsChanged: (() -> Unit)? = null
     var onConfigChanged: ((World?) -> Unit)? = null
     var onGateNegotiationChanged: ((Boolean) -> Unit)? = null
     var gateNegotiationEnabled: Boolean =
@@ -67,6 +84,7 @@ class MapConfigManager(private val plugin: JavaPlugin) {
             dashboardAnchor = MapConfigCodec.readDashboardAnchor(yaml)
             garageAnchor = MapConfigCodec.readGarageAnchor(yaml)
             mochiUsuAnchor = MapConfigCodec.readMochiUsuAnchor(yaml)
+            explicitHearthRegion = MapConfigCodec.readHearthRegion(yaml)
             forceLoadChunkRadius = yaml.getInt("force-load-chunk-radius", 2).coerceIn(0, 6)
         }
         val df = destructiblesFile()
@@ -97,8 +115,10 @@ class MapConfigManager(private val plugin: JavaPlugin) {
             dashboardAnchor,
             forceLoadChunkRadius,
             garageAnchor,
-            mochiUsuAnchor
+            mochiUsuAnchor,
+            explicitHearthRegion
         )
+        spawns.save(yaml)
         yaml.save(file)
     }
 
@@ -178,6 +198,55 @@ class MapConfigManager(private val plugin: JavaPlugin) {
         onConfigChanged?.invoke(world)
     }
 
+    fun setHearthRegion(region: HearthRegion, world: World?) {
+        explicitHearthRegion = region
+        val bottomCenter = region.bottomCenter()
+        updateAnchors(world) { it.copy(hearth = bottomCenter) }
+    }
+
+    fun clearHearthRegion(world: World?) {
+        explicitHearthRegion = null
+        saveAnchors()
+        onConfigChanged?.invoke(world)
+    }
+
+    fun setHearthPos1(playerId: UUID, pos: BlockPos) {
+        hearthPos1Map[playerId] = pos
+    }
+
+    fun setHearthPos2(playerId: UUID, pos: BlockPos) {
+        hearthPos2Map[playerId] = pos
+    }
+
+    fun getHearthManualSelection(playerId: UUID): HearthRegion? {
+        val p1 = hearthPos1Map[playerId] ?: return null
+        val p2 = hearthPos2Map[playerId] ?: return null
+        return HearthRegion.of(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z)
+    }
+
+    fun clearHearthManualSelection(playerId: UUID) {
+        hearthPos1Map.remove(playerId)
+        hearthPos2Map.remove(playerId)
+    }
+
+    fun markPendingOversizeHearth(playerId: UUID, region: HearthRegion) {
+        pendingOversizeHearth[playerId] = region to (System.currentTimeMillis() + 30_000L)
+    }
+
+    fun consumePendingOversizeHearth(playerId: UUID, candidate: HearthRegion? = null): HearthRegion? {
+        val entry = pendingOversizeHearth[playerId] ?: return null
+        val (region, expiresAt) = entry
+        if (System.currentTimeMillis() > expiresAt) {
+            pendingOversizeHearth.remove(playerId)
+            return null
+        }
+        if (candidate != null && candidate != region) {
+            return null
+        }
+        pendingOversizeHearth.remove(playerId)
+        return region
+    }
+
     fun setThermometer(anchor: AnchorPoint, world: World) =
         updateAnchors(world) { anchors ->
             val list = anchors.gateThermometers.toMutableList()
@@ -200,42 +269,33 @@ class MapConfigManager(private val plugin: JavaPlugin) {
     fun addFuton(anchor: AnchorPoint, world: World) =
         updateAnchors(world) { anchors ->
             val list = anchors.futons.toMutableList()
-            val nextId = "futon_${list.size + 1}"
+            val nextId = generateSequence(1) { it + 1 }.map { "futon_$it" }.first { id -> list.none { it.id == id } }
             list.add(StationAnchor(nextId, StationType.FUTON, anchor))
             anchors.copy(futons = list)
         }
 
-    fun addBanditSpawn(anchor: AnchorPoint) =
-        updateAnchors(null) { anchors ->
-            val spawns = anchors.enemySpawns
-            val filteredCity = spawns.cityBandits.filterNot {
-                jp.contest.winter.combat.CombatLogic.isUntouchedTemplateEnemyAnchor(it, anchors.hearth)
-            }
-            val filteredRaid = spawns.raidBandits.filterNot {
-                jp.contest.winter.combat.CombatLogic.isUntouchedTemplateEnemyAnchor(it, anchors.hearth)
-            }
-            anchors.copy(
-                enemySpawns = spawns.copy(
-                    cityBandits = filteredCity + anchor,
-                    raidBandits = filteredRaid + anchor
-                )
-            )
-        }
+    fun points(kind: PointKind) = spawns.points(kind, currentConfig.mapAnchors)
 
-    fun addOniSpawn(anchor: AnchorPoint) =
-        updateAnchors(null) { anchors ->
-            val spawns = anchors.enemySpawns
-            anchors.copy(
-                enemySpawns = spawns.copy(
-                    snowOniBoss = anchor,
-                    oniMinions = if (spawns.oniMinions.isEmpty()) {
-                        listOf(anchor.copy(x = anchor.x + 3.0), anchor.copy(x = anchor.x - 3.0))
-                    } else {
-                        spawns.oniMinions
-                    }
-                )
-            )
+    fun addSpawn(kind: PointKind, anchor: AnchorPoint) {
+        saveSpawns(spawns.replace(kind, points(kind) + anchor))
+    }
+
+    private fun saveSpawns(next: SpawnPoints) {
+        val file = anchorsFile()
+        val yaml = YamlConfiguration.loadConfiguration(file)
+        next.save(yaml)
+        yaml.save(file)
+        spawns = next
+        onSpawnsChanged?.invoke()
+    }
+
+    fun removePoints(kind: PointKind, index: Int?, world: World) {
+        if (kind == PointKind.FUTON) {
+            updateAnchors(world) { it.copy(futons = it.futons.removePoint(index)) }
+        } else {
+            saveSpawns(spawns.replace(kind, points(kind).removePoint(index)))
         }
+    }
 
     fun setZone(zoneId: ZoneId, box: BoundingBox3i) =
         updateAnchors(null) { anchors ->
@@ -276,8 +336,10 @@ class MapConfigManager(private val plugin: JavaPlugin) {
             anchors.copy(worlds = map)
         }
 
-    fun validate(): SetupValidationReport =
-        MapConfigCodec.validateSetup(currentConfig.mapAnchors) { worldName ->
+    fun validate(): SetupValidationReport {
+        val report = MapConfigCodec.validateSetup(currentConfig.mapAnchors) { worldName ->
             Bukkit.getWorld(worldName) != null
         }
+        return report.copy(warnings = report.warnings + spawns.warnings(currentConfig.mapAnchors, hearthRegion))
+    }
 }

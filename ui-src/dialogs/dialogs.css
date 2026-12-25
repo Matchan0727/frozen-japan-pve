@@ -1,32 +1,44 @@
+body{border:1px solid #bcb6a4}
+header{top:8px}
+aside,article{left:8px;top:26px;width:120px;height:90px;padding:5px;text-align:center;background:var(--paper);border-radius:5px}
+article{display:grid;place-items:center}
+nav{display:flex}
+section,main{display:grid;left:137px;top:26px;gap:0 3px;grid-template-columns:repeat(3,49px)}
+section button{width:49px;height:27px;font-size:6px;line-height:7px}
+section img{image-rendering:pixelated;display:block;margin:auto;width:17px;height:17px}
+main{grid-template-columns:153px;gap:9px}
+main button{width:153px}
 header{left:12px;right:12px;text-align:center;letter-spacing:2px;border-bottom:1px solid #b68d48;line-height:14px}
 .cards,.actions,.tiles{position:absolute;display:flex;left:11px;top:26px;gap:3px}
 .cards button{width:90px;height:45px;font-size:10px;line-height:15px}
-#gallery .cards button:nth-child(2){background:linear-gradient(#884536,#692922)}
+#gallery .cards button:nth-child(2){background:var(--pine);color:white}
 .actions{top:116px}
 .actions button{width:90px}
 .actions button:first-child:last-child,.wide{width:276px}
 .actions button:first-child:nth-last-child(2),.actions button:nth-child(2):last-child{width:136px}
-.strip{position:absolute;inset:77px 11px 33px;background:#0f1c2f;border:1px solid #987641;border-radius:3px}
+.strip{position:absolute;inset:77px 11px 33px;background:#eeefe4;border-block:.5px solid var(--line)}
 aside img{width:66px;height:62px;image-rendering:auto}
 article strong,article small{white-space:pre-line;line-height:10px}
-#negotiate main{top:71px;font-size:7px;color:white}
-#frozen_sos aside{height:108px;text-align:left;line-height:18px;padding:4px 10px;background:radial-gradient(ellipse at top right,#306186,#0c1b33)}
+#negotiate main{top:71px;font-size:7px;color:var(--ink)}
+#frozen_sos aside{height:108px;text-align:left;line-height:18px;padding:4px 10px;background:radial-gradient(ellipse at top right,#e4f5ff,#b4e1fa)}
 #frozen_sos main{top:26px}
 #frozen_sos main button:last-child{height:27px}
 .tiles{top:44px;display:grid;grid-template-columns:repeat(2,136px);gap:0 4px}
-.tiles div{height:18px;border:1px solid #816741;background:#0e1b30;border-radius:3px;color:#ecc678;line-height:16px;padding-left:3px}
+.tiles div{height:18px;border:1px solid #816741;background:#def3ff;border-radius:3px;color:#3b6d94;line-height:16px;padding-left:3px}
 #vehicle_cargo .actions button{width:66px;font-size:7px}
 #vehicle_cargo nav{top:26px;left:244px;gap:2px}
 #vehicle_cargo nav button{width:21px}
 #vehicle_cargo header img{float:left;width:26px;height:12px}
-#result{background:radial-gradient(ellipse at left,#853f54,#271f34 66%)}
-#result.ice{background:radial-gradient(ellipse at left,#346487,#111c35 66%)}
-#result header{color:#ffd9d5}
-#result header:after{content:"　❀　立春 ・ 防衛成功　❀"}
-#result.ice header:after{content:"　❄　落城 ・ 防衛失敗　❄";color:#beeaff}
-#result aside{left:21px;width:60px;height:60px;top:28px;border:3px double #ffda87;border-radius:50%;background:radial-gradient(#2c2032,#612939);font:900 8px "Yu Mincho";padding-top:7px;box-shadow:0 0 10px #ffd38e55}
-#result.ice aside{background:#203858}
-#result aside:after{content:"◆　◆　◆";display:block;margin-top:17px}
+#result{background:radial-gradient(ellipse at left,#ffe6dc,#fff6e5 66%)}
+#result.ice{background:radial-gradient(ellipse at left,#bfe9ff,#eefaff 66%)}
+#result header{color:#99402d}
+#result header:after{content:"　立春 ・ 防衛成功"}
+#result.ice header:after{content:"　落城 ・ 防衛失敗";color:#3b6d94}
+#result aside{left:21px;width:60px;height:60px;top:28px;background:none;padding-top:12px;font-size:6px;isolation:isolate}
+#result aside svg{position:absolute;inset:0;z-index:-1}
+#result.ice aside svg{filter:hue-rotate(165deg) saturate(.65)}
+#result.ice span{display:none}
+#result.ice button:last-child:after{content:"戦績・閉じる"}
 #result .strip{inset:25px 10px 32px 98px}
 #result .strip b{position:absolute;top:3px;left:5px;font-size:7px}
 #custom header{text-align:left}
@@ -37,10 +49,36 @@ article strong,article small{white-space:pre-line;line-height:10px}
 #negotiate article strong{font-size:7px}
 #negotiate article small{font-size:6px}
 #gallery .cards{display:grid;grid-template-columns:repeat(3,90px);gap:0 3px}
-.ledger{position:absolute;inset:26px 9px 8px;background:repeating-linear-gradient(#152438 0 17px,#37404a 17px 18px);border-inline:1px solid #c89b4b80}
+.ledger{position:absolute;inset:26px 9px 8px;background:repeating-linear-gradient(#fff8e9 0 17px,#ead9b0 17px 18px);border-inline:1px solid #c89b4b80}
 
 #frozen_sos aside p{position:absolute;left:8px;line-height:9px;top:8px}
 #frozen_sos aside p:nth-child(2){top:44px}
 #frozen_sos aside p:nth-child(3){top:71px}
 #result .strip b{top:5px;left:8px;letter-spacing:1px}
-#result .strip:after{content:"";position:absolute;left:7px;right:7px;top:66px;border-top:1px solid #c89b4b66}
+#result .strip:after{content:"";position:absolute;left:7px;right:7px;top:62px;border-top:1px solid #c89b4b66}
+
+body{border-color:#5ca9d6;border-radius:7px;background:linear-gradient(#fffbf2,#fff6e5);box-shadow:inset 0 0 0 1px #c5e8f9;--ink:#4a3423;--pine:#295572;--rust:#c9431d}
+header,#lobby header{inset:2px 2px auto;border-radius:5px 5px 0 0;background:linear-gradient(#dcf5ff,#a6dafa);height:19px;line-height:18px;color:#28577a;border:0;padding:0 9px;letter-spacing:1px}
+header:before{content:"";position:absolute;right:2px;top:-2px;width:38px;height:5px;background:white;border-radius:45% 10% 65% 60%;box-shadow:0 .6px #83bedb}
+button,#gallery .cards button:nth-child(2){background:linear-gradient(#f5fcff,#c4e9fc);color:#28577a;border-radius:4px;box-shadow:inset 0 0 0 .8px #5ca9d6,inset 0 -2px #90c8e9,inset 0 1.6px white}
+button.red,button[aria-pressed=true]{background:linear-gradient(#ff8547,#ed5020);color:white;text-shadow:0 .5px #993212;box-shadow:inset 0 0 0 .7px #ca411c,inset 0 -2px #cb421e,inset 0 1.6px #ffbc78}
+.strip{background:#f8ebd2;border:0;border-radius:4px}
+#lobby header{text-align:left}
+#lobby header small{float:right;font-size:6.5px}
+#lobby .cards button{position:relative;border-radius:6px}
+#lobby .cards button[aria-pressed=true]:after{content:"選択中";position:absolute;top:2px;right:4px;color:#fff;font-size:5px;line-height:8px}
+#lobby .actions button{font-size:7px}
+#lobby [data-ui-action=gate]{background:#dcf5ed;box-shadow:inset 0 0 0 .7px #45a88c,inset 0 -2px #a6dfca}
+#frozen_sos aside{border:1px solid #7cc3e8;background:linear-gradient(135deg,#fff 7%,transparent 7% 88%,#fff9 88%),linear-gradient(#e9faff,#bde6fb)}
+#frozen_sos main button:not(:last-child){border-bottom-left-radius:0}
+#negotiate aside,#negotiate article{background:#e7f5ff;box-shadow:inset 0 0 0 .8px #80c2e1}
+#negotiate aside{font-size:6.5px;background:radial-gradient(circle at 30% 65%,white 1px,transparent 1.2px) 0 0/15px 13px,#e7f5ff}
+#negotiate article{border-radius:0}
+#negotiate article small{color:#94391d}
+#negotiate main{line-height:13px}
+#vehicle_cargo .tiles div{border:.6px solid #fffbf2;background:#dfedf3}
+#vehicle_cargo .actions button{font-size:6.5px}
+#result header{background:linear-gradient(#fff0ea,#ffcacf)}
+#result.ice header{background:#c2e8ff}
+#result .strip{background:#fffaf1}
+#custom{border-radius:0}

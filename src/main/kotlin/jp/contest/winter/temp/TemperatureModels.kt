@@ -16,10 +16,11 @@ data class ColdResistanceBreakdown(
     val offhandBonusC: Double,
     val huddleBonusC: Double,
     val foodBuffRemainingSeconds: Int,
-    val vehicleBonusC: Double = 0.0
+    val vehicleBonusC: Double = 0.0,
+    val blessingBonusC: Double = 0.0
 ) {
     val totalResistanceC: Double
-        get() = baseResistanceC + armorBonusC + foodBuffBonusC + offhandBonusC + huddleBonusC + vehicleBonusC
+        get() = baseResistanceC + armorBonusC + foodBuffBonusC + offhandBonusC + huddleBonusC + vehicleBonusC + blessingBonusC
 }
 
 /**
@@ -110,13 +111,42 @@ object TemperatureLogic {
     fun calculateHearthHeatBonus(
         distanceToHearth: Double,
         hearthHpRatio: Double,
-        extraRadius: Double = 0.0
+        extraRadius: Double = 0.0,
+        heatRadiusResistBonus: Double = 0.0
     ): Double {
         if (distanceToHearth.isNaN() || hearthHpRatio.isNaN()) return 0.0
         val effectiveRadius = (HEARTH_HEAT_RADIUS + extraRadius.coerceAtLeast(0.0)).coerceAtLeast(1.0)
         val distanceFactor = (1.0 - distanceToHearth / effectiveRadius).coerceIn(0.0, 1.0)
         val hpFactor = hearthHpRatio.coerceIn(0.0, 1.0)
-        return MAX_HEARTH_HEAT_BONUS * distanceFactor * hpFactor
+        val radiusResist = if (distanceToHearth <= effectiveRadius && hpFactor > 0.0) {
+            heatRadiusResistBonus.coerceAtLeast(0.0)
+        } else {
+            0.0
+        }
+        return MAX_HEARTH_HEAT_BONUS * distanceFactor * hpFactor + radiusResist
+    }
+
+    fun calculateEffectiveTempWithHearth(
+        zone: ZoneId,
+        ambientWithHearthC: Double,
+        totalResistanceC: Double,
+        hearthAlive: Boolean,
+        townWideResistBonus: Double = 0.0,
+        townWideColdImmunity: Boolean = false,
+        townWideMinEffectiveTemp: Double = 15.0,
+        debugOverride: Double? = null
+    ): Double {
+        val townBonus = if (debugOverride == null && hearthAlive && zone == ZoneId.BASE_TOWN) {
+            townWideResistBonus.coerceAtLeast(0.0)
+        } else {
+            0.0
+        }
+        val raw = ambientWithHearthC + totalResistanceC + townBonus
+        return if (debugOverride == null && hearthAlive && zone == ZoneId.BASE_TOWN && townWideColdImmunity) {
+            maxOf(raw, townWideMinEffectiveTemp)
+        } else {
+            raw
+        }
     }
 
     fun calculateAmbientWithoutHearth(
@@ -152,7 +182,8 @@ object TemperatureLogic {
         foodBuffRemainingSeconds: Int,
         offhandBonusC: Double,
         nearbyUnfrozenCount: Int,
-        vehicleBonusC: Double = 0.0
+        vehicleBonusC: Double = 0.0,
+        blessingBonusC: Double = 0.0
     ): ColdResistanceBreakdown = ColdResistanceBreakdown(
         baseResistanceC = BASE_RESISTANCE_C,
         armorBonusC = armorBonusC.coerceAtLeast(0.0),
@@ -160,26 +191,29 @@ object TemperatureLogic {
         offhandBonusC = offhandBonusC.coerceAtLeast(0.0),
         huddleBonusC = calculateHuddleBonus(nearbyUnfrozenCount),
         foodBuffRemainingSeconds = foodBuffRemainingSeconds.coerceAtLeast(0),
-        vehicleBonusC = vehicleBonusC.coerceAtLeast(0.0)
+        vehicleBonusC = vehicleBonusC.coerceAtLeast(0.0),
+        blessingBonusC = blessingBonusC.coerceAtLeast(0.0)
     )
 
     fun calculateBodyTempDelta(
         effectiveTempC: Double,
         stage: SeasonStage,
         coldSeverityMultiplier: Double,
-        intervalSeconds: Double
+        intervalSeconds: Double,
+        townWideImmunityActive: Boolean = false
     ): Double {
         if (intervalSeconds <= 0.0) return 0.0
         if (stage == SeasonStage.RISSHUN) {
             return 8.0 * intervalSeconds
         }
-        return if (effectiveTempC >= COMFORT_THRESHOLD_C) {
+        val raw = if (effectiveTempC >= COMFORT_THRESHOLD_C) {
             val warmthFactor = (effectiveTempC - COMFORT_THRESHOLD_C).coerceAtLeast(1.0)
             (2.0 + warmthFactor * 0.35).coerceAtMost(10.0) * intervalSeconds
         } else {
             val coldDeficit = COMFORT_THRESHOLD_C - effectiveTempC
             -(0.6 + coldDeficit * 0.22) * coldSeverityMultiplier.coerceAtLeast(0.1) * intervalSeconds
         }
+        return if (townWideImmunityActive) raw.coerceAtLeast(0.0) else raw
     }
 
     fun computeDangerLevel(bodyTemp: Double, isFrozen: Boolean): DangerLevel {

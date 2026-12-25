@@ -299,8 +299,9 @@ class AllySummonService(
                 ?: mapStageService.getWorld(stage)
                 ?: continue
 
-            // 温かさ減衰＆寒さによる自動帰還
-            if (AllySummonLogic.tickWarmth(state, stage, deltaTicks)) {
+            // 温かさ減衰＆寒さによる自動帰還（大囲炉裏レベルの軽減倍率を反映）
+            val allyDecayMult = baseDefenseService.currentLevelSpec.allyWarmthDecayMultiplier
+            if (AllySummonLogic.tickWarmth(state, stage, deltaTicks, allyDecayMult)) {
                 val loc = view?.getBaseEntity()?.location ?: state.anchor.toLocation(world)
                 world.spawnParticle(Particle.SNOWFLAKE, loc.clone().add(0.0, 1.0, 0.0), 16, 0.4, 0.4, 0.4, 0.04)
                 world.spawnParticle(Particle.CLOUD, loc.clone().add(0.0, 0.8, 0.0), 10, 0.35, 0.3, 0.35, 0.02)
@@ -356,7 +357,7 @@ class AllySummonService(
         if (state.fireCooldownTicks > 0L) return
 
         val turretLoc = state.anchor.toLocation(world)
-        val hearthLoc = configProvider().mapAnchors.hearth.toLocation(world)
+        val hearthRegion = baseDefenseService.hearthRegion
         val entityMap = mutableMapOf<UUID, LivingEntity>()
         val candidates = mutableListOf<SnowmanTargetCandidate>()
 
@@ -367,12 +368,13 @@ class AllySummonService(
             val distToTurret = entity.location.distance(turretLoc)
             if (distToTurret > AllySummonBalance.SNOWMAN_RANGE) continue
             entityMap[entity.uniqueId] = entity
+            val distToHearth = hearthRegion.distanceToSurface(entity.location)
             candidates.add(
                 SnowmanTargetCandidate(
                     entityId = entity.uniqueId,
                     type = enemyType,
                     distanceToTurret = distToTurret,
-                    distanceSqToHearth = entity.location.distanceSquared(hearthLoc),
+                    distanceSqToHearth = distToHearth * distToHearth,
                     isSleepingInKotatsu = isSleepingInKotatsuProvider(entity.uniqueId)
                 )
             )
@@ -581,11 +583,13 @@ class AllySummonService(
 
     private fun buildPatrolWaypoints(world: World): List<Location> {
         val anchors = configProvider().mapAnchors
+        val region = baseDefenseService.hearthRegion
         val points = mutableListOf<Location>()
-        val hearth = anchors.hearth.toLocation(world)
-        points.add(hearth.clone().add(3.0, 0.0, 3.0))
-        points.add(hearth.clone().add(-3.0, 0.0, 3.0))
+        val c = region.center()
+        points.add(Location(world, region.boxMaxX + 2.0, region.minY.toDouble(), region.boxMaxZ + 2.0))
+        points.add(Location(world, region.boxMinX - 2.0, region.minY.toDouble(), region.boxMaxZ + 2.0))
         anchors.gateThermometers.firstOrNull()?.point?.toLocation(world)?.let { points.add(it) }
+        if (points.isEmpty()) points.add(Location(world, c.x, region.minY.toDouble(), region.boxMaxZ + 2.0))
         return points
     }
 

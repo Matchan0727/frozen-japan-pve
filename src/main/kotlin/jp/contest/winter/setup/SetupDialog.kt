@@ -9,6 +9,7 @@ import io.papermc.paper.registry.data.dialog.type.DialogType
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.SeasonStage
 import jp.contest.winter.api.ZoneId
+import jp.contest.winter.world.HearthRegion
 import jp.contest.winter.ui.dialog.DialogLayout
 import jp.contest.winter.ui.hud.UiGlyphs
 import net.kyori.adventure.text.Component
@@ -55,6 +56,23 @@ class SetupDialog(
         if (a == null) "<gray>[未設定]</gray>"
         else "<green>(${a.x.toInt()},${a.y.toInt()},${a.z.toInt()})</green>"
 
+    fun addSpawn(player: Player, kind: PointKind) {
+        val loc = player.location
+        val point = AnchorPoint(loc.x, loc.y, loc.z, loc.yaw).centered()
+        val reason = configManager.spawns.exclusion(point, configManager.currentConfig.mapAnchors, configManager.hearthRegion)
+        configManager.addSpawn(kind, point)
+        player.sendMessage(mm.deserialize("<green>${kind.label}を登録しました ${point.coordinates()}</green>"))
+        if (reason != null) player.sendMessage(mm.deserialize("<red>[警告: $reason] スポーンから除外されます。</red>"))
+    }
+
+    private fun spawnSummary(kind: PointKind): String {
+        val points = configManager.points(kind)
+        val reasons = points.mapNotNull { configManager.spawns.exclusion(it, configManager.currentConfig.mapAnchors, configManager.hearthRegion) }
+        val warnings = reasons.groupingBy { it }.eachCount().entries.joinToString(" ") { (reason, n) -> "$reason ${n}件" }
+        val empty = if (points.size == reasons.size) " 有効地点なし" else ""
+        return "${kind.label} ${points.size}件 <red>$warnings$empty</red>"
+    }
+
     fun openMain(player: Player) {
         if (!hasAdmin(player)) {
             player.sendMessage(mm.deserialize("<red>管理者権限（OP または winter.admin）が必要です。</red>"))
@@ -72,6 +90,8 @@ class SetupDialog(
             .append(mm.deserialize(" <gold><bold>【マップ・設備セットアップ】</bold></gold>"))
 
         val buttons = listOf(
+            btn("<gold>スポーン地点の可視化：${if (wandController.visualizer.enabled(player)) "ON" else "OFF"}</gold>",
+                "<gray>足元リングと柱を3分間表示</gray>") { wandController.visualize(it) },
             btn("<gold>設備の座標設定</gold>", "<gray>鍋・大囲炉裏・管理盤・温度計・布団等</gray>") { p -> openStations(p) },
             btn("<yellow>範囲選択ワンドを受取る</yellow>", "<gray>左クリック pos1 / 右クリック pos2</gray>") { p ->
                 wandController.giveWand(p)
@@ -111,8 +131,8 @@ class SetupDialog(
                                 listOf(
                                     DialogBody.plainMessage(
                                         mm.deserialize(
-                                            "$summary\n<gray>現在ワールド:</gray> <white>${player.world.name}</white>\n" +
-                                                "<gray>※座標設定は見ているブロック上（なければ足元）に登録されます</gray>"
+                                            "$summary\n${spawnSummary(PointKind.BANDIT)}\n${spawnSummary(PointKind.ONI)}\n" +
+                                                "<gray>現在ワールド: ${player.world.name}\n敵は足元、設備は視線先または足元に登録します。</gray>"
                                         )
                                     )
                                 )
@@ -129,6 +149,23 @@ class SetupDialog(
         )
     }
 
+    private fun confirmClear(player: Player, kind: PointKind) {
+        val points = configManager.points(kind)
+        val buttons = listOf(
+            btn("<red>全削除する</red>", "元に戻せません") { p ->
+                if (points == configManager.points(kind)) configManager.removePoints(kind, null, p.world)
+                else p.sendMessage(Component.text("登録内容が変わったため中止しました。"))
+                openStations(p)
+            },
+            btn("キャンセル", "設備設定に戻る") { openStations(it) }
+        )
+        player.showDialog(Dialog.create { builder ->
+            builder.empty().base(DialogBase.builder(Component.text("${kind.label} ${points.size}件を全削除しますか？"))
+                .canCloseWithEscape(true).pause(false).afterAction(DialogBase.DialogAfterAction.CLOSE).build())
+                .type(DialogType.multiAction(buttons).columns(DialogLayout.COLUMNS_TWO).build())
+        })
+    }
+
     fun openStations(player: Player) {
         if (!hasAdmin(player)) return
         val a = configManager.currentConfig.mapAnchors
@@ -136,12 +173,21 @@ class SetupDialog(
         val thermo = a.gateThermometers.firstOrNull()?.point
         val baseSpawn = a.playerSpawns.firstOrNull()
 
+        val region = configManager.hearthRegion
+        val regionLabel = if (configManager.explicitHearthRegion != null) {
+            "<green>${region.formatSize()}</green> <gray>${region.formatRange()}</gray>"
+        } else {
+            "<yellow>${region.formatSize()} (自動フォールバック)</yellow> <gray>${region.formatRange()}</gray>"
+        }
         val buttons = listOf(
             btn("<gold>大囲炉裏</gold> ${fmt(a.hearth)}", "<gray>ここを大囲炉裏の中心に設定</gray>") { p ->
                 val loc = resolveTargetAnchor(p)
                 configManager.setHearth(loc, p.world)
                 notifySaved(p, "大囲炉裏", loc)
                 openStations(p)
+            },
+            btn("<gold>WorldEditから大囲炉裏領域を設定</gold>", "<gray>現在の領域: ${region.formatSize()} / 選択範囲を登録</gray>") { p ->
+                tryRegisterHearthRegionFromSelection(p) { openStations(it) }
             },
             btn("<gold>調理鍋 (Nabe)</gold> ${fmt(nabe)}", "<gray>即座に鍋を配置・再生成</gray>") { p ->
                 val loc = resolveTargetAnchor(p)
@@ -197,18 +243,17 @@ class SetupDialog(
                 notifySaved(p, "布団を追加", loc)
                 openStations(p)
             },
-            btn("<red>野盗スポーン追加</red> <gray>(${a.enemySpawns.cityBandits.size}箇所)</gray>", "<gray>野盗の出現地点を追加</gray>") { p ->
-                val loc = resolveTargetAnchor(p)
-                configManager.addBanditSpawn(loc)
-                notifySaved(p, "野盗スポーン追加", loc)
+            btn("<red>野盗スポーン追加</red> (${configManager.spawns.bandits.size}件)", "足元を登録") { p ->
+                addSpawn(p, PointKind.BANDIT)
                 openStations(p)
             },
-            btn("<dark_red>雪鬼スポーン設定</dark_red> ${fmt(a.enemySpawns.snowOniBoss)}", "<gray>第3節ボス出現地点を設定</gray>") { p ->
-                val loc = resolveTargetAnchor(p)
-                configManager.addOniSpawn(loc)
-                notifySaved(p, "雪鬼スポーン", loc)
+            btn("<light_purple>雪鬼スポーン追加</light_purple> (${configManager.spawns.oni.size}件)", "足元を登録") { p ->
+                addSpawn(p, PointKind.ONI)
                 openStations(p)
             },
+            *PointKind.entries.map { kind ->
+                btn("<red>${kind.label}を全削除…</red>", "確認画面を開きます") { p -> confirmClear(p, kind) }
+            }.toTypedArray(),
             btn("<gray>← 戻る</gray>", "<gray>セットアップメニューへ戻る</gray>") { p -> openMain(p) }
         )
 
@@ -227,7 +272,10 @@ class SetupDialog(
                             .body(
                                 listOf(
                                     DialogBody.plainMessage(
-                                        mm.deserialize("<gray>ボタンを押すと見ているブロック上（なければ足元）へ即時配置・保存されます。</gray>")
+                                        mm.deserialize(
+                                            "<gray>大囲炉裏領域:</gray> $regionLabel\n" +
+                                                "<gray>ボタンを押すと見ているブロック上（なければ足元）へ即時配置・保存されます。</gray>"
+                                        )
                                     )
                                 )
                             )
@@ -285,7 +333,23 @@ class SetupDialog(
                 openRegions(p)
             }
 
+        val hearthRegion = configManager.hearthRegion
+        val hearthRegionInfo = if (configManager.explicitHearthRegion != null) {
+            "<green>${hearthRegion.formatRange()}</green> <gray>(${hearthRegion.formatSize()})</gray>"
+        } else {
+            "<yellow>${hearthRegion.formatRange()}</yellow> <gray>(${hearthRegion.formatSize()} / 自動3×2×3)</gray>"
+        }
+
         val buttons = listOf(
+            btn("<gold>WorldEdit選択範囲から大囲炉裏領域を設定</gold>", "<gray>大囲炉裏の複数ブロック領域を保存（未選択時はワンド/pos1-pos2）</gray>") { p ->
+                tryRegisterHearthRegionFromSelection(p) { openRegions(it) }
+            },
+            btn("<red>大囲炉裏領域をリセット</red>", "<gray>明示設定を削除し hearthCenter 基準 3×2×3 に戻す</gray>") { p ->
+                configManager.clearHearthRegion(p.world)
+                p.playSound(p.location, Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 1.0f)
+                p.sendMessage(mm.deserialize("<yellow>[Setup]</yellow> 大囲炉裏領域をリセットしました（3×2×3 自動フォールバック）。"))
+                openRegions(p)
+            },
             zoneBtn(ZoneId.MOUNTAIN),
             zoneBtn(ZoneId.BASE_TOWN),
             zoneBtn(ZoneId.BRIDGE_RIVER),
@@ -325,7 +389,16 @@ class SetupDialog(
                             .canCloseWithEscape(true)
                             .pause(false)
                             .afterAction(DialogBase.DialogAfterAction.CLOSE)
-                            .body(listOf(DialogBody.plainMessage(mm.deserialize("<gray>選択範囲:</gray> $selText"))))
+                            .body(
+                                listOf(
+                                    DialogBody.plainMessage(
+                                        mm.deserialize(
+                                            "<gray>現在の選択範囲:</gray> $selText\n" +
+                                                "<gray>大囲炉裏領域:</gray> $hearthRegionInfo"
+                                        )
+                                    )
+                                )
+                            )
                             .build()
                     )
                     .type(
@@ -413,6 +486,102 @@ class SetupDialog(
         player.sendMessage(mm.deserialize(sb.toString().trimEnd()))
     }
 
+    private fun tryRegisterHearthRegionFromSelection(player: Player, onDone: (Player) -> Unit) {
+        val weResult = WorldEditSelectionBridge.readSelection(player)
+        val manualBox = configManager.getHearthManualSelection(player.uniqueId)?.toBoundingBox3i()
+        val wandBox = wandController.getSelectionBox(player.uniqueId)
+        val resolved = WorldEditSelectionBridge.resolveZoneSelection(manualBox ?: wandBox, weResult)
+        if (resolved == null) {
+            val detail = mm.escapeTags(WorldEditSelectionBridge.buildMissingSelectionMessage(weResult))
+            player.sendMessage(
+                mm.deserialize(
+                    "<red>$detail</red>\n<gray>または /winter setup set hearth_pos1 / hearth_pos2 で2点指定できます。</gray>"
+                )
+            )
+            onDone(player)
+            return
+        }
+        val region = HearthRegion.fromBox(resolved.box)
+        val providerLabel = mm.escapeTags(resolved.providerLabel)
+        if (region.isOversized()) {
+            confirmOversizeHearthRegion(player, region, providerLabel, onDone)
+            return
+        }
+        configManager.setHearthRegion(region, player.world)
+        player.playSound(player.location, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.85f, 1.25f)
+        player.sendMessage(
+            mm.deserialize(
+                "<green>[Setup]</green> 大囲炉裏領域を保存しました: <white>${region.formatRange()}</white> " +
+                    "<gray>(サイズ: ${region.formatSize()} / 取得元: $providerLabel)</gray>"
+            )
+        )
+        onDone(player)
+    }
+
+    private fun confirmOversizeHearthRegion(
+        player: Player,
+        region: HearthRegion,
+        providerLabel: String,
+        onDone: (Player) -> Unit
+    ) {
+        val confirmBtn = ActionButton.builder(mm.deserialize("<red><bold>このまま登録する</bold></red>"))
+            .width(DialogLayout.BUTTON_WIDTH_MEDIUM)
+            .action(
+                DialogAction.customClick(
+                    { _, audience ->
+                        val p = audience as? Player ?: return@customClick
+                        configManager.setHearthRegion(region, p.world)
+                        p.playSound(p.location, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.85f, 1.1f)
+                        p.sendMessage(
+                            mm.deserialize(
+                                "<gold>[Setup]</gold> 大型の大囲炉裏領域を登録しました: <white>${region.formatRange()}</white> " +
+                                    "<gray>(サイズ: ${region.formatSize()} / 取得元: $providerLabel)</gray>"
+                            )
+                        )
+                        onDone(p)
+                    },
+                    DialogLayout.freshOptions()
+                )
+            )
+            .build()
+        val cancelBtn = ActionButton.builder(mm.deserialize("<gray>キャンセル</gray>"))
+            .width(DialogLayout.BUTTON_WIDTH_SMALL)
+            .action(
+                DialogAction.customClick(
+                    { _, audience ->
+                        (audience as? Player)?.let(onDone)
+                    },
+                    DialogLayout.freshOptions()
+                )
+            )
+            .build()
+        player.showDialog(
+            Dialog.create { builder ->
+                builder.empty()
+                    .base(
+                        DialogBase.builder(mm.deserialize("<red><bold>⚠ 過大な領域サイズの確認</bold></red>"))
+                            .canCloseWithEscape(true)
+                            .pause(false)
+                            .afterAction(DialogBase.DialogAfterAction.CLOSE)
+                            .body(
+                                listOf(
+                                    DialogBody.plainMessage(
+                                        mm.deserialize(
+                                            "<yellow>選択された大囲炉裏領域のサイズが大きすぎます（一辺 ${HearthRegion.OVERSIZE_WARN_THRESHOLD} ブロック超）。</yellow>\n" +
+                                                "<white>範囲: ${region.formatRange()}</white>\n" +
+                                                "<white>サイズ: ${region.formatSize()}</white> <gray>(取得元: $providerLabel)</gray>\n" +
+                                                "<gray>誤選択でないか確認してください。</gray>"
+                                        )
+                                    )
+                                )
+                            )
+                            .build()
+                    )
+                    .type(DialogType.confirmation(confirmBtn, cancelBtn))
+            }
+        )
+    }
+
     private fun notifySaved(player: Player, label: String, anchor: AnchorPoint) {
         player.playSound(player.location, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.85f, 1.3f)
         player.sendMessage(
@@ -430,6 +599,10 @@ class SetupDialog(
                         val p = audience as? Player ?: return@customClick
                         if (!hasAdmin(p)) {
                             p.sendMessage(mm.deserialize("<red>管理者権限が必要です。</red>"))
+                            return@customClick
+                        }
+                        if (!wandController.available()) {
+                            p.sendMessage(Component.text("セットアップはロビーで操作してください。"))
                             return@customClick
                         }
                         onClick(p)

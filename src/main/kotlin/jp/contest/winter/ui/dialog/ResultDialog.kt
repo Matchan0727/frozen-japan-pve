@@ -35,6 +35,7 @@ internal object ResultDialog {
         val fields = mutableListOf(
             Overlay(6, 35, rank?.let { "RANK ${it.name}" } ?: "  惜敗"),
             Overlay(5, 108, "MVP   ${awards.mvp?.name ?: "該当なし"}"),
+            Overlay(10, 108, "討伐 ${bandits + oniMinions + snowOni}体   救助 ${rescues}回"),
             Overlay(11, 108, "大囲炉裏 ${hearthHp.roundToInt()}/${hearthMaxHp.roundToInt()}"),
             Overlay(10, 34, elapsed),
             Overlay(11, 20, "${preset.displayName}  ${players.size}人")

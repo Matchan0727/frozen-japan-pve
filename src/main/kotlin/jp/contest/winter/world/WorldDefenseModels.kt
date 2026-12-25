@@ -62,6 +62,14 @@ class HearthModel(initialMaxHp: Double) {
         }
     }
 
+    fun updateMaxHp(newMaxHp: Double, healBonus: Double = 0.0) {
+        maxHp = newMaxHp.coerceAtLeast(1.0)
+        hp = (hp + healBonus.coerceAtLeast(0.0)).coerceIn(0.0, maxHp)
+        if (hp > 0.0) {
+            defeatedNotified = false
+        }
+    }
+
     fun addFuel(seconds: Int): Int {
         if (seconds > 0) {
             fuelSeconds += seconds

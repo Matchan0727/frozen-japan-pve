@@ -2,6 +2,8 @@ package jp.contest.winter.setup
 
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.BoundingBox3i
+import jp.contest.winter.api.EnemyType
+import kotlin.random.Random
 import jp.contest.winter.api.EnemySpawnAnchors
 import jp.contest.winter.api.GameConfig
 import jp.contest.winter.api.MapAnchorsConfig
@@ -94,5 +96,68 @@ class MapConfigCodecTest {
         assertTrue(validReport.isReady)
         assertTrue(validReport.errors.isEmpty())
         assertTrue(validReport.warnings.isEmpty())
+    }
+
+    @Test
+    fun `missing points never use zones hearth or default boss`() {
+        val empty = SpawnPoints.read(YamlConfiguration())
+        val map = sampleAnchors()
+        EnemyType.entries.forEach { assertEquals(null, empty.valid(it, map).drawSpawn()) }
+        assertEquals(2, empty.warnings(map).size)
+    }
+
+    @Test
+    fun `seeded draws only use centered registrations preserving height`() {
+        val input = listOf(AnchorPoint(-10.2, 64.25, 46.1), AnchorPoint(71.9, 80.0, 42.0))
+        val points = SpawnPoints().replace(PointKind.BANDIT, input).replace(PointKind.ONI, input)
+        val expected = setOf(AnchorPoint(-10.5, 64.25, 46.5), AnchorPoint(71.5, 80.0, 42.5))
+        val random = Random(923)
+        for (type in EnemyType.entries) {
+            val valid = points.valid(type, sampleAnchors())
+            assertEquals(expected, List(100) { valid.drawSpawn(random) }.toSet())
+        }
+    }
+
+    @Test
+    fun `base and horizontal radius boundary and mountain are excluded before minion selection`() {
+        val blocked = listOf(AnchorPoint(20.5, 65.0, 20.5), AnchorPoint(16.5, 120.0, 0.5), AnchorPoint(0.5, 65.0, -50.5))
+        val outside = AnchorPoint(60.5, 65.0, 0.5)
+        val map = sampleAnchors()
+        val points = SpawnPoints(blocked, blocked + outside)
+        assertTrue(points.valid(EnemyType.BANDIT, map).isEmpty())
+        assertEquals(listOf(outside), points.valid(EnemyType.SNOW_ONI, map))
+        assertEquals(listOf(outside), points.valid(EnemyType.ONI_MINION, map))
+        val bandit = outside.copy(x = 40.5)
+        assertEquals(listOf(bandit), points.copy(bandits = blocked + bandit).valid(EnemyType.ONI_MINION, map))
+        assertTrue(points.copy(radius = 60.0).valid(EnemyType.ONI_MINION, map).isEmpty())
+    }
+
+    @Test
+    fun `legacy lists migrate once and removal and clearing survive yaml reload`(@org.junit.jupiter.api.io.TempDir dir: java.nio.file.Path) {
+        val file = dir.resolve("anchors.yml").toFile()
+        val map = sampleAnchors()
+        val yaml = YamlConfiguration()
+        yaml.set("enemy-spawns.city-bandits", map.enemySpawns.cityBandits.map(MapConfigCodec::anchorToMap))
+        yaml.set("enemy-spawns.raid-bandits", (map.enemySpawns.cityBandits + map.enemySpawns.raidBandits).map(MapConfigCodec::anchorToMap))
+        yaml.createSection("enemy-spawns.snow-oni-boss", MapConfigCodec.anchorToMap(map.enemySpawns.snowOniBoss))
+        val legacy = SpawnPoints.read(yaml)
+        assertEquals(2, legacy.bandits.size)
+        assertEquals(listOf(map.enemySpawns.snowOniBoss), legacy.oni)
+        fun reload(points: SpawnPoints, anchors: MapAnchorsConfig): Pair<SpawnPoints, MapAnchorsConfig> {
+            MapConfigCodec.writeMapAnchors(yaml, anchors, null)
+            points.save(yaml)
+            yaml.save(file)
+            val loaded = YamlConfiguration.loadConfiguration(file)
+            return SpawnPoints.read(loaded) to GameConfig.parseMapAnchors(loaded)
+        }
+        val added = legacy.copy(oni = legacy.oni + legacy.bandits, radius = 22.0)
+        val (removed, after) = reload(added.copy(bandits = added.bandits.removePoint(1),
+            oni = added.oni.removePoint(2)), map.copy(futons = map.futons.removePoint(1)))
+        assertEquals(listOf(legacy.bandits.last()), removed.bandits)
+        assertEquals(legacy.oni + legacy.bandits.last(), removed.oni)
+        assertTrue(after.futons.isEmpty())
+        val (cleared, _) = reload(removed.copy(bandits = removed.bandits.removePoint(null),
+            oni = removed.oni.removePoint(null)), after)
+        assertEquals(SpawnPoints(radius = 22.0), cleared)
     }
 }

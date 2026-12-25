@@ -26,13 +26,13 @@ object DialogTestScreens {
             for (shader in listOf(true, false)) {
                 val fields = when (screen.id) {
                     "lobby" -> listOf(Overlay(9, 20, "選択中  標準    参加予定 1人"),
-                        Overlay(11, 20, "師走 08:00    正月 10:00    節分 無制限"))
-                    "frozen_sos" -> listOf(Overlay(6, 11, part = "heat_13"), Overlay(8, 78, "10.1m"))
+                        Overlay(9, 207, "門前交渉  OFF"), Overlay(11, 20, "師走 08:00    正月 10:00    節分 無制限"))
+                    "frozen_sos" -> listOf(Overlay(6, 11, part = "thaw_13"), Overlay(8, 78, "10.1m"))
                     "result", "defeat" -> listOf(Overlay(5, 108, "MVP   Matchaan"), Overlay(10, 34, "01:21"))
                     else -> listOf(Overlay(5, 84, "-23℃"))
                 }
                 val actions = when (screen.id) {
-                    "craft" -> screen.buttons.filter { it.hover != null }.map { it.id }
+                    "craft", "ally" -> screen.buttons.filter { it.hover != null }.map { it.id }
                     "lobby" -> jp.contest.winter.api.TimePreset.entries.map { it.name.lowercase() }
                     else -> listOf(null)
                 }
@@ -40,7 +40,8 @@ object DialogTestScreens {
                     val values = if (screen.id == "craft") {
                         listOf(Overlay(5, 17, screen.buttons.single { it.id == action }.label))
                     } else fields
-                    CanvasDialogBuilder.build(screen.withSelection(action), values, emptyMap(), shader, "")
+                    CanvasDialogBuilder.build(screen.withSelection(action), values, emptyMap(), shader, "",
+                        keepOpen = screen.slots.isNotEmpty() || screen.id == "lobby")
                 }
             }
         }

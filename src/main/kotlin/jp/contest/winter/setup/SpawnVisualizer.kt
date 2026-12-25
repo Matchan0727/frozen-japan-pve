@@ -1,0 +1,184 @@
+package jp.contest.winter.setup
+
+import jp.contest.winter.api.PdcKeys
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.NamedTextColor
+import org.bukkit.Bukkit
+import org.bukkit.Color
+import org.bukkit.NamespacedKey
+import org.bukkit.Particle
+import org.bukkit.entity.Display
+import org.bukkit.entity.Player
+import org.bukkit.entity.TextDisplay
+import org.bukkit.persistence.PersistentDataType
+import org.bukkit.plugin.java.JavaPlugin
+import java.util.UUID
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+private val previewKey = NamespacedKey(PdcKeys.NAMESPACE, "winter_setup_preview")
+
+internal fun TextDisplay.markPreview(owner: UUID) {
+    isPersistent = false
+    persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, "setup_preview")
+    persistentDataContainer.set(previewKey, PersistentDataType.STRING, owner.toString())
+}
+
+class SpawnVisualizer(
+    private val plugin: JavaPlugin,
+    private val manager: MapConfigManager,
+    private val available: () -> Boolean
+) {
+    private class Preview(val world: UUID, var remaining: Int) {
+        val labels = mutableMapOf<Pair<PointKind, Int>, TextDisplay>()
+        fun clear() {
+            labels.values.forEach { it.remove() }
+            labels.clear()
+        }
+    }
+
+    private val previews = mutableMapOf<UUID, Preview>()
+    fun enabled(player: Player) = player.uniqueId in previews
+
+    fun stop(id: UUID) {
+        previews.remove(id)?.clear()
+    }
+
+    fun stopAll() {
+        previews.values.forEach { it.clear() }
+        previews.clear()
+    }
+
+    fun toggle(player: Player, mode: String = "toggle") {
+        val enable = mode == "on" || (mode == "toggle" && !enabled(player))
+        stop(player.uniqueId)
+        if (enable && !available()) {
+            player.sendMessage(Component.text("試合中は可視化できません。", NamedTextColor.RED))
+            return
+        }
+        if (enable) start(player, 360)
+        player.sendMessage(Component.text(if (enable) "スポーン地点の可視化 ON（3分間）" else "スポーン地点の可視化 OFF"))
+    }
+
+    fun start(player: Player, steps: Int) {
+        if (!available() || enabled(player)) return
+        val preview = Preview(player.world.uid, steps)
+        previews[player.uniqueId] = preview
+        render(player, preview)
+    }
+
+    fun refresh() {
+        previews.forEach { (id, preview) ->
+            preview.clear()
+            Bukkit.getPlayer(id)?.takeIf { it.world.uid == preview.world }?.let { render(it, preview) }
+        }
+    }
+
+    // ワンドと共通の10tick周期。未ロードのチャンクを強制ロードしない。
+    fun tick() {
+        previews.entries.removeIf { (id, preview) ->
+            val player = Bukkit.getPlayer(id)
+            if (--preview.remaining <= 0 || player == null || player.world.uid != preview.world ||
+                !available() || !(player.isOp || player.hasPermission("winter.admin"))) {
+                preview.clear()
+                true
+            } else {
+                render(player, preview)
+                false
+            }
+        }
+    }
+
+    private fun render(player: Player, preview: Preview) {
+        val world = player.world
+        preview.labels.values.removeIf { !it.isValid }
+        renderHearthRegionOutline(player, preview)
+        for (kind in listOf(PointKind.BANDIT, PointKind.ONI)) {
+            manager.points(kind).forEachIndexed { index, point ->
+                val loc = point.toLocation(world)
+                if (!world.isChunkLoaded(loc.blockX shr 4, loc.blockZ shr 4)) return@forEachIndexed
+                val reason = manager.spawns.exclusion(point, manager.currentConfig.mapAnchors, manager.hearthRegion)
+                val bandit = kind == PointKind.BANDIT
+                val key = kind to index
+                if (key !in preview.labels) {
+                    val color = if (bandit) NamedTextColor.GOLD else NamedTextColor.LIGHT_PURPLE
+                    var text = Component.text("[${kind.label} #${index + 1}] ${point.coordinates()}", color)
+                    if (reason != null) text = text.append(Component.text("\n⚠ $reason（スポーン除外）", NamedTextColor.RED))
+                    preview.labels[key] = world.spawn(loc.clone().add(0.0, if (bandit) 4.6 else 5.2, 0.0), TextDisplay::class.java) {
+                        it.markPreview(player.uniqueId)
+                        it.isVisibleByDefault = false
+                        it.billboard = Display.Billboard.VERTICAL
+                        it.backgroundColor = Color.fromARGB(0, 0, 0, 0)
+                        it.viewRange = 3f
+                        it.isSeeThrough = true
+                        it.text(text)
+                    }.also { player.showEntity(plugin, it) }
+                }
+                if (loc.distanceSquared(player.location) > 128.0 * 128.0) return@forEachIndexed
+                val color = when {
+                    reason != null -> if (preview.remaining % 2 == 0) Color.RED else Color.BLACK
+                    bandit -> Color.ORANGE
+                    else -> Color.PURPLE
+                }
+                val dust = Particle.DustOptions(color, 1.4f)
+                fun dot(x: Double, y: Double, z: Double) {
+                    player.spawnParticle(Particle.DUST, loc.x + x, loc.y + y, loc.z + z, 1, 0.0, 0.0, 0.0, 0.0, dust)
+                }
+                repeat(16) { i ->
+                    val angle = i * PI / 8
+                    dot(0.8 * cos(angle), 0.1, 0.8 * sin(angle))
+                    dot(0.0, 0.1 + i * 0.28, 0.0)
+                }
+                if (reason != null) player.spawnParticle(Particle.LARGE_SMOKE, loc, 8, 0.3, 0.7, 0.3, 0.02)
+            }
+        }
+    }
+
+    private fun renderHearthRegionOutline(player: Player, preview: Preview) {
+        val world = player.world
+        val region = manager.hearthRegion
+        val center = region.center()
+        if (!world.isChunkLoaded(center.x.toInt() shr 4, center.z.toInt() shr 4)) return
+        val dx = center.x - player.location.x
+        val dy = center.y - player.location.y
+        val dz = center.z - player.location.z
+        if (dx * dx + dy * dy + dz * dz > 128.0 * 128.0) return
+
+        val minX = region.boxMinX
+        val minY = region.boxMinY
+        val minZ = region.boxMinZ
+        val maxX = region.boxMaxX
+        val maxY = region.boxMaxY
+        val maxZ = region.boxMaxZ
+        val orangeDust = Particle.DustOptions(Color.fromRGB(255, 140, 0), 1.3f)
+        val step = 0.5
+        fun edgeDot(x: Double, y: Double, z: Double) {
+            player.spawnParticle(Particle.DUST, x, y, z, 1, 0.0, 0.0, 0.0, 0.0, orangeDust)
+        }
+        var x = minX
+        while (x <= maxX + 1.0e-6) {
+            edgeDot(x, minY, minZ)
+            edgeDot(x, minY, maxZ)
+            edgeDot(x, maxY, minZ)
+            edgeDot(x, maxY, maxZ)
+            x += step
+        }
+        var z = minZ
+        while (z <= maxZ + 1.0e-6) {
+            edgeDot(minX, minY, z)
+            edgeDot(maxX, minY, z)
+            edgeDot(minX, maxY, z)
+            edgeDot(maxX, maxY, z)
+            z += step
+        }
+        var y = minY
+        while (y <= maxY + 1.0e-6) {
+            edgeDot(minX, y, minZ)
+            edgeDot(maxX, y, minZ)
+            edgeDot(minX, y, maxZ)
+            edgeDot(maxX, y, maxZ)
+            y += step
+        }
+    }
+}

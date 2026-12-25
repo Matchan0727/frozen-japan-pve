@@ -1,24 +1,28 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><link rel="stylesheet" href="theme.css">
 <title>冬囲い工房 ・ クラフト</title>
-<body>
-<header>❄ 冬囲い工房</header>
-<nav><button data-ui-action="base" >拠点管理</button>
-<button data-ui-action="craft" class="red">クラフト</button>
-<button data-ui-action="ally" >味方召喚</button>
-<button data-ui-action="cold" >耐寒診断</button></nav>
-<aside>◆　選択アイテム　◆</aside>
-<section>
-<button aria-pressed="false" data-ui-action="pick_winter_coat_t1" data-ui-hover="winter_coat_t1" data-description="耐寒 ＋8℃"><img src="../resourcepack/assets/winter/textures/item/winter_coat_t1.png">防寒着 T1</button>
-<button aria-pressed="false" data-ui-action="pick_winter_coat_t2" data-ui-hover="winter_coat_t2" data-description="耐寒 ＋16℃"><img src="../resourcepack/assets/winter/textures/item/winter_coat_t2.png">防寒着 T2</button>
-<button aria-pressed="false" data-ui-action="pick_kotatsu_trap" data-ui-hover="kotatsu_trap" data-description="敵を誘って眠らせる"><img src="../resourcepack/assets/winter/textures/item/kotatsu_trap.png">魔性のこたつ</button>
-<button aria-pressed="false" data-ui-action="pick_repair_kit" data-ui-hover="repair_kit" data-description="修復資材 ＋5"><img src="../resourcepack/assets/winter/textures/item/repair_kit.png">応急修復材</button>
-<button aria-pressed="false" data-ui-action="pick_snow_vehicle" data-ui-hover="snow_vehicle" data-description="車内防寒 ＋9℃"><img src="truck.svg">雪上軽トラ</button>
-<button aria-pressed="false" data-ui-action="pick_mochi_launcher" data-ui-hover="mochi_launcher" data-description="餅を撃ち出す対雪鬼兵器"><img src="../resourcepack/assets/winter/textures/item/mochi_launcher.png">お餅ランチャー</button>
-<button aria-pressed="false" data-ui-action="pick_karakuri_snowman_kit" data-ui-hover="karakuri_snowman_kit" data-description="固定式のお餅砲台"><img src="../resourcepack/assets/winter/textures/item/karakuri_snowman_kit.png">雪だるま</button>
-<button aria-pressed="false" data-ui-action="pick_rescue_dog_whistle" data-ui-hover="rescue_dog_whistle" data-description="救助と資材回収を支援"><img src="../resourcepack/assets/winter/textures/item/rescue_dog_whistle.png">救助犬の笛</button>
-<button aria-pressed="false" data-ui-action="pick_roasted_mochi" data-ui-hover="roasted_mochi" data-description="鍋で調理する強化弾"><img src="../resourcepack/assets/winter/textures/item/roasted_mochi.png">焼き餅弾</button>
+<body class="hub" id="craft">
+<script src="illustrations.js"></script>
+<header>冬囲い工房</header>
+<nav><button data-ui-action="base">拠点管理</button>
+<button data-ui-action="craft" class="hot">クラフト</button>
+<button data-ui-action="ally">味方召喚</button>
+<button data-ui-action="cold">耐寒診断</button></nav>
+<button class="close" data-ui-action="close" aria-label="閉じる"><svg viewBox="0 0 20 20"><path d="M5 5L15 15M5 15L15 5" stroke="white" stroke-linecap="round" stroke-width="4"/></svg></button>
+<aside><h2>品目</h2></aside>
+<article></article>
+<section class="grid"><h2>クラフト一覧</h2>
+<button aria-pressed="false" data-ui-action="pick_winter_coat_t1" data-ui-hover="winter_coat_t1">防寒着 T1</button>
+<button aria-pressed="false" data-ui-action="pick_winter_coat_t2" data-ui-hover="winter_coat_t2">防寒着 T2</button>
+<button aria-pressed="false" data-ui-action="pick_kotatsu_trap" data-ui-hover="kotatsu_trap">魔性のこたつ</button>
+<button aria-pressed="false" data-ui-action="pick_tonjiru" data-ui-hover="tonjiru">豚汁</button>
+<button aria-pressed="false" data-ui-action="pick_oden" data-ui-hover="oden">おでん</button>
+<button aria-pressed="false" data-ui-action="pick_mochi_launcher" data-ui-hover="mochi_launcher">お餅ランチャー</button>
+<button aria-pressed="false" data-ui-action="pick_karakuri_snowman_kit" data-ui-hover="karakuri_snowman_kit">カラクリ雪だるま</button>
+<button aria-pressed="false" data-ui-action="pick_rescue_dog_whistle" data-ui-hover="rescue_dog_whistle">救助犬の笛</button>
+<button aria-pressed="false" data-ui-action="pick_roasted_mochi" data-ui-hover="roasted_mochi">焼き餅弾</button>
 </section>
-<button class="red execute" data-ui-action="execute">◆　クラフト実行　◆</button>
-<footer><span>技術 Lv</span><span>薪</span><span>スクラップ</span></footer>
-<template><article><b></b><img><strong></strong><small></small></article></template>
+
+<button class="hot execute" data-ui-action="execute">クラフト実行</button>
+<button class="bag" data-ui-action="recipes">薪 / スクラップ<span data-ui-slot="stock" data-sample="24 / 18"></span></button>
+<script src="hub.js"></script>
 </body></html>

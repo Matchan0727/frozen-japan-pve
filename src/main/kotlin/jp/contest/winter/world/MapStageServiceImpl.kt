@@ -26,7 +26,8 @@ import kotlin.math.floor
 class MapStageServiceImpl(
     private val plugin: JavaPlugin,
     private val configProvider: () -> GameConfig,
-    private val hudService: HudService
+    private val hudService: HudService,
+    private val enemyPoints: () -> List<AnchorPoint>
 ) : MapStageService {
 
     private val config: GameConfig get() = configProvider()
@@ -136,14 +137,7 @@ class MapStageServiceImpl(
         return anchor.toLocation(targetWorld)
     }
 
-    override fun resolveZone(location: Location): ZoneId {
-        for ((zoneId, box) in config.mapAnchors.zones) {
-            if (box.contains(location)) {
-                return zoneId
-            }
-        }
-        return ZoneId.BASE_TOWN
-    }
+    override fun resolveZone(location: Location): ZoneId = config.zoneAt(location) ?: ZoneId.BASE_TOWN
 
     override fun registerBlackoutHook(
         id: String,
@@ -200,10 +194,7 @@ class MapStageServiceImpl(
             add(anchors.repairDepot)
             anchors.gateThermometers.forEach { add(it.point) }
             anchors.futons.forEach { add(it.point) }
-            anchors.enemySpawns.cityBandits.forEach { add(it) }
-            anchors.enemySpawns.raidBandits.forEach { add(it) }
-            add(anchors.enemySpawns.snowOniBoss)
-            anchors.enemySpawns.oniMinions.forEach { add(it) }
+            addAll(enemyPoints())
         }
         for (pt in extraPoints) {
             val dx = pt.x - hearth.x
@@ -244,6 +235,8 @@ class MapStageServiceImpl(
     }
 
     fun applyWorldEnvironment(world: World, stage: SeasonStage) {
+        world.setGameRule(GameRules.SPAWN_MOBS, false)
+        world.setGameRule(GameRules.SPAWN_PATROLS, false)
         world.setGameRule(GameRules.ADVANCE_TIME, false)
         world.setGameRule(GameRules.ADVANCE_WEATHER, false)
         if (stage != SeasonStage.RISSHUN && world.difficulty == Difficulty.PEACEFUL) {
@@ -358,3 +351,7 @@ class MapStageServiceImpl(
     private val fadeExitTicks = 10
     internal val fadeTicksAfterBlackout: Long get() = fadeStayTicks.toLong() + fadeExitTicks
 }
+
+
+internal fun GameConfig.zoneAt(location: Location): ZoneId? =
+    mapAnchors.zones.entries.firstOrNull { it.value.contains(location) }?.key

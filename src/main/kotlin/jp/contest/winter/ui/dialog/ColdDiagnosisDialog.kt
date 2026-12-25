@@ -29,7 +29,9 @@ object ColdDiagnosisDialog {
         val tempRatio = (snap.bodyTemp / 100.0).coerceIn(0.0, 1.0)
         val deficit = snap.deficitC.roundToInt()
 
+        val townImmune = temperature.isTownWideColdImmunityActive(player.location)
         val advice = when {
+            townImmune -> "大囲炉裏（町全域・完全防寒中）"
             deficit >= 14 -> "極上鍋か防寒着 T2 を用意"
             deficit >= 8 -> "豚汁・おでんか防寒着を用意"
             deficit > 0 -> "焼き芋を左手に持つか囲炉裏へ"
@@ -38,11 +40,11 @@ object ColdDiagnosisDialog {
         val header = Component.text("耐寒診断")
         val body = CanvasDialogBuilder.banner("防寒診断　・　耐寒の内訳",
             "体温 ${snap.bodyTemp.roundToInt()}%　実効 ${snap.effectiveTempC.roundToInt()}℃",
-            "外気 ${snap.ambientTempC.roundToInt()}℃　大囲炉裏 +${snap.hearthProximityBonusC.roundToInt()}℃",
+            "外気 ${snap.ambientTempC.roundToInt()}℃　囲炉裏熱源 +${snap.hearthProximityBonusC.roundToInt()}℃",
             "基礎 +${breakdown.baseResistanceC.roundToInt()}℃　装備 +${breakdown.armorBonusC.roundToInt()}℃　車内 +${breakdown.vehicleBonusC.roundToInt()}℃",
             "料理 +${breakdown.foodBuffBonusC.roundToInt()}℃ 残${breakdown.foodBuffRemainingSeconds}秒　左手 +${breakdown.offhandBonusC.roundToInt()}℃",
-            "おしくらまんじゅう +${breakdown.huddleBonusC.roundToInt()}℃",
-            (if (deficit > 0) "不足 $deficit℃　" else "") + advice,
+            "おしくら +${breakdown.huddleBonusC.roundToInt()}℃　御神火 +${breakdown.blessingBonusC.roundToInt()}℃",
+            (if (!townImmune && deficit > 0) "不足 $deficit℃　" else "") + advice,
             gauge = "heat_${(tempRatio * 20).roundToInt()}"
         )
 

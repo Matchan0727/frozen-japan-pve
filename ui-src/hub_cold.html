@@ -1,14 +1,21 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><link rel="stylesheet" href="theme.css">
 <title>冬囲い工房 ・ 耐寒診断</title>
-<body>
-<header>❄ 冬囲い工房</header>
-<nav><button data-ui-action="base" >拠点管理</button>
-<button data-ui-action="craft" >クラフト</button>
-<button data-ui-action="ally" >味方召喚</button>
-<button data-ui-action="cold" class="red">耐寒診断</button></nav>
-<aside><h2>◆ 現在地の診断 ◆</h2><div>体温 %</div><div>外気温 ℃</div><div>体感温度 ℃</div><div>不足 ℃</div><div>装備補正 ℃</div></aside>
-<main><button class="red" data-ui-action="refresh">もう一度診断</button>
-<button class="" data-ui-action="details">耐寒の内訳と対策</button>
-<button class="" data-ui-action="recipes">料理のレシピを見る</button></main>
-<footer>❄　 山麓の町　・　冬の備え　 ❄</footer>
+<body class="hub" id="cold">
+<script src="illustrations.js"></script>
+<header>冬囲い工房</header>
+<nav><button data-ui-action="base">拠点管理</button>
+<button data-ui-action="craft">クラフト</button>
+<button data-ui-action="ally">味方召喚</button>
+<button data-ui-action="cold" class="hot">耐寒診断</button></nav>
+<button class="close" data-ui-action="close" aria-label="閉じる"><svg viewBox="0 0 20 20"><path d="M5 5L15 15M5 15L15 5" stroke="white" stroke-linecap="round" stroke-width="4"/></svg></button>
+<section class="graph">
+<div>実効気温<span data-ui-slot="bar0"></span><span data-ui-slot="stat0" data-sample="-22℃"></span></div>
+<div>基礎耐寒<span data-ui-slot="bar1"></span><span data-ui-slot="stat1" data-sample="5℃"></span></div>
+<div>防寒装備<span data-ui-slot="bar2"></span><span data-ui-slot="stat2" data-sample="8℃"></span></div>
+<div>料理効果<span data-ui-slot="bar3"></span><span data-ui-slot="stat3" data-sample="0℃"></span></div>
+<div>左手・密集・車内<span data-ui-slot="bar4"></span><span data-ui-slot="stat4" data-sample="3℃"></span></div>
+</section>
+<span data-ui-slot="advice" data-sample="6℃不足　囲炉裏へ移動しよう"></span>
+<div class="actions"><button data-ui-action="refresh">再診断</button><button class="hot" data-ui-action="details">内訳を見る</button></div>
+<script src="hub.js"></script>
 </body></html>

@@ -3,6 +3,9 @@ package jp.contest.winter.combat
 import jp.contest.winter.core.SessionStatsTracker
 
 import jp.contest.winter.api.AnchorPoint
+import jp.contest.winter.setup.SpawnPoints
+import jp.contest.winter.setup.drawSpawn
+import org.bukkit.entity.Enemy
 import jp.contest.winter.api.BaseDefenseService
 import jp.contest.winter.api.BlockPos
 import jp.contest.winter.api.CombatService
@@ -78,6 +81,7 @@ class CombatServiceImpl(
     private val skillService: SkillServiceImpl,
     private val hudService: HudService,
     private val displayFacade: DefaultDisplayFacade,
+    private val spawnPoints: () -> SpawnPoints,
     private val onSnowOniDefeated: () -> Unit
 ) : CombatService, Listener {
 
@@ -122,6 +126,11 @@ class CombatServiceImpl(
     var allySummonService: AllySummonService? = null
     var modelBridge: ModelBridge = NoOpModelBridge
     var modelConfig: ModelConfig = ModelConfig.EMPTY
+    var hearthRegionProvider: () -> jp.contest.winter.world.HearthRegion = {
+        jp.contest.winter.world.HearthRegion.defaultFromCenter(config.mapAnchors.hearth)
+    }
+    private val hearthRegion: jp.contest.winter.world.HearthRegion
+        get() = hearthRegionProvider()
     private var spawningActive: Boolean = false
     private var activeSpawningStage: SeasonStage = SeasonStage.SHIWASU
     private var activePlayerCount: Int = 1
@@ -129,7 +138,7 @@ class CombatServiceImpl(
     private var nextWaveTick: Long = 20L
     private var lastAnnouncedEscalationTier: Int = 0
     private var snowOniSpawnedThisStage: Boolean = false
-    private var fallbackNoticeLoggedForStage: SeasonStage? = null
+    private var nextSpawnWarningTick = 0L
     private var pendingSpawnModelDef: EnemyModelDefinition? = null
 
     init {
@@ -176,6 +185,20 @@ class CombatServiceImpl(
     }
 
     override fun spawnEnemy(type: EnemyType, location: Location): LivingEntity? {
+        val point = candidates(type).firstOrNull {
+            it.x == location.x && it.y == location.y && it.z == location.z
+        } ?: return null
+        return createEnemy(type, point.toLocation(location.world ?: return null))
+    }
+
+    fun spawnRegistered(type: EnemyType, world: World): LivingEntity? {
+        val point = candidates(type).drawSpawn() ?: return null
+        return createEnemy(type, point.toLocation(world))
+    }
+
+    private fun createEnemy(type: EnemyType, location: Location): LivingEntity? {
+        val point = AnchorPoint(location.x, location.y, location.z)
+        if (spawnPoints().exclusion(point, config.mapAnchors, hearthRegion) != null) return null
         val factory = factories[type] ?: return null
         val world = location.world ?: return null
         if (world.difficulty == Difficulty.PEACEFUL) {
@@ -313,7 +336,7 @@ class CombatServiceImpl(
         if (stage == SeasonStage.SHOGATSU) gateNegotiation.enterShogatsu(stageElapsedTicks)
         activePlayerCount = playerCount.coerceAtLeast(1)
         spawningActive = true
-        fallbackNoticeLoggedForStage = null
+        nextSpawnWarningTick = 0L
         nextWaveTick = when (stage) {
             SeasonStage.SHIWASU -> 20L
             SeasonStage.SHOGATSU -> 30L
@@ -612,10 +635,10 @@ class CombatServiceImpl(
 
         // 第3節: 雪鬼ボス出現（1体のみ）
         if (activeSpawningStage == SeasonStage.SETSUBUN && !snowOniSpawnedThisStage && stageElapsedTicks >= 20L) {
-            snowOniSpawnedThisStage = true
-            val bossLoc = resolveSafeBossSpawnLocation(world)
-            val spawned = spawnEnemy(EnemyType.SNOW_ONI, bossLoc)
+            val spawned = spawnRegistered(EnemyType.SNOW_ONI, world)
             if (spawned != null) {
+                snowOniSpawnedThisStage = true
+                val bossLoc = spawned.location
                 plugin.logger.info(
                     "[CombatService] 雪鬼出現: loc=(${bossLoc.blockX},${bossLoc.blockY},${bossLoc.blockZ}) world=${world.name}"
                 )
@@ -636,12 +659,7 @@ class CombatServiceImpl(
 
         when (activeSpawningStage) {
             SeasonStage.SHIWASU -> {
-                val safeLocs = resolveEffectiveAnchors(
-                    world = world,
-                    primary = config.mapAnchors.enemySpawns.cityBandits,
-                    secondary = config.mapAnchors.enemySpawns.raidBandits,
-                    defaultDistFromHearth = 34.0
-                )
+                val safeLocs = candidates(EnemyType.BANDIT)
                 if (safeLocs.isEmpty()) return
                 val activeBandits = if (useSnapshot) countInSnapshot(activeEnemies, EnemyType.BANDIT) else getActiveEnemyCount(EnemyType.BANDIT)
                 val toSpawn = min(plan.waveBanditCount, (plan.maxConcurrentBandits - activeBandits).coerceAtLeast(0))
@@ -649,8 +667,8 @@ class CombatServiceImpl(
                     var spawnedCount = 0
                     var lastLoc: Location? = null
                     repeat(toSpawn) {
-                        val loc = snapToSafeGround(jitterLocation(safeLocs.random(), 1.4), config.mapAnchors.hearth.y)
-                        if (spawnEnemy(EnemyType.BANDIT, loc) != null) {
+                        val loc = safeLocs.drawSpawn()?.toLocation(world) ?: return@repeat
+                        if (createEnemy(EnemyType.BANDIT, loc) != null) {
                             spawnedCount++
                             lastLoc = loc
                         }
@@ -661,12 +679,7 @@ class CombatServiceImpl(
                 }
             }
             SeasonStage.SHOGATSU -> {
-                val safeLocs = resolveEffectiveAnchors(
-                    world = world,
-                    primary = config.mapAnchors.enemySpawns.raidBandits,
-                    secondary = config.mapAnchors.enemySpawns.cityBandits,
-                    defaultDistFromHearth = 24.0
-                )
+                val safeLocs = candidates(EnemyType.BANDIT)
                 if (safeLocs.isEmpty()) return
                 val activeBandits = if (useSnapshot) countInSnapshot(activeEnemies, EnemyType.BANDIT) else getActiveEnemyCount(EnemyType.BANDIT)
                 val extraBandits = if (gateNegotiation.bonusBandits) 1 else 0
@@ -676,8 +689,8 @@ class CombatServiceImpl(
                     var spawnedCount = 0
                     var lastLoc: Location? = null
                     repeat(toSpawn) {
-                        val loc = snapToSafeGround(jitterLocation(safeLocs.random(), 1.6), config.mapAnchors.hearth.y)
-                        val enemy = spawnEnemy(EnemyType.BANDIT, loc)
+                        val loc = safeLocs.drawSpawn()?.toLocation(world) ?: return@repeat
+                        val enemy = createEnemy(EnemyType.BANDIT, loc)
                         if (enemy != null) {
                             spawnedCount++
                             lastLoc = loc
@@ -694,7 +707,7 @@ class CombatServiceImpl(
                     if (spawnedCount > 0) {
                         gateNegotiation.markFirstWaveSpawned()
                         hudService.pushToast(
-                            mm.deserialize("<yellow>野盗の一団が橋から接近！（${spawnedCount}体）</yellow>"),
+                            mm.deserialize("<yellow>野盗の一団が接近！（${spawnedCount}体）</yellow>"),
                             ToastPriority.EVENT,
                             70L
                         )
@@ -716,12 +729,7 @@ class CombatServiceImpl(
                     )
                 }
 
-                val banditLocs = resolveEffectiveAnchors(
-                    world = world,
-                    primary = config.mapAnchors.enemySpawns.raidBandits,
-                    secondary = config.mapAnchors.enemySpawns.cityBandits,
-                    defaultDistFromHearth = 24.0
-                )
+                val banditLocs = candidates(EnemyType.BANDIT)
                 val activeBandits = if (useSnapshot) countInSnapshot(activeEnemies, EnemyType.BANDIT) else getActiveEnemyCount(EnemyType.BANDIT)
                 val banditsToSpawn = min(
                     plan.waveBanditCount,
@@ -729,18 +737,13 @@ class CombatServiceImpl(
                 )
                 if (banditLocs.isNotEmpty() && banditsToSpawn > 0) {
                     repeat(banditsToSpawn) {
-                        val loc = snapToSafeGround(jitterLocation(banditLocs.random(), 1.6), config.mapAnchors.hearth.y)
-                        spawnEnemy(EnemyType.BANDIT, loc)
+                        val loc = banditLocs.drawSpawn()?.toLocation(world) ?: return@repeat
+                        createEnemy(EnemyType.BANDIT, loc)
                     }
                     plugin.logger.info("[CombatService] ウェーブ出現: stage=SETSUBUN type=BANDIT count=$banditsToSpawn")
                 }
 
-                val minionLocs = resolveEffectiveAnchors(
-                    world = world,
-                    primary = config.mapAnchors.enemySpawns.oniMinions,
-                    secondary = config.mapAnchors.enemySpawns.raidBandits,
-                    defaultDistFromHearth = 24.0
-                )
+                val minionLocs = candidates(EnemyType.ONI_MINION)
                 val activeMinions = if (useSnapshot) countInSnapshot(activeEnemies, EnemyType.ONI_MINION) else getActiveEnemyCount(EnemyType.ONI_MINION)
                 val minionsToSpawn = min(
                     plan.waveMinionCount,
@@ -748,8 +751,8 @@ class CombatServiceImpl(
                 )
                 if (minionLocs.isNotEmpty() && minionsToSpawn > 0) {
                     repeat(minionsToSpawn) {
-                        val loc = snapToSafeGround(jitterLocation(minionLocs.random(), 1.8), config.mapAnchors.hearth.y)
-                        spawnEnemy(EnemyType.ONI_MINION, loc)
+                        val loc = minionLocs.drawSpawn()?.toLocation(world) ?: return@repeat
+                        createEnemy(EnemyType.ONI_MINION, loc)
                     }
                     plugin.logger.info("[CombatService] ウェーブ出現: stage=SETSUBUN type=ONI_MINION count=$minionsToSpawn")
                 }
@@ -919,7 +922,7 @@ class CombatServiceImpl(
                                 hearthLoc = hearthLoc,
                                 hitsToBreak = CombatBalance.BANDIT_BLOCK_HITS_TO_BREAK *
                                     if (currentStage == SeasonStage.SHOGATSU && gateNegotiation.weakFenceAttacks(stageElapsedTicks)) 2 else 1,
-                                hearthRange = 3.2,
+                                hearthRange = 2.2,
                                 hearthDamage = CombatBalance.BANDIT_HEARTH_DAMAGE,
                                 playerAggroRange = 8.5,
                                 moveSpeed = 1.05
@@ -936,7 +939,7 @@ class CombatServiceImpl(
                             state = state,
                             hearthLoc = hearthLoc,
                             hitsToBreak = CombatBalance.ONI_MINION_BLOCK_HITS_TO_BREAK,
-                            hearthRange = 3.0,
+                            hearthRange = 2.0,
                             hearthDamage = CombatBalance.ONI_MINION_HEARTH_DAMAGE,
                             playerAggroRange = 6.5,
                             moveSpeed = 1.15
@@ -974,13 +977,15 @@ class CombatServiceImpl(
     }
 
     private fun tickSnowOniAi(mob: Mob, state: EnemyRuntimeState, hearthLoc: Location) {
+        val region = hearthRegion
+        val surfaceTarget = region.nearestSurfacePoint(mob.location).toLocation(mob.world)
         advanceAndAttackBase(
             mob = mob,
             type = EnemyType.SNOW_ONI,
             state = state,
             hearthLoc = hearthLoc,
             hitsToBreak = 1,
-            hearthRange = 6.8,
+            hearthRange = 4.5,
             hearthDamage = CombatBalance.SNOW_ONI_HEARTH_MELEE_DAMAGE,
             playerAggroRange = 14.0,
             moveSpeed = 1.0
@@ -989,9 +994,9 @@ class CombatServiceImpl(
         // パターン1: 大囲炉裏・防衛プレイヤーへの大型雪塊投擲（雄叫び予備動作あり）
         state.boulderCooldownTicks -= CombatBalance.AI_TICK_INTERVAL
         if (state.boulderCooldownTicks <= 0L) {
-            val hearthDistSq = mob.location.distanceSquared(hearthLoc)
+            val hearthDist = region.distanceToSurface(mob.location)
             val nearestDefender = findNearestDefender(mob.location, 28.0)
-            if (hearthDistSq <= 42.0 * 42.0 || nearestDefender != null) {
+            if (hearthDist <= 42.0 || nearestDefender != null) {
                 state.boulderCooldownTicks = CombatBalance.SNOW_ONI_BOULDER_COOLDOWN_TICKS
                 val aimDefender = nearestDefender != null &&
                     nearestDefender.location.distanceSquared(mob.location) <= 22.0 * 22.0 &&
@@ -999,7 +1004,7 @@ class CombatServiceImpl(
                 val targetLoc = if (aimDefender) {
                     nearestDefender.location.clone().add(0.0, 1.0, 0.0)
                 } else {
-                    hearthLoc.clone().add(0.0, 1.0, 0.0)
+                    surfaceTarget.clone().add(0.0, 1.0, 0.0)
                 }
                 enterMouthOpen(
                     mob = mob,
@@ -1046,7 +1051,9 @@ class CombatServiceImpl(
         repeat(summonCount) { idx ->
             val offsetX = if (idx % 2 == 0) 2.0 else -2.0
             val spawnLoc = mob.location.clone().add(offsetX, 0.0, 0.5)
-            spawnEnemy(EnemyType.ONI_MINION, spawnLoc)
+            if (spawnLoc.block.type.isAir && spawnLoc.clone().add(0.0, 1.0, 0.0).block.type.isAir) {
+                createEnemy(EnemyType.ONI_MINION, spawnLoc)
+            }
         }
     }
 
@@ -1179,8 +1186,17 @@ class CombatServiceImpl(
         playerAggroRange: Double,
         moveSpeed: Double
     ) {
+        val region = hearthRegion
+        val surfaceLoc = region.nearestSurfacePoint(mob.location).toLocation(mob.world)
+        val approachLoc = region.nearestOuterApproachPoint(
+            mob.location.x,
+            mob.location.y,
+            mob.location.z,
+            outwardOffset = if (type == EnemyType.SNOW_ONI) 1.8 else 0.75
+        ).toLocation(mob.world)
+
         // 1. 進行方向の破壊可能ブロック（柵・バリケード）を攻撃して突破口を開く
-        val blockingPos = findBlockingDestructible(mob, hearthLoc, checkUpper = (type == EnemyType.SNOW_ONI))
+        val blockingPos = findBlockingDestructible(mob, surfaceLoc, checkUpper = (type == EnemyType.SNOW_ONI))
         if (blockingPos != null) {
             mob.target = null
             mob.pathfinder.stopPathfinding()
@@ -1215,17 +1231,17 @@ class CombatServiceImpl(
             return
         }
 
-        // 2. 大囲炉裏到達時は大囲炉裏へ攻撃
-        if (mob.location.distanceSquared(hearthLoc) <= hearthRange * hearthRange) {
+        // 2. 大囲炉裏到達時は大囲炉裏へ攻撃（表面距離基準）
+        if (region.distanceToSurface(mob.location) <= hearthRange) {
             mob.target = null
             state.hearthAttackCooldownTicks -= CombatBalance.AI_TICK_INTERVAL
             if (state.hearthAttackCooldownTicks <= 0L) {
                 state.hearthAttackCooldownTicks = if (type == EnemyType.SNOW_ONI) 30L else 20L
-                faceLocation(mob, hearthLoc)
+                faceLocation(mob, surfaceLoc)
                 mob.swingMainHand()
                 playEnemyStateAnim(mob, state, "attack_heavy", loop = null, forceRestart = true, protectTicks = 25L)
                 baseDefenseService.damageHearth(hearthDamage, type.name.lowercase())
-                val fxLoc = hearthLoc.clone().add(0.0, 0.8, 0.0)
+                val fxLoc = surfaceLoc.clone().add(0.0, 0.8, 0.0)
                 mob.world.spawnParticle(Particle.SMOKE, fxLoc, 6, 0.35, 0.25, 0.35, 0.02)
                 mob.world.spawnParticle(Particle.CRIT, fxLoc, 5, 0.3, 0.25, 0.3, 0.05)
                 mob.world.playSound(fxLoc, Sound.ENTITY_PLAYER_ATTACK_STRONG, 0.85f, 0.8f)
@@ -1233,13 +1249,13 @@ class CombatServiceImpl(
             return
         }
 
-        // 3. 近くの防衛プレイヤーがいれば迎撃、いなければ大囲炉裏へ向かう
+        // 3. 近くの防衛プレイヤーがいれば迎撃、いなければ大囲炉裏外周へ向かう
         val nearestPlayer = findNearestDefender(mob.location, playerAggroRange)
         if (nearestPlayer != null) {
             mob.target = nearestPlayer
         } else {
             mob.target = null
-            val waypoint = computeSteppedWaypoint(mob.location, hearthLoc, maxStep = 18.0)
+            val waypoint = computeSteppedWaypoint(mob.location, approachLoc, maxStep = 18.0)
             mob.pathfinder.moveTo(waypoint, moveSpeed)
         }
     }
@@ -1319,132 +1335,16 @@ class CombatServiceImpl(
         mob.setRotation(yaw, mob.location.pitch)
     }
 
-    private fun resolveEffectiveAnchors(
-        world: World,
-        primary: List<AnchorPoint>,
-        secondary: List<AnchorPoint>,
-        defaultDistFromHearth: Double
-    ): List<Location> {
-        val hearth = config.mapAnchors.hearth
-        val raw = primary.ifEmpty { secondary }
-        val valid = raw.filter { pt ->
-            if (CombatLogic.isUntouchedTemplateEnemyAnchor(pt, hearth)) return@filter false
-            val dx = pt.x - hearth.x
-            val dz = pt.z - hearth.z
-            dx * dx + dz * dz <= 220.0 * 220.0
+    private fun candidates(type: EnemyType): List<AnchorPoint> {
+        val points = spawnPoints()
+        val map = config.mapAnchors
+        val region = hearthRegion
+        if (stageElapsedTicks >= nextSpawnWarningTick) {
+            nextSpawnWarningTick = stageElapsedTicks + 1200L
+            points.warnings(map, region).forEach { plugin.logger.warning("[CombatService] $it") }
         }
-
-        val nonMountain = valid.filter { mapStageService.resolveZone(it.toLocation(world)) != ZoneId.MOUNTAIN }
-        val chosen = when {
-            nonMountain.isNotEmpty() -> nonMountain.map { it.toLocation(world) }
-            valid.isNotEmpty() -> {
-                if (fallbackNoticeLoggedForStage != activeSpawningStage) {
-                    fallbackNoticeLoggedForStage = activeSpawningStage
-                    plugin.logger.warning("[CombatService] 登録スポーン地点が全て MOUNTAIN ゾーン内のため、座標をそのまま使用します。")
-                }
-                valid.map { it.toLocation(world) }
-            }
-            else -> {
-                if (fallbackNoticeLoggedForStage != activeSpawningStage) {
-                    fallbackNoticeLoggedForStage = activeSpawningStage
-                    plugin.logger.info(
-                        "[CombatService] 有効な敵スポーン地点が未設定（または拠点から遠すぎる）ため、" +
-                            "大囲炉裏から ${defaultDistFromHearth.toInt()}m のフォールバック地点に自動出現させます。"
-                    )
-                }
-                buildFallbackSpawnLocations(world, hearth, defaultDistFromHearth)
-            }
-        }
-        return chosen.map { snapToSafeGround(it, hearth.y) }
+        return points.valid(type, map, region)
     }
-
-    private fun resolveSafeBossSpawnLocation(world: World): Location {
-        val hearth = config.mapAnchors.hearth
-        val boss = config.mapAnchors.enemySpawns.snowOniBoss
-        val dx = boss.x - hearth.x
-        val dz = boss.z - hearth.z
-        val bossValid = !CombatLogic.isUntouchedTemplateEnemyAnchor(boss, hearth) &&
-            (dx * dx + dz * dz <= 220.0 * 220.0) &&
-            mapStageService.resolveZone(boss.toLocation(world)) != ZoneId.MOUNTAIN
-
-        if (bossValid) {
-            return snapToSafeGround(boss.toLocation(world), hearth.y)
-        }
-        return resolveEffectiveAnchors(
-            world = world,
-            primary = config.mapAnchors.enemySpawns.raidBandits,
-            secondary = config.mapAnchors.enemySpawns.cityBandits,
-            defaultDistFromHearth = 28.0
-        ).first()
-    }
-
-    private fun buildFallbackSpawnLocations(
-        world: World,
-        hearth: AnchorPoint,
-        dist: Double
-    ): List<Location> {
-        val gate = config.mapAnchors.gateThermometers.firstOrNull()?.point
-        val dirX: Double
-        val dirZ: Double
-        if (gate != null) {
-            val gdx = gate.x - hearth.x
-            val gdz = gate.z - hearth.z
-            val gLen = sqrt(gdx * gdx + gdz * gdz)
-            if (gLen > 1.0) {
-                dirX = gdx / gLen
-                dirZ = gdz / gLen
-            } else {
-                dirX = 0.0
-                dirZ = 1.0
-            }
-        } else {
-            dirX = 0.0
-            dirZ = 1.0
-        }
-        val perpX = -dirZ
-        val perpZ = dirX
-        val candidatePairs = listOf(
-            Location(world, hearth.x + dirX * dist + perpX * 4.0, hearth.y, hearth.z + dirZ * dist + perpZ * 4.0),
-            Location(world, hearth.x + dirX * dist - perpX * 4.0, hearth.y, hearth.z + dirZ * dist - perpZ * 4.0)
-        )
-        val nonMountain = candidatePairs.filter { mapStageService.resolveZone(it) != ZoneId.MOUNTAIN }
-        return if (nonMountain.isNotEmpty()) nonMountain else candidatePairs
-    }
-
-    private fun snapToSafeGround(loc: Location, fallbackY: Double): Location {
-        val world = loc.world ?: return loc.clone()
-        loc.chunk.load(true)
-        val bx = loc.blockX
-        val bz = loc.blockZ
-        val baseY = loc.blockY.coerceIn(world.minHeight + 2, world.maxHeight - 3)
-        fun isStandable(y: Int): Boolean {
-            val below = world.getBlockAt(bx, y - 1, bz)
-            val feet = world.getBlockAt(bx, y, bz)
-            val head = world.getBlockAt(bx, y + 1, bz)
-            return below.type.isSolid && feet.isPassable && head.isPassable
-        }
-        if (isStandable(baseY)) return Location(world, loc.x, baseY.toDouble(), loc.z, loc.yaw, loc.pitch)
-        for (center in listOf(baseY, fallbackY.toInt().coerceIn(world.minHeight + 2, world.maxHeight - 3))) {
-            for (delta in 1..12) {
-                val up = center + delta
-                if (up < world.maxHeight - 3 && isStandable(up)) {
-                    return Location(world, loc.x, up.toDouble(), loc.z, loc.yaw, loc.pitch)
-                }
-                val down = center - delta
-                if (down > world.minHeight + 1 && isStandable(down)) {
-                    return Location(world, loc.x, down.toDouble(), loc.z, loc.yaw, loc.pitch)
-                }
-            }
-        }
-        return Location(world, loc.x, fallbackY, loc.z, loc.yaw, loc.pitch)
-    }
-
-    private fun jitterLocation(base: Location, radius: Double): Location =
-        base.clone().add(
-            Random.nextDouble(-radius, radius),
-            0.0,
-            Random.nextDouble(-radius, radius)
-        )
 
     private fun resolveGroundAnchor(loc: Location): Location {
         val world = loc.world ?: return loc.clone()
@@ -1474,8 +1374,11 @@ class CombatServiceImpl(
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     fun onCreatureSpawn(event: CreatureSpawnEvent) {
-        if (event.entity.persistentDataContainer.has(PdcKeys.ENEMY_TYPE, PersistentDataType.STRING)) {
-            event.isCancelled = false
+        if (event.spawnReason == CreatureSpawnEvent.SpawnReason.CUSTOM || event.entity !is Enemy) return
+        if (sessionService.phase != GamePhase.ACTIVE && sessionService.phase != GamePhase.TRANSITIONING) return
+        val world = event.entity.world
+        if (world.name in config.mapAnchors.worlds.values || world == mapStageService.getWorld(sessionService.currentStage)) {
+            event.isCancelled = true
         }
     }
 
@@ -1799,9 +1702,8 @@ class CombatServiceImpl(
             world.playSound(impactLoc, Sound.BLOCK_GLASS_BREAK, 1.0f, 0.75f)
             world.playSound(impactLoc, Sound.ENTITY_GENERIC_EXPLODE, 0.45f, 1.35f)
 
-            val hearthLoc = config.mapAnchors.hearth.toLocation(world)
             kotatsuTrapService?.checkAndSmashByOniBoulder(impactLoc)
-            if (impactLoc.distanceSquared(hearthLoc) <= 3.8 * 3.8) {
+            if (hearthRegion.distanceToSurface(impactLoc) <= 3.0) {
                 baseDefenseService.damageHearth(CombatBalance.SNOW_ONI_BOULDER_HEARTH_DAMAGE, "snow_oni_boulder")
             }
 

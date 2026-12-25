@@ -25,6 +25,7 @@ import jp.contest.winter.core.SessionServiceImpl
 import jp.contest.winter.core.SleepController
 import jp.contest.winter.core.WinterCommand
 import jp.contest.winter.display.DefaultDisplayFacade
+import jp.contest.winter.display.HearthVisualService
 import jp.contest.winter.display.bettermodel.BetterModelAssetDeployer
 import jp.contest.winter.display.bettermodel.ModelBridge
 import jp.contest.winter.display.bettermodel.ModelBridgeFactory
@@ -44,6 +45,7 @@ import jp.contest.winter.ui.dialog.DialogStationController
 import jp.contest.winter.ui.hud.HudServiceImpl
 import jp.contest.winter.world.BaseDefenseServiceImpl
 import jp.contest.winter.world.ChunkTicketRegistry
+import jp.contest.winter.world.HearthTemplateManager
 import jp.contest.winter.world.MapStageServiceImpl
 import jp.contest.winter.world.SnowVehicleService
 import net.kyori.adventure.text.minimessage.MiniMessage
@@ -102,6 +104,8 @@ class WinterPlugin : JavaPlugin() {
     private lateinit var kotatsuTrapService: KotatsuTrapService
     private lateinit var allySummonService: AllySummonService
     private lateinit var snowVehicleService: SnowVehicleService
+    private lateinit var hearthTemplateManager: HearthTemplateManager
+    private lateinit var hearthVisualService: HearthVisualService
     private lateinit var chunkTickets: ChunkTicketRegistry
     private lateinit var modelAssetDeployer: BetterModelAssetDeployer
     private var startupChangedModelIds: Set<String> = emptySet()
@@ -169,14 +173,31 @@ class WinterPlugin : JavaPlugin() {
             allyCountProvider = { allySummonRef.getActiveCounts() }
         )
         hudRef = hudService
-        val mapStageService = MapStageServiceImpl(this, configProvider, hudService)
+        val mapStageService = MapStageServiceImpl(this, configProvider, hudService) {
+            mapConfigManager.spawns.run { bandits + oni }
+        }
         mapStageService.onWorldLeaving = { oldWorldName ->
+            if (::setupWandController.isInitialized) setupWandController.stopPreviews()
             modelBridge.purgeWorldTrackers(oldWorldName)
         }
         val baseDefenseService = BaseDefenseServiceImpl(this, configProvider, mapStageService, skillService)
         baseDefenseService.modelBridge = modelBridge
         baseDefenseService.modelConfig = modelConfig
+        baseDefenseService.hearthRegionProvider = { mapConfigManager.hearthRegion }
+        baseDefenseService.presetProvider = { sessionRef.selectedPreset }
+        baseDefenseService.participantCountProvider = {
+            sessionRef.getParticipants().size.takeIf { it > 0 } ?: Bukkit.getOnlinePlayers().size.coerceAtLeast(1)
+        }
         baseDefenseRef = baseDefenseService
+        hearthTemplateManager = HearthTemplateManager(this)
+        hearthVisualService = HearthVisualService(
+            plugin = this,
+            sessionProvider = { sessionRef },
+            mapStageService = mapStageService,
+            baseDefenseService = baseDefenseService,
+            hudService = hudService,
+            templateManager = hearthTemplateManager
+        )
 
         val temperatureService = TemperatureServiceImpl(
             plugin = this,
@@ -189,6 +210,7 @@ class WinterPlugin : JavaPlugin() {
         )
         temperatureRef = temperatureService
         val combatService = CombatServiceImpl(
+            spawnPoints = { mapConfigManager.spawns },
             plugin = this,
             configProvider = configProvider,
             sessionService = sessionProxy,
@@ -212,6 +234,7 @@ class WinterPlugin : JavaPlugin() {
         mapConfigManager.onGateNegotiationChanged = combatService::setGateNegotiationEnabled
         combatService.modelBridge = modelBridge
         combatService.modelConfig = modelConfig
+        combatService.hearthRegionProvider = { mapConfigManager.hearthRegion }
         allySummonService = AllySummonService(
             configProvider = configProvider,
             sessionProvider = { sessionRef },
@@ -311,12 +334,16 @@ class WinterPlugin : JavaPlugin() {
             skillService = skillService,
             dialogService = dialogService
         )
-        setupWandController = SetupWandController(this, mapConfigManager)
+        setupWandController = SetupWandController(this, mapConfigManager) {
+            sessionImpl.phase == jp.contest.winter.api.GamePhase.LOBBY
+        }
         setupDialog = SetupDialog(mapConfigManager, setupWandController)
         lobbyItemController = LobbyItemController({ sessionImpl }, dialogService)
         resourcePackService = ResourcePackService(this)
 
+        mapConfigManager.onSpawnsChanged = setupWandController.visualizer::refresh
         mapConfigManager.onConfigChanged = { targetWorld ->
+            setupWandController.visualizer.refresh()
             mapStageService.onConfigReloaded()
             baseDefenseService.reloadDestructibles()
             val world = targetWorld ?: mapStageService.getWorld(sessionImpl.currentStage)
@@ -327,6 +354,7 @@ class WinterPlugin : JavaPlugin() {
                 baseDefenseService.spawnRepairDepotInteraction(world)
                 sleepController.spawnFutonInteractions(world, sessionImpl.sessionId)
                 snowVehicleService.spawnGarageStation(world, sessionImpl.sessionId)
+                hearthVisualService.rebuildInWorld(world, sessionImpl.sessionId, applyTemplate = false)
             }
         }
 
@@ -353,8 +381,19 @@ class WinterPlugin : JavaPlugin() {
             baseDefenseService.spawnRepairDepotInteraction(world)
             sleepController.spawnFutonInteractions(world, sid)
             snowVehicleService.spawnGarageStation(world, sid)
+            hearthVisualService.rebuildInWorld(world, sid, applyTemplate = true)
         }
 
+        sessionImpl.beforeSessionStart = {
+            setupWandController.stopPreviews()
+            val warnings = mapConfigManager.spawns.warnings(mapConfigManager.currentConfig.mapAnchors)
+            for (warning in warnings) {
+                logger.warning(warning)
+                server.onlinePlayers.filter { it.isOp || it.hasPermission("winter.admin") }.forEach {
+                    it.sendMessage(net.kyori.adventure.text.Component.text("⚠ $warning", net.kyori.adventure.text.format.NamedTextColor.RED))
+                }
+            }
+        }
         sessionImpl.onSessionStarted = { startWorld, sid ->
             lobbyItemController.removeFromAllOnline()
             // 前試合の大鍋の具材・完成品、料理/技術スキル Lv を持ち越さない
@@ -365,6 +404,7 @@ class WinterPlugin : JavaPlugin() {
             mochiUsuStation.spawn(startWorld, sid)
             dialogStationController.spawnAll(startWorld, sid)
             snowVehicleService.spawnGarageStation(startWorld, sid)
+            hearthVisualService.rebuildInWorld(startWorld, sid, applyTemplate = true)
         }
         sessionImpl.onSessionStopped = {
             mochiLauncherHandler.resetAll()
@@ -414,6 +454,22 @@ class WinterPlugin : JavaPlugin() {
                 80L
             )
         }
+        baseDefenseImpl.onHearthLevelUp = { newLevel, spec, isDebug ->
+            if (!isDebug && spec.upgradeBlessingDurationSec > 0 && spec.upgradeBlessingResistBonus > 0.0) {
+                temperatureImpl.grantHearthBlessingToAll(
+                    bonusResistanceC = spec.upgradeBlessingResistBonus,
+                    durationSeconds = spec.upgradeBlessingDurationSec
+                )
+            }
+            val activeWorld = mapStageService.getWorld(sessionImpl.currentStage)
+            if (activeWorld != null) {
+                hearthVisualService.playLevelUpBurst(activeWorld, newLevel, spec, isDebug)
+            }
+        }
+        baseDefenseImpl.onHearthUpgradesReloaded = {
+            hearthVisualService.updateOverheadTextIfDirty()
+            hudImpl.tickUpdate()
+        }
 
         // 第1号武器: お餅ランチャーをデフォルト登録
         weaponRegistry.register(mochiLauncherHandler)
@@ -439,6 +495,7 @@ class WinterPlugin : JavaPlugin() {
         nabeStationService.onEnable()
         mochiUsuStation.onEnable()
         dialogStationController.onEnable()
+        hearthVisualService.onEnable()
         setupWandController.onEnable()
         resourcePackService.onEnable()
 
@@ -486,7 +543,9 @@ class WinterPlugin : JavaPlugin() {
                 modelBridge,
                 modelConfig,
                 modelAssetDeployer,
-                ::requestBetterModelReload
+                ::requestBetterModelReload,
+                hearthVisualService,
+                hearthTemplateManager
             )
         }
 
@@ -540,6 +599,7 @@ class WinterPlugin : JavaPlugin() {
         if (::nabeStationService.isInitialized) nabeStationService.onDisable()
         if (::mochiUsuStation.isInitialized) mochiUsuStation.onDisable()
         if (::dialogStationController.isInitialized) dialogStationController.onDisable()
+        if (::hearthVisualService.isInitialized) hearthVisualService.onDisable()
         if (::resourcePackService.isInitialized) resourcePackService.onDisable()
         if (::kotatsuTrapService.isInitialized) kotatsuTrapService.onDisable()
         if (::allySummonService.isInitialized) allySummonService.onDisable()

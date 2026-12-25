@@ -14,6 +14,7 @@
   - リソースパック変更時：`python3 scripts/validate_rp.py`（または JSON 構文チェック）
 
 ## 3. 厳守ルール・禁止事項（レガシーAPI禁止）
+- 冬囲い工房は `docs/ui-mockups/v2_hub_craft.jpg` のみを参照。クリーム白・アイスブルー・朱オレンジのポップな冬を HTML/CSS・インライン SVG で制作し、Playwright で描画。`scripts/ui_pipeline/` で切り出し・フォント・`UiScreensGenerated.kt` を生成し、プレビューと判定枠を確認する。
 - **レガシー装飾禁止:** `§` や `ChatColor` を使用しない。必ず Adventure API（`Component` / `MiniMessage`）を使用する。
 - **旧ItemMeta多用禁止:** 飲食設定・モデル・属性などは Paper の `DataComponentTypes` と `PersistentDataContainer`（PDC）を優先する。
 - **チェストGUI新規作成禁止:** メニュー・設定・確認画面はすべて **Paper Dialog API** を使用する。

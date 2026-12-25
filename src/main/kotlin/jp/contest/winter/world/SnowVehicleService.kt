@@ -153,7 +153,7 @@ class SnowVehicleService(
         } else {
             null
         }
-        val hearthDist = loc.distance(configProvider().mapAnchors.hearth.toLocation(world))
+        val hearthDist = baseDefenseService.hearthRegion.distanceToSurface(loc)
         val depotDist = loc.distance(configProvider().mapAnchors.repairDepot.toLocation(world))
         return VehicleCargoLogic.isParkedInBaseArea(
             speed = state.speed,

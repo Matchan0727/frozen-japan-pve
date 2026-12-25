@@ -1,40 +1,76 @@
-// ブラウザで開いたときだけゲーム値の例を重ねる。生成時は各素材を個別に撮影する。
-if (!location.search.includes("parts")) {
-  document.body.className = "mock";
-  const part = id => document.querySelector('[data-part="' + id + '"]');
-  const place = (id, x, y, value = "", dx = 0, dy = 0) => {
-    const node = part(id);
-    Object.assign(node.style, { display: "block", left: x + "px", top: y + "px" });
-    if (value) {
-      const label = document.createElement("span");
-      label.textContent = value;
-      Object.assign(label.style, { left: (x + dx) + "px", top: (y + dy) + "px" });
-      document.body.append(label);
-    }
-  };
-  place("top", 176, 0, "840/1000", 65, 3);
-  place("stage_shogatsu", 296, 2);
-  place("hp", 204, 12);
-  place("warning", 176, 19, "野盗接近中！", 117, 3);
-  place("side_title", 504, 81);
-  place("side_pad", 504, 94);
-  ["repair","damage","snow","dog","sleep","goal"].forEach((id, i) =>
-    place("side_" + id, 504, 103 + i * 18, ["24/50","0","1/2","1/1","2/4人","大囲炉裏を守ろう"][i],
-      [99,119,109,109,101,53][i]));
-  for (let i = 0; i < 5; i++) {
-    const gap = part("side_gap").cloneNode();
-    Object.assign(gap.style, {display:"block", left:"504px", top:(112+i*18)+"px"});
-    document.body.append(gap);
-  }
-  place("action", 192, 288, "体温 78%", 10, 4);
-  place("heat", 202, 301);
-  place("safe", 284, 290);
-  place("fresh", 329, 290, "餅弾　×12", 19, 2);
-  place("celsius", 438, 3);
-  for (const [x, value] of [[370, "03:42"], [420, "-18"]]) {
-    const label = document.createElement("span");
-    label.textContent = value;
-    Object.assign(label.style, {left: x + "px", top: "3px"});
-    document.body.append(label);
-  }
+const svg = paths => '<svg viewBox="0 0 24 24" stroke-linejoin="round" stroke-linecap="round">'+paths+'</svg>'
+const fire=svg('<path fill="#ff662d" stroke="#a6361b" d="M10 1Q18 4 17 11L20 7C30 27 -4 29 4 7L7 10Q12 6 10 1Z"/><path fill="#ffdc59" d="M12 8C30 24 -5 25 12 8"/><path stroke="#673317" fill="none" d="M9 14v1m6-1v1m-5 2q2 2 4 0"/>')
+const clock=svg('<circle cx="12" cy="12" r="10" stroke="#925925" stroke-width="2" fill="#fffbf2"/><path stroke="#925925" stroke-width="2" d="M12 5v7l5 3" fill="none"/>')
+const thermometer=svg('<path fill="white" stroke="#3b6d94" stroke-width="1.5" d="M8 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M17 6h3m-3 4h2"/><path stroke="#f05a28" stroke-width="3" d="M11 9v9"/><circle cx="11" cy="18" r="3.2" fill="#f05a28"/>')
+const pin=svg('<path fill="currentColor" fill-rule="evenodd" d="M12 23Q3 13 3 10a9 9 0 0 1 18 0q0 3-9 13M8 10a4 4 0 1 0 8 0 4 4 0 1 0-8 0"/>')
+const snow='<svg class="snow" viewBox="0 0 56 9"><path fill="white" stroke="#89bddc" d="M0 9Q0 0 8 0H55Q50 6 38 4T19 5Q14 7 10 5T0 9"/></svg>'
+const star=svg('<path fill="#ffd24c" stroke="#af6415" stroke-width="1.5" d="M12 1l4 7 7 1-5 6 1 7-7-3-7 3 1-7-5-6 7-1Z"/>')
+const flake=svg('<g stroke="#5498bc" stroke-width="2">'+[0,60,120,180,240,300].map(a=>'<path transform="rotate('+a+' 12 12)" fill="none" d="M12 12V1M8 4l4 3 4-3"/>').join('')+'</g>')
+const alertIcon=svg('<path fill="#ffd24c" stroke="#9d2915" d="M12 1L23 22H1Z"/><path stroke="#a33824" stroke-width="3" d="M12 9v5m0 4v.1"/>')
+const icons=[
+ svg('<path stroke="#704125" stroke-width="4" d="M3 21L18 6M21 21L6 6"/><path stroke="#556677" stroke-width="5" d="M3 9L9 3M15 3l6 6"/>'),
+ svg('<path fill="#af5034" d="M12 1l12 21H0Z"/><path stroke="white" stroke-width="2" d="M12 9v5m0 4v.1"/>'),
+ svg('<g fill="white" stroke="#36506a"><circle cx="12" cy="16" r="7"/><circle cx="12" cy="7" r="6"/></g><path stroke="#df432b" stroke-width="3" d="M6 12h12v5"/><path stroke="#273e52" stroke-width="2" d="M10 6h.1M14 6h.1M12 17h.1"/>'),
+ svg('<path stroke="#734325" fill="#e8a55c" d="M2 14L3 1l6 5h6l6-5 1 13q-9 17-20 0"/><ellipse fill="white" cx="12" cy="16" rx="7" ry="5"/><path stroke="#4a3423" stroke-width="3" d="M8 11h.1m8 0h.1M11 15h2"/>'),
+ svg('<path fill="#5297c1" d="M13 1A11 11 0 1 0 23 15Q7 17 13 1"/>'),star]
+const parts={}
+function part(name,w,h,asc,html='',css='',style=''){
+ const el=document.createElement('div')
+ el.dataset.part=name
+ el.dataset.ascent=asc
+ el.className=name+' '+css
+ el.style.cssText='width:'+w+'px;height:'+h+'px;'+style
+ el.innerHTML=html
+ parts[name]=el
+ document.body.append(el)
+}
+const at=(x,h,art)=>'<div style="position:absolute;left:'+x+'px;height:'+h+'px">'+art+'</div>'
+part('top',288,19,10,snow+at(1,8,flake)+at(8,16,fire)+'<b>大囲炉裏</b>'+at(158,10,clock)+at(206,13,thermometer)+at(280,5,flake),'plate')
+;['師走','正月','節分','立春'].forEach((v,i)=>part('stage_'+['shiwasu','shogatsu','setsubun','risshun'][i],38,20,10,'<div>'+(i<3?'<small>第'+(i+1)+'節</small><br>':'')+v+'</div>','stage'))
+part('warning',288,16,10,at(8,11,alertIcon)+at(267,11,alertIcon))
+part('alert',116,16,10,at(7,11,alertIcon),'warning')
+part('event',288,16,10,at(8,11,flake)+at(267,11,flake),'plate')
+part('action',256,20,11,'','plate')
+part('hp',84,4,-2,'','gauge')
+part('heat',116,4,-2,'','gauge')
+part('thaw',116,4,-2,'','gauge')
+part('repair',130,4,4,'','gauge')
+part('celsius',10,8,7,'℃')
+for(const [id,label,color] of [['safe','安全','#269971'],['caution','注意','#ffd24c'],['warning_badge','危険','#dc392c'],['critical','危険','#b42724'],['critical_flash','危険','#ff5739'],['frozen','氷漬け','#357da9']])
+ part(id,34,11,10,label,'pill','--tint:'+color+(id==='caution'?';--fg:#4a3423':''))
+for(const id of ['fresh','roasted'])
+ part(id,16,16,10,'<img style="width:100%;image-rendering:pixelated" src="../../resourcepack/assets/winter/textures/item/'+id+'_mochi.png">')
+part('side_title',156,14,12,snow+star+'【防衛状況】'+star,'side')
+part('side_pad',156,9,7,'','side')
+part('side_gap',156,9,7,'','side')
+;['repair','damage','snow','dog','sleep','goal'].forEach((id,i)=>part('side_'+id,156,i===5?12:9,7,icons[i]+['修復資材','破損箇所','カラクリ雪だるま','救助犬','就寝','目標'][i],'side'))
+for(const [id,label,title,color] of [
+ ['base_town','拠点','山麓の町（拠点）','#3dc48c'],['mountain','雪山','雪山エリア','#7cc3e8'],
+ ['bridge_river','大橋','凍河の大橋','#4da6ff'],['city','市街地','凍てついた市街地','#f05a28'],['field','雪原','雪原','#94a3b8']]){
+ part('zone_'+id,31,11,9,at(1,7,pin)+label,'pill','padding-left:6px;--tint:'+color+';--fg:#182d34')
+ part('side_zone_'+id,156,9,7,pin+'現在地：'+title,'side location','--tint:'+color)
+}
+if(!location.search){
+ document.body.replaceChildren()
+ document.body.className='sample'
+ function put(id,x,y,fill){
+  const el=parts[id]?.cloneNode(true)??document.createElement('span')
+  if(!parts[id])el.textContent=id
+  el.style.left=x+'px'
+  el.style.top=(y+7-Number(el.dataset.ascent??7))+'px'
+  if(fill)el.style.setProperty('--fill',fill+'%')
+  document.body.append(el)
+  return el
+ }
+ put('top',176,10);put('hp',204,10,85);put('stage_shogatsu',296,10)
+ put('840/1000',241,10);put('03:42',346,10);put('-18℃',394,10);put('zone_base_town',429,10)
+ put('alert',262,29);put('野盗接近中！',298,29).style.color='white'
+ put('side_title',480,105);put('side_pad',480,114);put('side_zone_base_town',480,123)
+ ;['repair','damage','snow','dog','sleep','goal'].forEach((id,i)=>{
+  const y=141+i*18
+  put(i===1?'side_pad':'side_gap',480,y-9);put('side_'+id,480,y)
+  put(['24/50','0','1/2','1/1','2/4人','大囲炉裏を守ろう'][i],0,y).style.cssText='right:12px;top:'+y+'px'
+ })
+ put('repair',498,150,50)
+ put('action',192,308);put('体温 78%',202,308);put('heat',202,308,80);put('safe',284,308);put('fresh',329,308);put('餅弾 ×12',348,308)
 }

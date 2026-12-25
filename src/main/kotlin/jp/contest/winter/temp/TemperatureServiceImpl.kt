@@ -86,6 +86,7 @@ class TemperatureServiceImpl(
     private val bodyTemperatures = mutableMapOf<UUID, Double>()
     private val lastBodyTempDeltas = mutableMapOf<UUID, Double>()
     private val warmthBuffs = mutableMapOf<UUID, WarmthBuff>()
+    private val hearthBlessings = mutableMapOf<UUID, WarmthBuff>()
     private val sneezeDebuffs = mutableMapOf<UUID, SneezeDebuff>()
     private val frozenStates = mutableMapOf<UUID, FrozenState>()
     private val frozenEntities = mutableMapOf<UUID, FrozenEntityGroup>()
@@ -144,25 +145,52 @@ class TemperatureServiceImpl(
         getAmbientTemperature(location, sessionService.currentStage)
 
     override fun getAmbientTemperature(location: Location, stage: SeasonStage): Double {
+        if (debugTempOverride != null) return debugTempOverride!!
         val zone = mapStageService.resolveZone(location)
-        val hearthLoc = config.mapAnchors.hearth
-        val dx = location.x - hearthLoc.x
-        val dy = location.y - hearthLoc.y
-        val dz = location.z - hearthLoc.z
-        val distance = kotlin.math.sqrt(dx * dx + dy * dy + dz * dz)
+        val impl = baseDefenseService as? BaseDefenseServiceImpl
+        val distance = if (impl != null) {
+            impl.hearthRegion.distanceToSurface(location)
+        } else {
+            val hearthLoc = config.mapAnchors.hearth
+            val dx = location.x - hearthLoc.x
+            val dy = location.y - hearthLoc.y
+            val dz = location.z - hearthLoc.z
+            kotlin.math.sqrt(dx * dx + dy * dy + dz * dz)
+        }
         val maxHp = baseDefenseService.hearthMaxHp
         val hpRatio = if (maxHp > 0.0) baseDefenseService.hearthHp / maxHp else 0.0
-        val extraRadius = (baseDefenseService as? BaseDefenseServiceImpl)?.hearthRadiusBonus ?: 0.0
+        val spec = impl?.currentLevelSpec
+        val extraRadius = spec?.heatRadiusBonus ?: 0.0
+        val radiusResist = spec?.heatRadiusResistBonus ?: 0.0
+        val ambientBase = TemperatureLogic.calculateAmbientWithoutHearth(zone, stage, config.presets)
+        val hearthBonus = TemperatureLogic.calculateHearthHeatBonus(distance, hpRatio, extraRadius, radiusResist)
+        val extraHeat = extraHeatProvider?.invoke(location) ?: 0.0
+        val townBonus = if (hpRatio > 0.0 && zone == jp.contest.winter.api.ZoneId.BASE_TOWN) {
+            spec?.townWideResistBonus ?: 0.0
+        } else {
+            0.0
+        }
+        return ambientBase + hearthBonus + townBonus + extraHeat
+    }
 
-        return TemperatureLogic.calculateLocationTemp(
-            zone = zone,
-            stage = stage,
-            distanceToHearth = distance,
-            hearthHpRatio = hpRatio,
-            presets = config.presets,
-            debugOverride = debugTempOverride,
-            extraHearthRadius = extraRadius
-        ) + if (debugTempOverride == null) (extraHeatProvider?.invoke(location) ?: 0.0) else 0.0
+    fun isTownWideColdImmunityActive(location: Location): Boolean {
+        if (debugTempOverride != null) return false
+        val impl = baseDefenseService as? BaseDefenseServiceImpl ?: return false
+        if (baseDefenseService.hearthHp <= 0.0) return false
+        if (mapStageService.resolveZone(location) != jp.contest.winter.api.ZoneId.BASE_TOWN) return false
+        return impl.currentLevelSpec.townWideColdImmunity
+    }
+
+    fun grantHearthBlessingToAll(bonusResistanceC: Double, durationSeconds: Int) {
+        if (durationSeconds <= 0 || bonusResistanceC <= 0.0) return
+        val ticks = durationSeconds.toLong() * 20L
+        for (player in Bukkit.getOnlinePlayers()) {
+            hearthBlessings[player.uniqueId] = WarmthBuff(
+                bonusResistanceC = bonusResistanceC,
+                remainingTicks = ticks,
+                sourceItem = null
+            )
+        }
     }
 
     fun getPlayerResistance(player: Player): ColdResistanceBreakdown {
@@ -185,6 +213,7 @@ class TemperatureServiceImpl(
         }
 
         val vehicleBonus = extraPlayerResistanceProvider?.invoke(player) ?: 0.0
+        val blessingBonus = hearthBlessings[player.uniqueId]?.bonusResistanceC ?: 0.0
 
         return TemperatureLogic.calculateResistanceBreakdown(
             armorBonusC = armorBonus,
@@ -192,15 +221,22 @@ class TemperatureServiceImpl(
             foodBuffRemainingSeconds = buffRemainingSeconds,
             offhandBonusC = offhandBonus,
             nearbyUnfrozenCount = nearbyUnfrozenCount,
-            vehicleBonusC = vehicleBonus
+            vehicleBonusC = vehicleBonus,
+            blessingBonusC = blessingBonus
         )
     }
 
     override fun getColdResistance(player: Player): Double =
         getPlayerResistance(player).totalResistanceC
 
-    override fun getEffectiveTemperature(player: Player): Double =
-        getEffectiveTemp(player.location) + getColdResistance(player)
+    override fun getEffectiveTemperature(player: Player): Double {
+        val raw = getEffectiveTemp(player.location) + getColdResistance(player)
+        if (isTownWideColdImmunityActive(player.location)) {
+            val minTemp = (baseDefenseService as? BaseDefenseServiceImpl)?.currentLevelSpec?.townWideMinEffectiveTemp ?: 15.0
+            return maxOf(raw, minTemp)
+        }
+        return raw
+    }
 
     override fun getBodyTemperature(playerId: UUID): Double =
         bodyTemperatures[playerId] ?: 100.0
@@ -261,26 +297,48 @@ class TemperatureServiceImpl(
             stage = stage,
             presets = config.presets
         )
-        val hearthLoc = config.mapAnchors.hearth
-        val dx = player.location.x - hearthLoc.x
-        val dy = player.location.y - hearthLoc.y
-        val dz = player.location.z - hearthLoc.z
-        val distance = kotlin.math.sqrt(dx * dx + dy * dy + dz * dz)
+        val impl = baseDefenseService as? BaseDefenseServiceImpl
+        val distance = if (impl != null) {
+            impl.hearthRegion.distanceToSurface(player.location)
+        } else {
+            val hearthLoc = config.mapAnchors.hearth
+            val dx = player.location.x - hearthLoc.x
+            val dy = player.location.y - hearthLoc.y
+            val dz = player.location.z - hearthLoc.z
+            kotlin.math.sqrt(dx * dx + dy * dy + dz * dz)
+        }
         val maxHp = baseDefenseService.hearthMaxHp
         val hpRatio = if (maxHp > 0.0) baseDefenseService.hearthHp / maxHp else 0.0
-        val extraRadius = (baseDefenseService as? BaseDefenseServiceImpl)?.hearthRadiusBonus ?: 0.0
+        val spec = impl?.currentLevelSpec
+        val extraRadius = spec?.heatRadiusBonus ?: 0.0
+        val radiusResist = spec?.heatRadiusResistBonus ?: 0.0
+        val townBonus = if (debugTempOverride == null && hpRatio > 0.0 && zone == jp.contest.winter.api.ZoneId.BASE_TOWN) {
+            spec?.townWideResistBonus ?: 0.0
+        } else {
+            0.0
+        }
         val hearthBonus = if (debugTempOverride != null) {
             0.0
         } else {
-            TemperatureLogic.calculateHearthHeatBonus(distance, hpRatio, extraRadius) +
+            TemperatureLogic.calculateHearthHeatBonus(distance, hpRatio, extraRadius, radiusResist) +
+                townBonus +
                 (extraHeatProvider?.invoke(player.location) ?: 0.0)
         }
         val resistance = getPlayerResistance(player)
-        val effective = ambientNoHearth + hearthBonus + resistance.totalResistanceC
+        val effective = TemperatureLogic.calculateEffectiveTempWithHearth(
+            zone = zone,
+            ambientWithHearthC = ambientNoHearth + hearthBonus,
+            totalResistanceC = resistance.totalResistanceC,
+            hearthAlive = hpRatio > 0.0,
+            townWideResistBonus = 0.0, // already included in hearthBonus above
+            townWideColdImmunity = spec?.townWideColdImmunity == true,
+            townWideMinEffectiveTemp = spec?.townWideMinEffectiveTemp ?: 15.0,
+            debugOverride = debugTempOverride
+        )
 
         return ColdDiagnosisSnapshot(
             ambientTempC = ambientNoHearth,
-            baseResistanceC = resistance.baseResistanceC + resistance.offhandBonusC + resistance.huddleBonusC + resistance.vehicleBonusC,
+            baseResistanceC = resistance.baseResistanceC + resistance.offhandBonusC + resistance.huddleBonusC + resistance.vehicleBonusC + resistance.blessingBonusC,
             armorBonusC = resistance.armorBonusC,
             foodBuffBonusC = resistance.foodBuffBonusC,
             hearthProximityBonusC = hearthBonus,
@@ -364,10 +422,20 @@ class TemperatureServiceImpl(
             ThawSource.ALLY_DOG -> false
         }
 
+        val thawMultiplier = if (targetPlayer != null && !instantThaw) {
+            val impl = baseDefenseService as? BaseDefenseServiceImpl
+            val inTown = mapStageService.resolveZone(targetPlayer.location) == jp.contest.winter.api.ZoneId.BASE_TOWN
+            val inHeat = impl != null &&
+                impl.hearthRegion.distanceToSurface(targetPlayer.location) <= (TemperatureLogic.HEARTH_HEAT_RADIUS + impl.hearthRadiusBonus)
+            if (inTown || inHeat) impl?.currentLevelSpec?.thawSpeedMultiplier?.coerceAtLeast(1.0) ?: 1.0 else 1.0
+        } else {
+            1.0
+        }
+
         state.thawProgress = if (instantThaw) {
             100.0
         } else {
-            (state.thawProgress + amount.coerceAtLeast(0.0)).coerceAtMost(100.0)
+            (state.thawProgress + amount.coerceAtLeast(0.0) * thawMultiplier).coerceAtMost(100.0)
         }
 
         if (state.thawProgress >= 100.0) {
@@ -445,8 +513,9 @@ class TemperatureServiceImpl(
         contributeThaw(player.uniqueId, 100.0, ThawSource.TOWN_ASSOCIATION_RESCUE, null)
         stats?.rescue(player.uniqueId, null)
 
-        val hearth = config.mapAnchors.hearth
-        val safeLoc = Location(targetWorld, hearth.x, hearth.y, hearth.z + 1.8, 180f, 0f)
+        val safeLoc = (baseDefenseService as? BaseDefenseServiceImpl)?.hearthRegion?.safeRespawnPoint()
+            ?.toLocation(targetWorld)
+            ?: Location(targetWorld, config.mapAnchors.hearth.x, config.mapAnchors.hearth.y, config.mapAnchors.hearth.z + 1.8, 180f, 0f)
         player.teleport(safeLoc)
 
         sneezeDebuffs[player.uniqueId] = SneezeDebuff(
@@ -464,6 +533,7 @@ class TemperatureServiceImpl(
         bodyTemperatures.remove(playerId)
         lastBodyTempDeltas.remove(playerId)
         warmthBuffs.remove(playerId)
+        hearthBlessings.remove(playerId)
         sneezeDebuffs.remove(playerId)
         frozenStates.remove(playerId)
         warningToastSent.remove(playerId)
@@ -479,11 +549,17 @@ class TemperatureServiceImpl(
         for (player in Bukkit.getOnlinePlayers()) {
             val id = player.uniqueId
 
-            // 1. 耐寒バフ経過
+            // 1. 耐寒バフ・御神火の加護経過
             warmthBuffs[id]?.let { buff ->
                 buff.remainingTicks -= 10L
                 if (buff.remainingTicks <= 0L) {
                     warmthBuffs.remove(id)
+                }
+            }
+            hearthBlessings[id]?.let { buff ->
+                buff.remainingTicks -= 10L
+                if (buff.remainingTicks <= 0L) {
+                    hearthBlessings.remove(id)
                 }
             }
 
@@ -526,11 +602,13 @@ class TemperatureServiceImpl(
             if (!shouldSimulate) continue
 
             val effective = getEffectiveTemperature(player)
+            val townImmunity = isTownWideColdImmunityActive(player.location)
             val delta = TemperatureLogic.calculateBodyTempDelta(
                 effectiveTempC = effective,
                 stage = sessionService.currentStage,
                 coldSeverityMultiplier = sessionService.activePresetEntry.coldSeverityMultiplier,
-                intervalSeconds = 0.5
+                intervalSeconds = 0.5,
+                townWideImmunityActive = townImmunity
             )
             lastBodyTempDeltas[id] = delta
 
@@ -608,8 +686,10 @@ class TemperatureServiceImpl(
                 contributeThaw(id, 100.0, ThawSource.HEARTH_HEAT, null)
             } else if (player != null) {
                 contributeThaw(id, 100.0, ThawSource.TOWN_ASSOCIATION_RESCUE, null)
-                val hearth = config.mapAnchors.hearth
-                player.teleport(Location(targetWorld, hearth.x, hearth.y, hearth.z + 1.8, 180f, 0f))
+                val safeLoc = (baseDefenseService as? BaseDefenseServiceImpl)?.hearthRegion?.safeRespawnPoint()
+                    ?.toLocation(targetWorld)
+                    ?: Location(targetWorld, config.mapAnchors.hearth.x, config.mapAnchors.hearth.y, config.mapAnchors.hearth.z + 1.8, 180f, 0f)
+                player.teleport(safeLoc)
                 sneezeDebuffs[id] = SneezeDebuff(
                     remainingTicks = TemperatureLogic.SNEEZE_DEBUFF_TICKS,
                     ticksUntilNextSneeze = TemperatureLogic.SNEEZE_INTERVAL_TICKS

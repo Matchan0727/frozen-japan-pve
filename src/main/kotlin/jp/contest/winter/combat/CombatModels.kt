@@ -1,13 +1,11 @@
 package jp.contest.winter.combat
 
-import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.EnemyType
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.PdcKeys
 import jp.contest.winter.api.PlayerScalingConfig
 import jp.contest.winter.api.SeasonStage
 import org.bukkit.NamespacedKey
-import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
@@ -158,33 +156,6 @@ data class CombatStatusSnapshot(
  * 戦闘・武器・スケーリング・同士討ち防止の純粋ロジック（JUnit 5 単体テスト対象）。
  */
 object CombatLogic {
-
-    val DEFAULT_HEARTH_ANCHOR: AnchorPoint = AnchorPoint(0.5, 65.0, 0.5)
-
-    private val TEMPLATE_DEFAULT_ENEMY_XZ: Set<Pair<Double, Double>> = setOf(
-        10.5 to 60.5,
-        -12.5 to 72.5,
-        4.5 to 36.5,
-        -4.5 to 36.5,
-        0.5 to 50.5,
-        6.5 to 48.5,
-        -6.5 to 48.5
-    )
-
-    /**
-     * 拠点（大囲炉裏）がテンプレート初期値 (0.5, 65.0, 0.5) から別座標へ移設されているにも関わらず、
-     * 敵スポーン地点が未編集のテンプレート初期座標のまま残っている場合に true を返す。
-     */
-    fun isUntouchedTemplateEnemyAnchor(anchor: AnchorPoint, hearth: AnchorPoint): Boolean {
-        val dx = hearth.x - DEFAULT_HEARTH_ANCHOR.x
-        val dz = hearth.z - DEFAULT_HEARTH_ANCHOR.z
-        val hearthMoved = sqrt(dx * dx + dz * dz) > 25.0 || abs(hearth.y - DEFAULT_HEARTH_ANCHOR.y) > 15.0
-        if (!hearthMoved) return false
-        if (abs(anchor.y - 65.0) > 0.01) return false
-        return TEMPLATE_DEFAULT_ENEMY_XZ.any { (tx, tz) ->
-            abs(anchor.x - tx) < 0.01 && abs(anchor.z - tz) < 0.01
-        }
-    }
 
     /**
      * セッション内の敵同士（BANDIT / SNOW_ONI / ONI_MINION）かどうかを判定する。

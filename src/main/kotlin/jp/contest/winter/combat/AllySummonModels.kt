@@ -190,9 +190,14 @@ object AllySummonLogic {
     /**
      * 温かさタイマーを deltaTicks 分減衰させる。0以下になり帰還が必要な場合に true を返す。
      */
-    fun tickWarmth(state: AllyState, stage: SeasonStage, deltaTicks: Long): Boolean {
+    fun tickWarmth(
+        state: AllyState,
+        stage: SeasonStage,
+        deltaTicks: Long,
+        hearthDecayMultiplier: Double = 1.0
+    ): Boolean {
         val safeDelta = deltaTicks.coerceAtLeast(0L)
-        val decay = safeDelta * stageWarmthDecayMultiplier(stage)
+        val decay = safeDelta * stageWarmthDecayMultiplier(stage) * hearthDecayMultiplier.coerceAtLeast(0.0)
         state.warmthTicks = (state.warmthTicks - decay).coerceAtLeast(0.0)
         return state.warmthTicks <= 0.0
     }

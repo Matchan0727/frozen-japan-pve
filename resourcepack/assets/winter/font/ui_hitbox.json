@@ -2,11 +2,56 @@
   "providers": [
     {
       "type": "bitmap",
-      "file": "winter:ui/generated/hit_52_18.png",
+      "file": "winter:ui/generated/hit_47_27.png",
+      "height": 27,
+      "ascent": 7,
+      "chars": [
+        "\ue954"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_18_27.png",
+      "height": 27,
+      "ascent": 7,
+      "chars": [
+        "\ue955"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_36_36.png",
+      "height": 36,
+      "ascent": 7,
+      "chars": [
+        "\ue956"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_62_27.png",
+      "height": 27,
+      "ascent": 7,
+      "chars": [
+        "\ue95f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_54_27.png",
+      "height": 27,
+      "ascent": 7,
+      "chars": [
+        "\ue960"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_81_18.png",
       "height": 18,
       "ascent": 7,
       "chars": [
-        "\ue930"
+        "\ue9b5"
       ]
     },
     {
@@ -15,16 +60,7 @@
       "height": 18,
       "ascent": 7,
       "chars": [
-        "\ue931"
-      ]
-    },
-    {
-      "type": "bitmap",
-      "file": "winter:ui/generated/hit_49_27.png",
-      "height": 27,
-      "ascent": 7,
-      "chars": [
-        "\ue9c2"
+        "\ueb02"
       ]
     },
     {
@@ -33,7 +69,7 @@
       "height": 27,
       "ascent": 7,
       "chars": [
-        "\uea2c"
+        "\ueb03"
       ]
     },
     {
@@ -42,7 +78,7 @@
       "height": 45,
       "ascent": 7,
       "chars": [
-        "\uea5d"
+        "\ueb44"
       ]
     },
     {
@@ -51,7 +87,7 @@
       "height": 18,
       "ascent": 7,
       "chars": [
-        "\uea5e"
+        "\ueb45"
       ]
     },
     {
@@ -60,7 +96,16 @@
       "height": 18,
       "ascent": 7,
       "chars": [
-        "\ueaf2"
+        "\ueb86"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_49_27.png",
+      "height": 27,
+      "ascent": 7,
+      "chars": [
+        "\uebc7"
       ]
     },
     {
@@ -69,7 +114,7 @@
       "height": 18,
       "ascent": 7,
       "chars": [
-        "\ueb53"
+        "\uec8b"
       ]
     },
     {
@@ -78,7 +123,7 @@
       "height": 18,
       "ascent": 7,
       "chars": [
-        "\ueb54"
+        "\uec8c"
       ]
     }
   ]

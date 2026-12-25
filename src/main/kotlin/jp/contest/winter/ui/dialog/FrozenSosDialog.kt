@@ -18,7 +18,7 @@ internal object FrozenSosDialog {
         val phrases = TemperatureLogic.SOS_MESSAGES
         val status = if (preview) "体験表示" else "発信中  ${phrases[snap.sosMessageIndex]}"
         val fields = listOf(
-            Overlay(4, 81, "$pct%"), Overlay(6, 11, part = "heat_${(pct + 2) / 5}"),
+            Overlay(4, 81, "$pct%"), Overlay(6, 11, part = "thaw_${(pct + 2) / 5}"),
             Overlay(8, 78, nearest),
             Overlay(11, 91, "${if (preview) 30 else snap.townRescueCooldownSeconds}秒"),
             Overlay(13, 16, status)

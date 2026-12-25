@@ -23,6 +23,8 @@ import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.event.block.Action
 import org.bukkit.event.player.PlayerInteractEvent
+import org.bukkit.event.player.PlayerQuitEvent
+import org.bukkit.event.player.PlayerChangedWorldEvent
 import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataType
@@ -35,7 +37,8 @@ import java.util.UUID
  */
 class SetupWandController(
     private val plugin: JavaPlugin,
-    private val configManager: MapConfigManager
+    private val configManager: MapConfigManager,
+    val available: () -> Boolean
 ) : WinterService, Listener {
 
     private val mm = MiniMessage.miniMessage()
@@ -43,7 +46,9 @@ class SetupWandController(
 
     private val pos1Map = mutableMapOf<UUID, BlockPos>()
     private val pos2Map = mutableMapOf<UUID, BlockPos>()
-    private val previewLabelIds = mutableListOf<UUID>()
+    val visualizer = SpawnVisualizer(plugin, configManager, available)
+    private var previewOwner: UUID? = null
+    private val previewLabels = mutableListOf<TextDisplay>()
 
     private var previewTask: BukkitTask? = null
     private var destructiblePreviewTicks: Int = 0
@@ -58,7 +63,29 @@ class SetupWandController(
     override fun onDisable() {
         previewTask?.cancel()
         previewTask = null
+        stopPreviews()
+    }
+
+    fun stopPreviews() {
+        visualizer.stopAll()
+        destructiblePreviewTicks = 0
         clearPreviewLabels()
+    }
+
+    fun stopFor(player: Player) {
+        visualizer.stop(player.uniqueId)
+        if (previewOwner == player.uniqueId) clearPreviewLabels()
+    }
+
+    @EventHandler
+    fun onQuit(event: PlayerQuitEvent) = stopFor(event.player)
+
+    @EventHandler
+    fun onWorldChange(event: PlayerChangedWorldEvent) = stopFor(event.player)
+
+    fun visualize(player: Player, mode: String = "toggle") {
+        if (previewOwner == player.uniqueId) clearPreviewLabels()
+        visualizer.toggle(player, mode)
     }
 
     fun giveWand(player: Player) {
@@ -107,7 +134,10 @@ class SetupWandController(
     }
 
     fun previewAllPoints(player: Player) {
+        if (!available()) return
         clearPreviewLabels()
+        previewOwner = player.uniqueId
+        visualizer.start(player, 20)
         val world = player.world
         val anchors = configManager.currentConfig.mapAnchors
         val points = mutableListOf<Pair<String, Location>>()
@@ -133,7 +163,6 @@ class SetupWandController(
         anchors.futons.forEach {
             points.add("<light_purple>布団 (${it.id})</light_purple>" to it.point.toLocation(world))
         }
-        points.add("<red>雪鬼スポーン</red>" to anchors.enemySpawns.snowOniBoss.toLocation(world))
 
         for ((label, loc) in points) {
             val entity = world.spawn(loc.clone().add(0.0, 1.5, 0.0), TextDisplay::class.java) { display ->
@@ -141,10 +170,9 @@ class SetupWandController(
                 display.backgroundColor = Color.fromARGB(100, 15, 23, 42)
                 display.billboard = Display.Billboard.VERTICAL
                 display.viewRange = 1.5f
-                display.isPersistent = false
-                display.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, "setup_preview")
+                display.markPreview(player.uniqueId)
             }
-            previewLabelIds.add(entity.uniqueId)
+            previewLabels.add(entity)
         }
 
         pointsPreviewTicks = 20
@@ -153,11 +181,14 @@ class SetupWandController(
     }
 
     private fun clearPreviewLabels() {
-        previewLabelIds.forEach { Bukkit.getEntity(it)?.remove() }
-        previewLabelIds.clear()
+        previewLabels.forEach { it.remove() }
+        previewLabels.clear()
+        pointsPreviewTicks = 0
+        previewOwner = null
     }
 
     private fun tickPreview() {
+        visualizer.tick()
         // 1. ワンド所持プレイヤーの選択範囲をパーティクル表示
         for (player in Bukkit.getOnlinePlayers()) {
             if (!isWand(player.inventory.itemInMainHand)) continue

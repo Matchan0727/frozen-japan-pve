@@ -2,6 +2,7 @@ package jp.contest.winter.ui.engine
 
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.TimePreset
+import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.TextComponent
 import net.kyori.adventure.text.event.ClickEvent
 import org.junit.jupiter.api.Assertions.*
@@ -68,17 +69,32 @@ class UiEngineTest {
         return (if (index < 10) 1 else -1) shl (index % 10)
     }
 
+    @Test fun centeredCanvasUsesRealLinesAndFitsShortScreens() {
+        for (screen in screens.values) {
+            val rows = screen.rows.size
+            val pad = CanvasDialogBuilder.topRows(rows, 480)
+            assertTrue(kotlin.math.abs(67 + 9 * pad + rows * 4.5 - 240) <= 4.5)
+            val canvas = CanvasDialogBuilder.canvas(screen, emptyList(), emptyMap(), false, pad)
+            assertEquals(pad, canvas.children().takeWhile { it == Component.newline() }.size)
+            for (height in listOf(240,270,320,360,480,540,720)) {
+                val extra = CanvasDialogBuilder.topRows(rows, height)
+                assertTrue((rows + extra) * 9 + 43 + 33 <= height || extra == 0)
+            }
+        }
+    }
+
     @Test fun actualCanvasHasNoWrapAndEachButtonHasOneMatchingRectangle() {
         val variants = screens.values.flatMap { screen ->
             when (screen.id) {
-                "craft" -> screen.buttons.filter { it.hover != null }.map { screen.withSelection(it.id) to it.label }
+                "craft", "ally" -> screen.buttons.filter { it.hover != null }.map { screen.withSelection(it.id) to it.label }
                 "lobby" -> TimePreset.entries.map { screen.withSelection(it.name.lowercase()) to it.displayName }
                 else -> listOf(screen to "")
             }
         }
         for ((screen, label) in variants) {
             val fields = when (screen.id) {
-                "craft" -> listOf(Overlay(5, 17, label), Overlay(8, 17, "薪"), Overlay(8, 90, "24/3"))
+                "craft", "ally" -> listOf(screen.field("stock", "24/18"), screen.field("material0", "薪"),
+                    screen.field("count0", "✓24/3"))
                 "lobby" -> listOf(Overlay(9, 20, "選択中  $label    参加予定 1人"),
                     Overlay(11, 20, "師走 08:00    正月 10:00    節分 無制限"))
                 "result", "defeat" -> listOf(Overlay(5, 108, "MVP   Matchaan"), Overlay(6, 35, "  惜敗"),
@@ -95,9 +111,9 @@ class UiEngineTest {
                 for (c in text) {
                     when (part.font()?.value()) {
                         "ui_slices" -> {
-                            assertEquals(screen.rows[y / 9][x / 100], c.code)
-                            assertEquals(0, x % 100)
-                            x += 101
+                            assertEquals(screen.rows[y / 9][x / TILE_WIDTH], c.code)
+                            assertEquals(1, x % TILE_WIDTH)
+                            x += TILE_WIDTH + 1
                         }
                         "ui_space" -> x += advance(c)
                         "ui_gauge" -> x += hudParts.getValue("heat_13").single { it.first == c.code }.second + 1
@@ -105,14 +121,14 @@ class UiEngineTest {
                             val button = screen.buttons.single { b ->
                                 part.clickEvent() == ClickEvent.runCommand("/winter ui click ${screen.id} ${b.id}")
                             }
-                            assertEquals(button.x, x)
+                            assertEquals(button.x + 1, x)
                             assertEquals(button.y, y)
                             assertEquals(button.glyph, c.code)
                             found.add(button)
                             x += button.w
                         }
                         else -> if (c == '\n') {
-                            assertEquals(CANVAS_WIDTH, x)
+                            assertEquals(CANVAS_WIDTH + 2, x)
                             x = 0
                             y += 9
                         } else x += when {
@@ -126,11 +142,11 @@ class UiEngineTest {
                             else -> 6
                         }
                     }
-                    assertTrue(x <= 320 - 8, "${screen.id} で折り返し x=$x y=$y")
+                    assertTrue(x <= CANVAS_WIDTH + 2, "${screen.id} で折り返し x=$x y=$y")
                 }
             }
-            assertEquals(135, y)
-            assertEquals(CANVAS_WIDTH, x)
+            assertEquals((screen.rows.size - 1) * 9, y)
+            assertEquals(CANVAS_WIDTH + 2, x)
             assertEquals(screen.buttons, found)
             for (a in found) for (b in found) {
                 if (a != b) assertTrue(a.x + a.w <= b.x || b.x + b.w <= a.x ||
@@ -147,7 +163,7 @@ class UiEngineTest {
         assertEquals(288, hudParts.getValue("top").sumOf { it.second })
         assertEquals(256, hudParts.getValue("action").sumOf { it.second })
         val actions = mapOf(
-            "lobby" to "quick standard long custom start",
+            "lobby" to "quick standard long gate custom start",
             "negotiate" to "food threat throw",
             "frozen_sos" to "sos0 sos1 sos2 rescue",
             "vehicle_cargo" to "prev next load withdraw deposit vehicle",
@@ -160,8 +176,37 @@ class UiEngineTest {
         assertEquals(3, screens.getValue("negotiate").buttons.count { it.panel != null })
     }
 
-    @Test fun selectionsOnlyChangeSlicesIntersectingTheActiveButton() {
+    @Test fun upgradeMaterialsAreVisibleAboveButtonWithoutHover() {
+        val screen = screens.getValue("base")
+        val upgrade = screen.buttons.single { it.id == "upgrade" }
+        val cost = UiClickRouter.upgradeCost
+        val empty = UiClickRouter.upgradeMaterials(emptyMap())
+        for ((item, need) in cost) assertTrue("${item.displayName} 0/$need" in empty)
+        val full = UiClickRouter.upgradeMaterials(cost.mapValues { 2304 })
+        val field = screen.field("upgradeCost", full)
+        assertEquals(full, field.text)
+        assertEquals(upgrade.y, (field.row + 1) * 9)
+    }
+
+    @Test fun upgradeConsumesExactlyTheCostAndNothingWhenShort() {
+        val cost = UiClickRouter.upgradeCost
+        val inventory = cost.toMutableMap()
+        fun pay() = UiClickRouter.payUpgrade(inventory) { id, n ->
+            inventory[id] = inventory.getValue(id) - n
+            true
+        }
+        inventory[ItemId.SCRAP] = 0
+        assertFalse(pay())
+        assertEquals(cost.getValue(ItemId.FIREWOOD), inventory[ItemId.FIREWOOD])
+        inventory.putAll(cost)
+        assertTrue(pay())
+        assertTrue(inventory.values.all { it == 0 })
+        assertFalse(pay())
+    }
+
+    @Test fun selectionsChangeOnlyTheTileAndItsDetailPanel() {
         val choices = mapOf(
+            "ally" to screens.getValue("ally").buttons.filter { it.hover != null }.map { it.id },
             "craft" to screens.getValue("craft").buttons.filter { it.hover != null }.map { it.id },
             "lobby" to TimePreset.entries.map { it.name.lowercase() }
         )
@@ -175,8 +220,9 @@ class UiEngineTest {
                 pressed.rows.forEachIndexed { y, row ->
                     row.forEachIndexed { x, code ->
                         if (screen.rows[y][x] != code) {
+                            if (id != "lobby" && x < 2 && y in 4..19) return@forEachIndexed
                             assertTrue(y * 9 in button.y until button.y + button.h)
-                            assertTrue(x * 100 < button.x + button.w && (x + 1) * 100 > button.x)
+                            assertTrue(x * TILE_WIDTH < button.x + button.w && (x + 1) * TILE_WIDTH > button.x)
                         }
                     }
                 }
@@ -190,13 +236,14 @@ class UiEngineTest {
         assertEquals(setOf("base", "craft", "cold", "ally", "custom", "lobby", "gallery", "frozen_sos",
             "negotiate", "vehicle_cargo", "result", "defeat"), screens.keys)
         for (screen in screens.values) {
-            assertEquals(16, screen.rows.size)
-            assertTrue(screen.rows.all { it.size == 3 })
+            assertEquals(if (screen.slots.isEmpty()) 16 else 21, screen.rows.size)
+            assertTrue(screen.rows.all { it.size * TILE_WIDTH == CANVAS_WIDTH })
             assertEquals(screen.buttons.size, screen.buttons.distinctBy { it.id }.size)
             for (b in screen.buttons) {
                 assertTrue(b.x >= 0 && b.x + b.w <= CANVAS_WIDTH)
                 assertTrue(b.y >= 0 && b.y + b.h <= screen.rows.size * 9)
                 assertEquals(b.hover == null, b.panel == null)
+                b.panel?.let { assertEquals(if (screen.id == "negotiate") 1 else 4, it.distinct().size) }
             }
         }
         assertEquals(9, screens.getValue("craft").buttons.count { it.panel != null })

@@ -8,6 +8,7 @@ import jp.contest.winter.api.SeasonStage
 import jp.contest.winter.api.StationAnchor
 import jp.contest.winter.api.TimePreset
 import jp.contest.winter.api.ZoneId
+import jp.contest.winter.world.HearthRegion
 import org.bukkit.configuration.file.YamlConfiguration
 
 /**
@@ -40,7 +41,8 @@ object MapConfigCodec {
         dashboardAnchor: AnchorPoint?,
         forceLoadChunkRadius: Int = 2,
         garageAnchor: AnchorPoint? = null,
-        mochiUsuAnchor: AnchorPoint? = null
+        mochiUsuAnchor: AnchorPoint? = null,
+        hearthRegion: HearthRegion? = null
     ) {
         yaml.set("worlds", null)
         SeasonStage.entries.forEach { stage ->
@@ -68,6 +70,16 @@ object MapConfigCodec {
         } else {
             yaml.set("stations.mochi_usu", null)
         }
+        if (hearthRegion != null) {
+            yaml.set("hearth-region.pos1.x", hearthRegion.minX)
+            yaml.set("hearth-region.pos1.y", hearthRegion.minY)
+            yaml.set("hearth-region.pos1.z", hearthRegion.minZ)
+            yaml.set("hearth-region.pos2.x", hearthRegion.maxX)
+            yaml.set("hearth-region.pos2.y", hearthRegion.maxY)
+            yaml.set("hearth-region.pos2.z", hearthRegion.maxZ)
+        } else {
+            yaml.set("hearth-region", null)
+        }
         yaml.set("stations.nabe-pots", anchors.nabePots.map(::stationToMap))
         yaml.set("stations.gate-thermometers", anchors.gateThermometers.map(::stationToMap))
         yaml.set("stations.futons", anchors.futons.map(::stationToMap))
@@ -79,11 +91,6 @@ object MapConfigCodec {
             val box = anchors.zones[zone] ?: return@forEach
             writeBox(yaml, "zones.${zone.name}", box)
         }
-
-        yaml.set("enemy-spawns.city-bandits", anchors.enemySpawns.cityBandits.map(::anchorToMap))
-        yaml.set("enemy-spawns.raid-bandits", anchors.enemySpawns.raidBandits.map(::anchorToMap))
-        writeAnchor(yaml, "enemy-spawns.snow-oni-boss", anchors.enemySpawns.snowOniBoss)
-        yaml.set("enemy-spawns.oni-minions", anchors.enemySpawns.oniMinions.map(::anchorToMap))
     }
 
     fun readDashboardAnchor(yaml: YamlConfiguration): AnchorPoint? {
@@ -117,6 +124,35 @@ object MapConfigCodec {
             yaw = sec.getDouble("yaw", 0.0).toFloat(),
             pitch = sec.getDouble("pitch", 0.0).toFloat()
         )
+    }
+
+    fun readHearthRegion(yaml: YamlConfiguration): HearthRegion? {
+        val sec = yaml.getConfigurationSection("hearth-region")
+            ?: yaml.getConfigurationSection("stations.hearth-region")
+            ?: return null
+        val p1 = sec.getConfigurationSection("pos1")
+        val p2 = sec.getConfigurationSection("pos2")
+        if (p1 != null && p2 != null) {
+            return HearthRegion.of(
+                p1.getInt("x"),
+                p1.getInt("y"),
+                p1.getInt("z"),
+                p2.getInt("x"),
+                p2.getInt("y"),
+                p2.getInt("z")
+            )
+        }
+        if (sec.contains("min-x") && sec.contains("max-x")) {
+            return HearthRegion.of(
+                sec.getInt("min-x"),
+                sec.getInt("min-y"),
+                sec.getInt("min-z"),
+                sec.getInt("max-x"),
+                sec.getInt("max-y"),
+                sec.getInt("max-z")
+            )
+        }
+        return null
     }
 
     fun readNamedDestructibles(yaml: YamlConfiguration): MutableList<NamedDestructibleRegion> {
@@ -184,9 +220,6 @@ object MapConfigCodec {
         if (anchors.gateThermometers.isEmpty()) {
             warnings.add("ゲート温度計（gate-thermometers）が未設定です")
         }
-        if (anchors.enemySpawns.cityBandits.isEmpty() && anchors.enemySpawns.raidBandits.isEmpty()) {
-            warnings.add("野盗スポーン地点が未設定です")
-        }
         if (anchors.zones.isEmpty()) {
             warnings.add("温度ゾーンが未設定です（全座標が BASE_TOWN 扱いになります）")
         }
@@ -210,7 +243,7 @@ object MapConfigCodec {
         yaml.set("$path.pitch", a.pitch.toDouble())
     }
 
-    private fun anchorToMap(a: AnchorPoint): Map<String, Any> = linkedMapOf(
+    internal fun anchorToMap(a: AnchorPoint): Map<String, Any> = linkedMapOf(
         "x" to a.x,
         "y" to a.y,
         "z" to a.z,

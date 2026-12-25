@@ -89,41 +89,8 @@ class ItemUseListener(
 
     @EventHandler(priority = EventPriority.HIGH)
     fun onHearthFirewoodInteract(event: PlayerInteractEntityEvent) {
-        if (event.hand != EquipmentSlot.HAND) return
-        val entity = event.rightClicked as? Interaction ?: return
-        val stationType = entity.persistentDataContainer.get(PdcKeys.STATION_TYPE, PersistentDataType.STRING)
-        if (stationType != StationType.HEARTH.name) return
-
-        val player = event.player
-        val held = player.inventory.itemInMainHand
-        if (held.type.isAir) return
-
-        val itemId = skillService.identifyItem(held)
-        val isFirewood = itemId == ItemId.FIREWOOD || held.type == Material.OAK_LOG || held.type == Material.SPRUCE_LOG
-        if (!isFirewood) return
-
-        event.isCancelled = true
-        val count = if (player.isSneaking) held.amount else 1
-        if (held.amount <= count) {
-            player.inventory.setItemInMainHand(null)
-        } else {
-            held.amount -= count
-        }
-
-        val healAmount = 12.0 * count
-        val fuelSeconds = 30 * count
-        baseDefenseService.healHearth(healAmount)
-        baseDefenseService.addHearthFuel(fuelSeconds)
-
-        val loc = entity.location.clone().add(0.0, 0.8, 0.0)
-        entity.world.spawnParticle(Particle.FLAME, loc, 10, 0.35, 0.25, 0.35, 0.03)
-        entity.world.playSound(loc, Sound.ITEM_FIRECHARGE_USE, 0.85f, 1.05f)
-        player.sendActionBar(
-            mm.deserialize(
-                "<gold>薪を $count 本くべた！</gold> <green>大囲炉裏HP +${healAmount.toInt()}</green> " +
-                    "<gray>(${baseDefenseService.hearthHp.toInt()}/${baseDefenseService.hearthMaxHp.toInt()})</gray>"
-            )
-        )
+        // 大囲炉裏は InteractionEntity を廃止し DialogStationController の PlayerInteractEvent（分割納品）へ一本化
+        return
     }
 
     private fun healPlayer(player: org.bukkit.entity.Player, amount: Double) {

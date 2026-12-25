@@ -18,6 +18,7 @@ description: >
 - **Title（遷移時のみ）:** 就寝・季節切替の黒/白フェードオーバーレイ（影MODでも崩れないカスタムフォント全画面テクスチャを基本とする）。
 
 ## フォント管理と自動生成ルール
+- 冬囲い工房は `docs/ui-mockups/v2_hub_craft.jpg` のみを参照。クリーム白・アイスブルー・朱オレンジのポップな冬を HTML/CSS・インライン SVG で制作し、Playwright で描画。`scripts/ui_pipeline/` で切り出し・フォント・`UiScreensGenerated.kt` を生成し、プレビューと判定枠を確認する。
 - Unicode コードポイント（`\uE000`〜）を手動で直接ソースコードへハードコードしない。
 - 素材PNGは `resourcepack/assets/winter/textures/ui/` に配置し、生成スクリプト経由で `font/*.json` と `UiGlyphs.kt` を同時更新する。
 - スクリプトを実行する際は、無駄なトークン消費を避けるためまず `--help` で引数仕様を確認してから実行する。

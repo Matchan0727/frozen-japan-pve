@@ -48,6 +48,7 @@ class DialogService(
     }
 
     fun uiClick(player: Player, screen: String, action: String) = hub.click(player, screen, action)
+    fun uiHeight(player: Player, pixels: Int) = hub.height(player, pixels)
     fun uiShader(player: Player, enabled: Boolean) = hub.shader(player, enabled)
 
     fun openGallery(player: Player, previewHud: (Player) -> Unit) {
@@ -130,8 +131,19 @@ class DialogService(
 
     private fun isAdmin(player: Player): Boolean = player.isOp || player.hasPermission("winter.admin")
 
+    private fun toggleGate(player: Player) {
+        if (!isAdmin(player) && !player.hasPermission(jp.contest.winter.core.WinterPermissions.LOBBY)) {
+            player.sendMessage(Component.text("ロビー設定の権限がありません。"))
+        } else if (sessionProvider().phase == GamePhase.LOBBY &&
+            !configManager.setGateNegotiationEnabled(!configManager.gateNegotiationEnabled)) {
+            player.sendMessage(Component.text("門前交渉イベントの設定を保存できませんでした。"))
+        }
+    }
+
     fun openLobby(player: Player) {
         LobbyDialog.show(hub, player,
+            gateEnabled = configManager.gateNegotiationEnabled,
+            onToggleGate = ::toggleGate,
             session = sessionProvider(),
             validateBeforeStart = setupValidator,
             onOpenCustom = { openCustomConfig(it) },
@@ -148,9 +160,7 @@ class DialogService(
                 if (sessionProvider().phase != GamePhase.LOBBY) {
                     p.sendMessage(Component.text("試合進行中のため変更できません。"))
                 } else {
-                    if (!configManager.setGateNegotiationEnabled(!configManager.gateNegotiationEnabled)) {
-                        p.sendMessage(Component.text("門前交渉イベントの設定を保存できませんでした。"))
-                    }
+                    toggleGate(p)
                     openCustomConfig(p, draft)
                 }
             },

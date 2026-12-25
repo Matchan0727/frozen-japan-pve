@@ -31,7 +31,7 @@ object CustomConfigDialog {
 
         val shiwasuSlider = DialogInput.numberRange(
             "shiwasu_min",
-            mm.deserialize("<yellow>第1節【師走】制限時間（分）</yellow>"),
+            mm.deserialize("<#FFFBF2>第1節【師走】制限時間（分）</#FFFBF2>"),
             2.0f,
             15.0f
         )
@@ -42,7 +42,7 @@ object CustomConfigDialog {
 
         val shogatsuSlider = DialogInput.numberRange(
             "shogatsu_min",
-            mm.deserialize("<yellow>第2節【正月】制限時間（分）</yellow>"),
+            mm.deserialize("<#FFFBF2>第2節【正月】制限時間（分）</#FFFBF2>"),
             2.0f,
             20.0f
         )
@@ -53,7 +53,7 @@ object CustomConfigDialog {
 
         val coldSlider = DialogInput.numberRange(
             "cold_mult",
-            mm.deserialize("<aqua>寒さ厳しさ倍率</aqua>"),
+            mm.deserialize("<#7CC3E8>寒さ厳しさ倍率</#7CC3E8>"),
             0.5f,
             2.0f
         )
@@ -62,7 +62,7 @@ object CustomConfigDialog {
             .step(0.1f)
             .build()
 
-        val applyBtn = ActionButton.builder(mm.deserialize("<green><bold>適用して戻る</bold></green>"))
+        val applyBtn = ActionButton.builder(mm.deserialize("<#3DC48C><bold>適用して戻る</bold></#3DC48C>"))
             .tooltip(mm.deserialize("<gray>カスタム設定を反映しロビーへ戻ります</gray>"))
             .width(DialogLayout.BUTTON_WIDTH_MEDIUM)
             .action(
@@ -89,7 +89,7 @@ object CustomConfigDialog {
                         )
                         player.sendMessage(
                             mm.deserialize(
-                                "<light_purple>[カスタム]</light_purple> 師走:${shiwasuMin}分 / 正月:${shogatsuMin}分 / 寒さ:${"%.1f".format(coldMult)}倍"
+                                "<#FFAB76>[カスタム]</#FFAB76> 師走:${shiwasuMin}分 / 正月:${shogatsuMin}分 / 寒さ:${"%.1f".format(coldMult)}倍"
                             )
                         )
                         onBackToLobby(player)
@@ -113,7 +113,7 @@ object CustomConfigDialog {
             .build()
 
         val toggleBtn = ActionButton.builder(mm.deserialize(
-            "<gold>門前交渉イベント：${if (gateEnabled) "ON" else "OFF"}</gold>"
+            "<#FFD24C>門前交渉イベント：${if (gateEnabled) "ON" else "OFF"}</#FFD24C>"
         ))
             .tooltip(mm.deserialize("<gray>クリックで設定を切り替えて保存します</gray>"))
             .width(DialogLayout.BUTTON_WIDTH_WIDE)
@@ -133,7 +133,7 @@ object CustomConfigDialog {
         return Dialog.create { builder ->
             builder.empty()
                 .base(
-                    DialogBase.builder(mm.deserialize("<light_purple><bold>【カスタム設定】時間・難易度調整</bold></light_purple>"))
+                    DialogBase.builder(mm.deserialize("<#FFAB76>冬支度　カスタム設定</#FFAB76>"))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.CLOSE)

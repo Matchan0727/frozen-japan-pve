@@ -53,12 +53,26 @@ class BaseDefenseServiceImpl(
     private val mm = MiniMessage.miniMessage()
     internal var stats: SessionStatsTracker? = null
 
-    private val defaultMaxHp: Double =
-        config.presets.presets[config.presets.defaultPreset]?.hearthMaxHp
-            ?: config.presets.presets[TimePreset.STANDARD]?.hearthMaxHp
-            ?: 120.0
+    var hearthUpgradeConfig: HearthUpgradeConfig = HearthUpgradeConfig.default()
+        private set
+    val hearthUpgradeTracker: HearthUpgradeTracker = HearthUpgradeTracker(maxLevel = 4)
+    var presetProvider: () -> TimePreset = { config.presets.defaultPreset }
+    var participantCountProvider: () -> Int = { Bukkit.getOnlinePlayers().size.coerceAtLeast(1) }
+    var hearthRegionProvider: () -> HearthRegion = { HearthRegion.defaultFromCenter(config.mapAnchors.hearth) }
 
-    private val hearthModel = HearthModel(defaultMaxHp)
+    val currentHearthLevel: Int
+        get() = hearthUpgradeTracker.currentLevel
+
+    val currentLevelSpec: HearthLevelSpec
+        get() = hearthUpgradeConfig.levelSpec(hearthUpgradeTracker.currentLevel)
+
+    val hearthRegion: HearthRegion
+        get() = hearthRegionProvider()
+
+    private val defaultMaxHp: Double
+        get() = hearthUpgradeConfig.levelSpec(1).maxHp
+
+    private val hearthModel = HearthModel(hearthUpgradeConfig.levelSpec(1).maxHp)
     private val repairQueue = RepairQueueModel<String>()
 
     private lateinit var destructiblesConfig: DestructiblesConfig
@@ -69,18 +83,21 @@ class BaseDefenseServiceImpl(
     private var lastRepairDepotKey: String = ""
     private var activeSessionId: String = "lobby"
     private var activeWorldProvider: () -> World? = { mapStageService.getWorld(SeasonStage.SHIWASU) }
+    private var lastHearthDamagedMillis: Long = 0L
 
     var onHearthDefeated: (() -> Unit)? = null
     var onBarricadeBroken: ((brokenCount: Int) -> Unit)? = null
     var onHearthDanger: ((hp: Double, maxHp: Double) -> Unit)? = null
+    var onHearthLevelUp: ((newLevel: Int, spec: HearthLevelSpec, isDebug: Boolean) -> Unit)? = null
+    var onHearthUpgradesReloaded: (() -> Unit)? = null
     var modelBridge: ModelBridge = NoOpModelBridge
     var modelConfig: ModelConfig = ModelConfig.EMPTY
 
-    var hearthUpgradeLevel: Int = 0
-        private set
+    val hearthUpgradeLevel: Int
+        get() = hearthUpgradeTracker.currentLevel
 
-    var hearthRadiusBonus: Double = 0.0
-        private set
+    val hearthRadiusBonus: Double
+        get() = currentLevelSpec.heatRadiusBonus
 
     private var hearthDangerAlertSent: Boolean = false
     private var lastBarricadeToastMillis: Long = 0L
@@ -99,6 +116,24 @@ class BaseDefenseServiceImpl(
 
     override fun onEnable() {
         reloadDestructibles()
+        reloadHearthUpgrades(notify = false)
+        hearthModel.reset(currentLevelSpec.maxHp)
+    }
+
+    fun reloadHearthUpgrades(notify: Boolean = true): HearthUpgradeConfig {
+        hearthUpgradeConfig = HearthUpgradeConfig.load(plugin)
+        val spec = currentLevelSpec
+        hearthModel.updateMaxHp(spec.maxHp, healBonus = 0.0)
+        if (autoRepairTask != null) {
+            startAutoRepairTask()
+        }
+        if (hearthMaxHp > 0.0 && hearthHp / hearthMaxHp >= 0.40) {
+            hearthDangerAlertSent = false
+        }
+        if (notify) {
+            onHearthUpgradesReloaded?.invoke()
+        }
+        return hearthUpgradeConfig
     }
 
     fun reloadDestructibles() {
@@ -119,7 +154,9 @@ class BaseDefenseServiceImpl(
 
     fun startAutoRepairTask() {
         stopAutoRepairTask()
-        val interval = if (::destructiblesConfig.isInitialized) destructiblesConfig.repairIntervalTicks else 35L
+        val baseInterval = if (::destructiblesConfig.isInitialized) destructiblesConfig.repairIntervalTicks else 35L
+        val mult = currentLevelSpec.autoRepairSpeedMultiplier.coerceAtLeast(0.1)
+        val interval = (baseInterval / mult).toLong().coerceAtLeast(10L)
         autoRepairTask = Bukkit.getScheduler().runTaskTimer(
             plugin,
             Runnable { tryAutoRepairTick() },
@@ -134,10 +171,21 @@ class BaseDefenseServiceImpl(
     }
 
     override fun damageHearth(amount: Double, cause: String?) {
+        if (amount > 0.0) {
+            lastHearthDamagedMillis = System.currentTimeMillis()
+        }
         hearthModel.damage(amount) {
             onHearthDefeated?.invoke()
         }
         checkHearthDangerAlert()
+    }
+
+    fun tickHearthPassiveRegen(intervalSeconds: Double = 0.5, nowMillis: Long = System.currentTimeMillis()) {
+        val spec = currentLevelSpec
+        if (spec.passiveRegenPerSec <= 0.0 || hearthHp <= 0.0 || hearthHp >= hearthMaxHp) return
+        val delayMillis = spec.passiveRegenCombatDelaySec.coerceAtLeast(0) * 1000L
+        if (nowMillis - lastHearthDamagedMillis < delayMillis) return
+        healHearth(spec.passiveRegenPerSec * intervalSeconds.coerceAtLeast(0.0))
     }
 
     fun setHearthHp(value: Double) {
@@ -154,14 +202,46 @@ class BaseDefenseServiceImpl(
         }
     }
 
-    fun upgradeHearth(bonusMaxHp: Double = 30.0, bonusRadius: Double = 2.0): Int {
-        hearthModel.upgradeMaxHp(bonusMaxHp)
-        hearthUpgradeLevel += 1
-        hearthRadiusBonus += bonusRadius.coerceAtLeast(0.0)
+    fun getRequiredCostsForNextLevel(): Map<HearthCostCategory, Int> =
+        hearthUpgradeConfig.computeScaledCostsForNextLevel(
+            currentLevel = currentHearthLevel,
+            preset = presetProvider(),
+            playerCount = participantCountProvider()
+        )
+
+    fun deliverUpgradeMaterial(category: HearthCostCategory, availableAmount: Int): DeliveryOutcome {
+        val required = getRequiredCostsForNextLevel()
+        val outcome = hearthUpgradeTracker.tryDeliver(category, availableAmount, required)
+        if (outcome is DeliveryOutcome.LeveledUp) {
+            applyLevelSpecAfterChange(outcome.newLevel, heal = true, isDebug = false)
+        }
+        return outcome
+    }
+
+    fun setHearthLevelDebug(level: Int): HearthLevelSpec {
+        hearthUpgradeTracker.setLevel(level)
+        return applyLevelSpecAfterChange(hearthUpgradeTracker.currentLevel, heal = true, isDebug = true)
+    }
+
+    private fun applyLevelSpecAfterChange(level: Int, heal: Boolean, isDebug: Boolean): HearthLevelSpec {
+        val spec = hearthUpgradeConfig.levelSpec(level)
+        hearthModel.updateMaxHp(spec.maxHp, healBonus = if (heal) spec.healOnUpgrade else 0.0)
+        if (autoRepairTask != null) {
+            startAutoRepairTask()
+        }
         if (hearthMaxHp > 0.0 && hearthHp / hearthMaxHp >= 0.40) {
             hearthDangerAlertSent = false
         }
-        return hearthUpgradeLevel
+        onHearthLevelUp?.invoke(spec.level, spec, isDebug)
+        return spec
+    }
+
+    fun upgradeHearth(bonusMaxHp: Double = 30.0, bonusRadius: Double = 2.0): Int {
+        if (currentHearthLevel < hearthUpgradeConfig.maxLevel) {
+            hearthUpgradeTracker.setLevel(currentHearthLevel + 1)
+            applyLevelSpecAfterChange(hearthUpgradeTracker.currentLevel, heal = true, isDebug = false)
+        }
+        return currentHearthLevel
     }
 
     private fun checkHearthDangerAlert() {
@@ -440,18 +520,19 @@ class BaseDefenseServiceImpl(
         restoreAllDestructiblesAcrossWorlds()
         hearthDangerAlertSent = false
         lastBarricadeToastMillis = 0L
-        hearthUpgradeLevel = 0
-        hearthRadiusBonus = 0.0
-        hearthModel.reset(hearthMaxHp)
+        lastHearthDamagedMillis = 0L
+        hearthUpgradeTracker.reset()
+        hearthModel.reset(defaultMaxHp)
     }
 
     override fun resetForNewSession(maxHp: Double) {
         restoreAllDestructiblesAcrossWorlds()
         hearthDangerAlertSent = false
         lastBarricadeToastMillis = 0L
-        hearthUpgradeLevel = 0
-        hearthRadiusBonus = 0.0
-        hearthModel.reset(maxHp)
+        lastHearthDamagedMillis = 0L
+        hearthUpgradeTracker.reset()
+        val initialMaxHp = hearthUpgradeConfig.levelSpec(1).maxHp.coerceAtLeast(1.0)
+        hearthModel.reset(initialMaxHp)
         updateRepairDepotDisplayIfDirty()
     }
 }

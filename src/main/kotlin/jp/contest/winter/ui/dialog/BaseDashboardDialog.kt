@@ -1,6 +1,7 @@
 package jp.contest.winter.ui.dialog
 
 import jp.contest.winter.ui.engine.CanvasDialogBuilder
+import jp.contest.winter.ui.engine.UiClickRouter
 import io.papermc.paper.dialog.Dialog
 import io.papermc.paper.registry.data.dialog.ActionButton
 import io.papermc.paper.registry.data.dialog.DialogBase
@@ -10,9 +11,12 @@ import jp.contest.winter.api.GamePhase
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.SessionService
 import jp.contest.winter.api.TemperatureService
+import jp.contest.winter.skill.ItemFactory
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.ui.hud.HudLayout
 import jp.contest.winter.world.BaseDefenseServiceImpl
+import jp.contest.winter.world.DeliveryOutcome
+import jp.contest.winter.world.HearthCostCategory
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.minimessage.MiniMessage
@@ -58,14 +62,26 @@ object BaseDashboardDialog {
         val pool = baseDefense.repairMaterialPool
         val broken = baseDefense.getBrokenBlocks().size
         val sleep = session.getSleepStatus()
+        val levelSpec = baseDefense.currentLevelSpec
+        val nextCosts = baseDefense.getRequiredCostsForNextLevel()
+        val progressLine = if (nextCosts.isEmpty()) {
+            if (levelSpec.townWideColdImmunity) "Lv.${levelSpec.level} ${levelSpec.displayName}（町全域・完全防寒中）"
+            else "Lv.${levelSpec.level} 最大強化到達"
+        } else {
+            val done = baseDefense.hearthUpgradeTracker.getDeliveredSnapshot()
+            "次Lv.${levelSpec.level + 1}: " + nextCosts.entries.joinToString(" ") { (cat, req) ->
+                "${cat.displayName}${done[cat] ?: 0}/$req"
+            }
+        }
 
         val header = Component.text("山麓の町")
         val body = CanvasDialogBuilder.banner("拠点管理　・　防衛と就寝",
-            "大囲炉裏 $hp/$maxHp　$hpBadge",
-            "強化 Lv.${baseDefense.hearthUpgradeLevel}　外気 $ambientC℃　${stage.displayName} $remainingText",
+            "大囲炉裏 Lv.${levelSpec.level} $hp/$maxHp $hpBadge",
+            "${levelSpec.displayName}　外気 $ambientC℃ $remainingText",
             "修復資材 $pool/${HudLayout.REPAIR_POOL_DISPLAY_CAP}　破損 $broken 箇所",
             "就寝 ${sleep.sleepingCount}/${sleep.requiredCount}人　全員就寝で次節へ",
             "雪だるま ${allyCounts.first}/2　救助犬 ${allyCounts.second}/1",
+            progressLine,
             gauge = "hp_${(hpRatio * 20).roundToInt()}"
         )
 
@@ -135,10 +151,18 @@ object BaseDashboardDialog {
             )
             .build()
 
-        val fwNeed = DialogLayout.HEARTH_UPGRADE_FIREWOOD_COST
-        val scNeed = DialogLayout.HEARTH_UPGRADE_SCRAP_COST
-        val upgradeBtn = ActionButton.builder(mm.deserialize("<red>大囲炉裏を強化</red>"))
-            .tooltip(mm.deserialize("<gray>薪×$fwNeed・スクラップ×$scNeed で最大HP+${DialogLayout.HEARTH_UPGRADE_HP_BONUS.toInt()} & 暖かさ半径+${DialogLayout.HEARTH_UPGRADE_RADIUS_BONUS.toInt()}m</gray>"))
+        val nextLevelNum = (levelSpec.level + 1).coerceAtMost(baseDefense.hearthUpgradeConfig.maxLevel)
+        val upgradeTooltip = if (nextCosts.isEmpty()) {
+            "<gray>大囲炉裏は最大レベルです（${levelSpec.displayName}）</gray>"
+        } else {
+            val parts = nextCosts.entries.joinToString(" / ") { (cat, req) ->
+                val cur = baseDefense.hearthUpgradeTracker.getDelivered(cat)
+                "${cat.displayName} $cur/$req"
+            }
+            "<gray>手持ちの対象素材を次Lv.$nextLevelNum へ分割納品します\n$parts</gray>"
+        }
+        val upgradeBtn = ActionButton.builder(mm.deserialize("<red>大囲炉裏へ納品・強化</red>"))
+            .tooltip(mm.deserialize(upgradeTooltip))
             .width(DialogLayout.BUTTON_WIDTH_MEDIUM)
             .action(
                 DialogAction.customClick(
@@ -152,23 +176,8 @@ object BaseDashboardDialog {
                             p.sendMessage(mm.deserialize("<aqua>氷漬け中のため強化できません。</aqua>"))
                             return@customClick
                         }
-                        if (skill.countItem(p, ItemId.FIREWOOD) < fwNeed || skill.countItem(p, ItemId.SCRAP) < scNeed) {
-                            p.sendMessage(mm.deserialize("<red>素材不足です（必要: 薪×$fwNeed / スクラップ×$scNeed）</red>"))
-                        } else {
-                            skill.consumeItem(p, ItemId.FIREWOOD, fwNeed)
-                            skill.consumeItem(p, ItemId.SCRAP, scNeed)
-                            val lv = baseDefense.upgradeHearth(
-                                DialogLayout.HEARTH_UPGRADE_HP_BONUS,
-                                DialogLayout.HEARTH_UPGRADE_RADIUS_BONUS
-                            )
-                            p.playSound(p.location, Sound.BLOCK_ANVIL_USE, 0.9f, 1.25f)
-                            p.sendMessage(
-                                mm.deserialize(
-                                    "<gold><bold>[大囲炉裏 強化]</bold></gold> 強化Lv.<yellow>$lv</yellow> に上昇！ " +
-                                        "<gray>(最大HP ${baseDefense.hearthMaxHp.toInt()} / 半径 +${baseDefense.hearthRadiusBonus.toInt()}m)</gray>"
-                                )
-                            )
-                        }
+                        val message = deliverAllMatchingFromInventory(p, baseDefense, skill)
+                        p.sendMessage(mm.deserialize(message))
                         onReopen(p)
                     },
                     DialogLayout.freshOptions()
@@ -242,5 +251,71 @@ object BaseDashboardDialog {
                         .build()
                 )
         }
+    }
+
+    internal fun deliverAllMatchingFromInventory(
+        player: Player,
+        baseDefense: BaseDefenseServiceImpl,
+        skill: SkillServiceImpl
+    ): String {
+        val required = baseDefense.getRequiredCostsForNextLevel()
+        if (required.isEmpty()) {
+            return "<gold>大囲炉裏はすでに最大レベル（Lv.${baseDefense.currentHearthLevel}）です。</gold>"
+        }
+        val inv = player.inventory
+        var totalDelivered = 0
+        var leveledUpTo: Int? = null
+
+        for (slot in 0 until inv.size) {
+            if (leveledUpTo != null) break
+            val stack = inv.getItem(slot) ?: continue
+            if (stack.type.isAir) continue
+            val currentReq = baseDefense.getRequiredCostsForNextLevel()
+            if (currentReq.isEmpty()) break
+            val itemId = skill.identifyItem(stack)
+            val isYaminabe = ItemFactory.isYaminabe(stack)
+            val category = HearthCostCategory.resolveMatchingCategory(
+                itemId = itemId,
+                material = stack.type,
+                isYaminabe = isYaminabe,
+                neededCosts = currentReq,
+                delivered = baseDefense.hearthUpgradeTracker.getDeliveredSnapshot()
+            ) ?: continue
+
+            val remaining = baseDefense.hearthUpgradeTracker.remainingFor(category, currentReq)
+            if (remaining <= 0) continue
+
+            val outcome = baseDefense.deliverUpgradeMaterial(category, stack.amount)
+            when (outcome) {
+                is DeliveryOutcome.Delivered -> {
+                    if (outcome.remainedInHand <= 0) inv.setItem(slot, null) else stack.amount = outcome.remainedInHand
+                    totalDelivered += outcome.consumed
+                }
+                is DeliveryOutcome.LeveledUp -> {
+                    if (outcome.remainedInHand <= 0) inv.setItem(slot, null) else stack.amount = outcome.remainedInHand
+                    totalDelivered += outcome.consumed
+                    leveledUpTo = outcome.newLevel
+                }
+                else -> Unit
+            }
+        }
+
+        if (leveledUpTo != null) {
+            val spec = baseDefense.currentLevelSpec
+            return "<gold><bold>[大囲炉裏 強化完了]</bold></gold> Lv.<yellow>$leveledUpTo</yellow>「${spec.displayName}」に上昇！"
+        }
+        if (totalDelivered > 0) {
+            player.playSound(player.location, Sound.ITEM_FIRECHARGE_USE, 0.7f, 1.15f)
+            val remainSummary = baseDefense.getRequiredCostsForNextLevel().entries.joinToString(", ") { (cat, req) ->
+                val cur = baseDefense.hearthUpgradeTracker.getDelivered(cat)
+                "${cat.displayName} $cur/$req"
+            }
+            return "<green>[分割納品]</green> 素材 <white>$totalDelivered</white>個を納品しました。<gray>($remainSummary)</gray>"
+        }
+        val needSummary = required.entries.joinToString(", ") { (cat, req) ->
+            val cur = baseDefense.hearthUpgradeTracker.getDelivered(cat)
+            "${cat.displayName} $cur/$req"
+        }
+        return "<gray>納品できる不足素材がありません。必要: $needSummary</gray>"
     }
 }

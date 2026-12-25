@@ -51,6 +51,7 @@ class SessionServiceImpl(
     private val mm = MiniMessage.miniMessage()
 
     var sleepController: SleepController? = null
+    var beforeSessionStart: (() -> Unit)? = null
     var onSessionStarted: ((World, String) -> Unit)? = null
     var onSessionStopped: (() -> Unit)? = null
     var onSessionEnded: ((GamePhase) -> Unit)? = null
@@ -157,6 +158,7 @@ class SessionServiceImpl(
             stopSession()
         }
 
+        beforeSessionStart?.invoke()
         resultLifecycle.cancelPresentation()
         resultReady = false
         resultShown.clear()

@@ -26,15 +26,21 @@ import jp.contest.winter.combat.CombatServiceImpl
 import jp.contest.winter.combat.KotatsuTrapService
 import jp.contest.winter.cooking.MochiUsuStation
 import jp.contest.winter.cooking.NabeStationService
+import jp.contest.winter.display.HearthVisualService
 import jp.contest.winter.display.bettermodel.BetterModelAssetDeployer
 import jp.contest.winter.display.bettermodel.ModelBridge
 import jp.contest.winter.display.bettermodel.ModelConfig
+import jp.contest.winter.world.HearthRegion
+import jp.contest.winter.world.HearthTemplateManager
 import jp.contest.winter.resourcepack.ResourcePackService
 import jp.contest.winter.setup.MapConfigManager
 import jp.contest.winter.setup.SetupDialog
+import jp.contest.winter.setup.PointKind
+import jp.contest.winter.setup.coordinates
 import jp.contest.winter.combat.GateChoice
 import jp.contest.winter.setup.SetupWandController
 import jp.contest.winter.setup.WorldEditSelectionBridge
+import jp.contest.winter.setup.WorldEditSelectionResult
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.temp.TemperatureServiceImpl
 import jp.contest.winter.ui.dialog.DialogService
@@ -75,7 +81,9 @@ object WinterCommand {
         modelBridge: ModelBridge,
         modelConfig: ModelConfig,
         modelAssetDeployer: BetterModelAssetDeployer,
-        requestBetterModelReload: () -> Boolean
+        requestBetterModelReload: () -> Boolean,
+        hearthVisualService: HearthVisualService,
+        hearthTemplateManager: HearthTemplateManager
     ) {
         val modelCommand = ModelDebugCommand.buildSubcommand(
             modelBridgeProvider = { modelBridge },
@@ -206,6 +214,82 @@ object WinterCommand {
                                         Command.SINGLE_SUCCESS
                                     }
                             )
+                    )
+                    .then(
+                        Commands.literal("level")
+                            .then(
+                                Commands.argument("lv", IntegerArgumentType.integer(1, 4))
+                                    .executes { ctx ->
+                                        val lv = IntegerArgumentType.getInteger(ctx, "lv")
+                                        val spec = baseDefenseImpl.setHearthLevelDebug(lv)
+                                        ctx.source.sender.sendMessage(
+                                            miniMessage.deserialize(
+                                                "<gold>[Hearth]</gold> 大囲炉裏を <yellow>Lv.${spec.level}「${spec.displayName}」</yellow> に設定しました " +
+                                                    "<gray>(HP ${baseDefenseImpl.hearthHp.toInt()}/${baseDefenseImpl.hearthMaxHp.toInt()})</gray>"
+                                            )
+                                        )
+                                        Command.SINGLE_SUCCESS
+                                    }
+                            )
+                    )
+                    .then(
+                        Commands.literal("status")
+                            .executes { ctx ->
+                                val r = mapConfigManager.hearthRegion
+                                val spec = baseDefenseImpl.currentLevelSpec
+                                val mode = if (mapConfigManager.explicitHearthRegion != null) "明示設定" else "自動フォールバック(3×2×3)"
+                                val req = baseDefenseImpl.getRequiredCostsForNextLevel()
+                                val done = baseDefenseImpl.hearthUpgradeTracker.getDeliveredSnapshot()
+                                val progressText = if (req.isEmpty()) {
+                                    "最大レベル到達"
+                                } else {
+                                    req.entries.joinToString(", ") { (cat, n) -> "${cat.displayName} ${done[cat] ?: 0}/$n" }
+                                }
+                                val tplLevels = hearthTemplateManager.savedLevels().joinToString(", ") { "Lv.$it" }.ifBlank { "なし" }
+                                ctx.source.sender.sendMessage(
+                                    miniMessage.deserialize(
+                                        "<gold><bold>[大囲炉裏ステータス]</bold></gold>\n" +
+                                            "<gray>領域:</gray> <white>${r.formatRange()}</white> (${r.formatSize()} / $mode)\n" +
+                                            "<gray>レベル:</gray> <yellow>Lv.${spec.level}「${spec.displayName}」</yellow> / " +
+                                            "<gray>HP:</gray> <green>${baseDefenseImpl.hearthHp.toInt()}/${baseDefenseImpl.hearthMaxHp.toInt()}</green>\n" +
+                                            "<gray>熱源:</gray> 半径+${spec.heatRadiusBonus}m / 半径内耐寒+${spec.heatRadiusResistBonus}℃ / 町全域耐寒+${spec.townWideResistBonus}℃ / 完全防寒=${spec.townWideColdImmunity}\n" +
+                                            "<gray>恩恵:</gray> 自然回復${spec.passiveRegenPerSec}/s / 修復速度×${spec.autoRepairSpeedMultiplier} / 解凍×${spec.thawSpeedMultiplier} / 味方減衰×${spec.allyWarmthDecayMultiplier}\n" +
+                                            "<gray>次Lv進捗:</gray> <white>$progressText</white>\n" +
+                                            "<gray>保存済テンプレート:</gray> <aqua>$tplLevels</aqua>"
+                                    )
+                                )
+                                Command.SINGLE_SUCCESS
+                            }
+                    )
+                    .then(
+                        Commands.literal("reload")
+                            .executes { ctx ->
+                                val cfg = baseDefenseImpl.reloadHearthUpgrades(notify = true)
+                                hearthTemplateManager.load()
+                                services.mapStage.getWorld(sessionImpl.currentStage)?.let { w ->
+                                    hearthVisualService.rebuildInWorld(w, sessionImpl.sessionId, applyTemplate = false)
+                                }
+                                val tplCount = hearthTemplateManager.savedLevels().size
+                                ctx.source.sender.sendMessage(
+                                    miniMessage.deserialize(
+                                        "<green>[Hearth]</green> hearth-upgrades.yml を再読み込みしました " +
+                                            "<gray>(レベル数: ${cfg.levels.size} / 除外アイテム: ${cfg.ignoreRightClickItems.size}件 / テンプレート: ${tplCount}件 / Text高さ: +${cfg.visual.textHeightOffset}m)</gray>"
+                                    )
+                                )
+                                Command.SINGLE_SUCCESS
+                            }
+                    )
+                    .then(
+                        Commands.literal("clearblocks")
+                            .executes { ctx ->
+                                val cleared = hearthVisualService.clearRegionBlocksAcrossStageWorlds()
+                                ctx.source.sender.sendMessage(
+                                    miniMessage.deserialize(
+                                        "<green>[Hearth]</green> 全ステージワールドの HearthRegion 内ブロックを <white>${cleared}個</white> クリアし、DisplayEntity 大囲炉裏を再描画しました。"
+                                    )
+                                )
+                                Command.SINGLE_SUCCESS
+                            }
                     )
             )
             .then(
@@ -655,6 +739,10 @@ object WinterCommand {
             .then(
                 Commands.literal("ui")
                     .requires { it.sender.hasPermission(WinterPermissions.UI) }
+                    .then(Commands.literal("height")
+                        .then(Commands.argument("pixels", IntegerArgumentType.integer(240, 1080)).executes { ctx ->
+                            openDialogWith(ctx) { dialogService.uiHeight(it, IntegerArgumentType.getInteger(ctx, "pixels")) }
+                        }))
                     .then(Commands.literal("shader")
                         .then(Commands.literal("on").executes { ctx -> openDialogWith(ctx) { dialogService.uiShader(it, true) } })
                         .then(Commands.literal("off").executes { ctx -> openDialogWith(ctx) { dialogService.uiShader(it, false) } }))
@@ -872,6 +960,82 @@ object WinterCommand {
                 Commands.literal("setup")
                     .requires { WinterPermissions.hasAdmin(it) }
                     .executes { ctx -> openDialogWith(ctx) { setupDialog.openMain(it) } }
+                    .then(Commands.literal("visualize").apply {
+                        executes { ctx -> openDialogWith(ctx) { setupWandController.visualize(it) } }
+                        for (mode in listOf("on", "off", "toggle")) {
+                            then(Commands.literal(mode).executes { ctx ->
+                                openDialogWith(ctx) { setupWandController.visualize(it, mode) }
+                            })
+                        }
+                    })
+                    .then(pointCommand("list", mapConfigManager))
+                    .then(pointCommand("remove", mapConfigManager))
+                    .then(
+                        pointCommand("clear", mapConfigManager).then(
+                            Commands.literal("hearth_region")
+                                .executes { ctx ->
+                                    val p = requirePlayer(ctx) ?: return@executes 0
+                                    mapConfigManager.clearHearthRegion(p.world)
+                                    p.sendMessage(
+                                        miniMessage.deserialize("<yellow>[Setup]</yellow> 大囲炉裏領域をリセットしました（hearthCenter 基準 3×2×3 自動フォールバック）。")
+                                    )
+                                    Command.SINGLE_SUCCESS
+                                }
+                        )
+                    )
+                    .then(
+                        Commands.literal("capture")
+                            .then(
+                                Commands.literal("hearth_lv")
+                                    .then(
+                                        Commands.argument("lv", IntegerArgumentType.integer(1, 4))
+                                            .executes { ctx ->
+                                                val p = requirePlayer(ctx) ?: return@executes 0
+                                                val lv = IntegerArgumentType.getInteger(ctx, "lv")
+                                                val targetRegion = mapConfigManager.hearthRegion
+                                                val tpl = hearthTemplateManager.captureFromWorld(p.world, lv, targetRegion)
+                                                p.sendMessage(
+                                                    miniMessage.deserialize(
+                                                        "<green>[Setup]</green> 大囲炉裏 <yellow>Lv.$lv</yellow> テンプレートを保存しました " +
+                                                            "<gray>(サイズ: ${tpl.formatSize()} / ブロック数: ${tpl.blocks.size})</gray>"
+                                                    )
+                                                )
+                                                Command.SINGLE_SUCCESS
+                                            }
+                                            .then(
+                                                Commands.literal("we")
+                                                    .executes { ctx ->
+                                                        val p = requirePlayer(ctx) ?: return@executes 0
+                                                        val lv = IntegerArgumentType.getInteger(ctx, "lv")
+                                                        val weResult = WorldEditSelectionBridge.readSelection(p)
+                                                        if (weResult !is WorldEditSelectionResult.Selected) {
+                                                            val detail = miniMessage.escapeTags(
+                                                                WorldEditSelectionBridge.buildMissingSelectionMessage(weResult)
+                                                            )
+                                                            p.sendMessage(miniMessage.deserialize("<red>$detail</red>"))
+                                                            return@executes 0
+                                                        }
+                                                        val captureRegion = HearthRegion.fromBox(weResult.box)
+                                                        val tpl = hearthTemplateManager.captureFromWorld(p.world, lv, captureRegion)
+                                                        val targetRegion = mapConfigManager.hearthRegion
+                                                        val sizeNote = if (tpl.sizeX != targetRegion.sizeX || tpl.sizeY != targetRegion.sizeY || tpl.sizeZ != targetRegion.sizeZ) {
+                                                            "\n<yellow>⚠ サイズ差あり: テンプレート ${tpl.formatSize()} vs 大囲炉裏領域 ${targetRegion.formatSize()}。" +
+                                                                "適用時は底面中央（minY揃え・X/Z中央揃え）で配置されます（同サイズ推奨）。</yellow>"
+                                                        } else {
+                                                            ""
+                                                        }
+                                                        p.sendMessage(
+                                                            miniMessage.deserialize(
+                                                                "<green>[Setup]</green> WorldEdit選択範囲から大囲炉裏 <yellow>Lv.$lv</yellow> テンプレートを保存しました " +
+                                                                    "<gray>(サイズ: ${tpl.formatSize()} / ブロック数: ${tpl.blocks.size})</gray>$sizeNote"
+                                                            )
+                                                        )
+                                                        Command.SINGLE_SUCCESS
+                                                    }
+                                            )
+                                    )
+                            )
+                    )
                     .then(
                         Commands.literal("wand")
                             .executes { ctx ->
@@ -883,6 +1047,16 @@ object WinterCommand {
                     .then(
                         Commands.literal("set")
                             .then(Commands.literal("hearth").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "hearth") })
+                            .then(
+                                Commands.literal("hearth_region")
+                                    .executes { ctx -> setupSetHearthRegion(ctx, setupWandController, mapConfigManager, forceConfirm = false) }
+                                    .then(
+                                        Commands.literal("confirm")
+                                            .executes { ctx -> setupSetHearthRegion(ctx, setupWandController, mapConfigManager, forceConfirm = true) }
+                                    )
+                            )
+                            .then(Commands.literal("hearth_pos1").executes { ctx -> setupSetHearthPos(ctx, setupDialog, mapConfigManager, isPos1 = true) })
+                            .then(Commands.literal("hearth_pos2").executes { ctx -> setupSetHearthPos(ctx, setupDialog, mapConfigManager, isPos1 = false) })
                             .then(Commands.literal("nabe").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "nabe") })
                             .then(Commands.literal("mochi_usu").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "mochi_usu") })
                             .then(Commands.literal("repair").executes { ctx -> setupSetStation(ctx, setupDialog, mapConfigManager, "repair") })
@@ -1183,6 +1357,91 @@ object WinterCommand {
         return player
     }
 
+    private fun setupSetHearthPos(
+        ctx: CommandContext<CommandSourceStack>,
+        setupDialog: SetupDialog,
+        mapConfigManager: MapConfigManager,
+        isPos1: Boolean
+    ): Int {
+        val p = requirePlayer(ctx) ?: return 0
+        val anchor = setupDialog.resolveTargetAnchor(p)
+        val pos = anchor.toBlockPos()
+        if (isPos1) {
+            mapConfigManager.setHearthPos1(p.uniqueId, pos)
+            p.sendMessage(miniMessage.deserialize("<yellow>[Setup]</yellow> hearth_pos1 を <white>(${pos.x}, ${pos.y}, ${pos.z})</white> に設定しました。"))
+        } else {
+            mapConfigManager.setHearthPos2(p.uniqueId, pos)
+            p.sendMessage(miniMessage.deserialize("<aqua>[Setup]</aqua> hearth_pos2 を <white>(${pos.x}, ${pos.y}, ${pos.z})</white> に設定しました。"))
+        }
+        val manual = mapConfigManager.getHearthManualSelection(p.uniqueId)
+        if (manual != null) {
+            p.sendMessage(
+                miniMessage.deserialize(
+                    "<green>2点揃いました:</green> ${manual.formatRange()} (${manual.formatSize()}) — " +
+                        "<white>/winter setup set hearth_region</white> で確定保存できます。"
+                )
+            )
+        }
+        return Command.SINGLE_SUCCESS
+    }
+
+    private fun setupSetHearthRegion(
+        ctx: CommandContext<CommandSourceStack>,
+        wandController: SetupWandController,
+        mapConfigManager: MapConfigManager,
+        forceConfirm: Boolean
+    ): Int {
+        val p = requirePlayer(ctx) ?: return 0
+        if (forceConfirm) {
+            val pending = mapConfigManager.consumePendingOversizeHearth(p.uniqueId)
+            if (pending != null) {
+                mapConfigManager.setHearthRegion(pending, p.world)
+                p.sendMessage(
+                    miniMessage.deserialize(
+                        "<gold>[Setup]</gold> 大囲炉裏領域を確定保存しました: <white>${pending.formatRange()}</white> " +
+                            "<gray>(サイズ: ${pending.formatSize()})</gray>"
+                    )
+                )
+                return Command.SINGLE_SUCCESS
+            }
+        }
+        val weResult = WorldEditSelectionBridge.readSelection(p)
+        val manualBox = mapConfigManager.getHearthManualSelection(p.uniqueId)?.toBoundingBox3i()
+        val wandBox = wandController.getSelectionBox(p.uniqueId)
+        val resolved = WorldEditSelectionBridge.resolveZoneSelection(manualBox ?: wandBox, weResult) ?: run {
+            val detail = miniMessage.escapeTags(WorldEditSelectionBridge.buildMissingSelectionMessage(weResult))
+            p.sendMessage(
+                miniMessage.deserialize(
+                    "<red>$detail</red>\n<gray>手動指定フォールバック: /winter setup set hearth_pos1 と hearth_pos2 を指定してください。</gray>"
+                )
+            )
+            return 0
+        }
+        val region = HearthRegion.fromBox(resolved.box)
+        val providerLabel = miniMessage.escapeTags(resolved.providerLabel)
+        if (region.isOversized() && !forceConfirm) {
+            val confirmed = mapConfigManager.consumePendingOversizeHearth(p.uniqueId, region)
+            if (confirmed == null) {
+                mapConfigManager.markPendingOversizeHearth(p.uniqueId, region)
+                p.sendMessage(
+                    miniMessage.deserialize(
+                        "<red><bold>⚠ 過大な領域サイズ警告:</bold></red> ${region.formatRange()} (${region.formatSize()} / 一辺 ${HearthRegion.OVERSIZE_WARN_THRESHOLD} ブロック超)\n" +
+                            "<yellow>誤登録でないことを確認した上で、30秒以内に <white>/winter setup set hearth_region confirm</white> を実行してください。</yellow>"
+                    )
+                )
+                return Command.SINGLE_SUCCESS
+            }
+        }
+        mapConfigManager.setHearthRegion(region, p.world)
+        p.sendMessage(
+            miniMessage.deserialize(
+                "<green>[Setup]</green> 大囲炉裏領域を保存しました: <white>${region.formatRange()}</white> " +
+                    "<gray>(サイズ: ${region.formatSize()} / 取得元: $providerLabel)</gray>"
+            )
+        )
+        return Command.SINGLE_SUCCESS
+    }
+
     private fun setupSetStation(
         ctx: CommandContext<CommandSourceStack>,
         setupDialog: SetupDialog,
@@ -1210,6 +1469,44 @@ object WinterCommand {
         return Command.SINGLE_SUCCESS
     }
 
+    private fun pointCommand(action: String, manager: MapConfigManager) = Commands.literal(action).apply {
+        for (kind in PointKind.entries) {
+            val target = Commands.literal(kind.key)
+            when (action) {
+                "list" -> target.executes { ctx ->
+                    val sender = ctx.source.sender
+                    val points = manager.points(kind)
+                    sender.sendMessage(miniMessage.deserialize("<gold>${kind.label}（${points.size}件）</gold>"))
+                    points.forEachIndexed { i, point ->
+                        val reason = if (kind == PointKind.FUTON) null else
+                            manager.spawns.exclusion(point, manager.currentConfig.mapAnchors)
+                        val warning = reason?.let { " <red>[警告: $it]</red>" }.orEmpty()
+                        sender.sendMessage(miniMessage.deserialize("#${i + 1} ${point.coordinates()}$warning"))
+                    }
+                    Command.SINGLE_SUCCESS
+                }
+                "remove" -> target.then(Commands.argument("index", IntegerArgumentType.integer(1)).executes { ctx ->
+                    val player = requirePlayer(ctx) ?: return@executes 0
+                    val index = IntegerArgumentType.getInteger(ctx, "index")
+                    if (index > manager.points(kind).size) {
+                        player.sendMessage(miniMessage.deserialize("<red>番号が範囲外です。/winter setup list ${kind.key}</red>"))
+                        return@executes 0
+                    }
+                    manager.removePoints(kind, index, player.world)
+                    player.sendMessage(miniMessage.deserialize("<green>${kind.label} #$index を削除しました。</green>"))
+                    Command.SINGLE_SUCCESS
+                })
+                "clear" -> target.executes { ctx ->
+                    val player = requirePlayer(ctx) ?: return@executes 0
+                    manager.removePoints(kind, null, player.world)
+                    player.sendMessage(miniMessage.deserialize("<green>${kind.label}を全件削除しました。</green>"))
+                    Command.SINGLE_SUCCESS
+                }
+            }
+            then(target)
+        }
+    }
+
     private fun setupAddPoint(
         ctx: CommandContext<CommandSourceStack>,
         setupDialog: SetupDialog,
@@ -1217,17 +1514,13 @@ object WinterCommand {
         target: String
     ): Int {
         val p = requirePlayer(ctx) ?: return 0
-        val anchor = setupDialog.resolveTargetAnchor(p)
-        when (target) {
-            "futon" -> mapConfigManager.addFuton(anchor, p.world)
-            "bandit_spawn" -> mapConfigManager.addBanditSpawn(anchor)
-            "oni_spawn" -> mapConfigManager.addOniSpawn(anchor)
+        if (target == "futon") {
+            val anchor = setupDialog.resolveTargetAnchor(p)
+            mapConfigManager.addFuton(anchor, p.world)
+            p.sendMessage(miniMessage.deserialize("<green>布団を追加しました ${anchor.coordinates()}</green>"))
+        } else {
+            setupDialog.addSpawn(p, PointKind.entries.first { it.key == target })
         }
-        p.sendMessage(
-            miniMessage.deserialize(
-                "<green>[Setup]</green> $target を追加しました: <white>(${anchor.x.toInt()}, ${anchor.y.toInt()}, ${anchor.z.toInt()})</white>"
-            )
-        )
         return Command.SINGLE_SUCCESS
     }
 
@@ -1295,20 +1588,12 @@ object WinterCommand {
         type: EnemyType
     ): Int {
         val player = requirePlayer(ctx) ?: return 0
-        val rayHit = player.rayTraceBlocks(16.0)?.hitBlock
-        val spawnLoc = if (rayHit != null) {
-            rayHit.location.add(0.5, 1.0, 0.5).apply {
-                yaw = player.location.yaw + 180f
-                pitch = 0f
-            }
-        } else {
-            player.location.clone()
-        }
-        val entity = combatImpl.spawnEnemy(type, spawnLoc)
+        val entity = combatImpl.spawnRegistered(type, player.world)
         if (entity == null) {
             player.sendMessage(miniMessage.deserialize("<red>敵の召喚に失敗しました: ${type.displayName}</red>"))
             return 0
         }
+        val spawnLoc = entity.location
         val maxHp = entity.getAttribute(Attribute.MAX_HEALTH)?.value?.toInt() ?: entity.health.toInt()
         player.sendMessage(
             miniMessage.deserialize(

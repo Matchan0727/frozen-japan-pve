@@ -119,6 +119,11 @@ class ToastQueue {
         return null to false
     }
 
+    fun discard(toast: HudToast) {
+        queue.removeIf { it.toast === toast }
+        if (activeToast?.toast === toast) activeToast = null
+    }
+
     fun clear() {
         queue.clear()
         activeToast = null

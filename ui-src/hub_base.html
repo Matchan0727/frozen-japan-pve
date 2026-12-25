@@ -1,14 +1,20 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><link rel="stylesheet" href="theme.css">
 <title>冬囲い工房 ・ 拠点管理</title>
-<body>
-<header>❄ 冬囲い工房</header>
-<nav><button data-ui-action="base" class="red">拠点管理</button>
-<button data-ui-action="craft" >クラフト</button>
-<button data-ui-action="ally" >味方召喚</button>
-<button data-ui-action="cold" >耐寒診断</button></nav>
-<aside><h2>◆ 大囲炉裏 ◆</h2><div>HP</div><div>最大HP</div><div>修復資材</div><div>破損箇所</div><div>強化 Lv</div></aside>
-<main><button class="red" data-ui-action="deposit">薪・スクラップ・修復材を一括納品</button>
-<button class="" data-ui-action="details">強化・車庫・門前交渉</button>
-<button class="" data-ui-action="refresh">状況を更新</button></main>
-<footer>❄　 山麓の町　・　冬の備え　 ❄</footer>
+<body class="hub" id="base">
+<script src="illustrations.js"></script>
+<header>冬囲い工房</header>
+<nav><button data-ui-action="base" class="hot">拠点管理</button>
+<button data-ui-action="craft">クラフト</button>
+<button data-ui-action="ally">味方召喚</button>
+<button data-ui-action="cold">耐寒診断</button></nav>
+<button class="close" data-ui-action="close" aria-label="閉じる"><svg viewBox="0 0 20 20"><path d="M5 5L15 15M5 15L15 5" stroke="white" stroke-linecap="round" stroke-width="4"/></svg></button>
+<section class="cards">
+<div>大囲炉裏 HP<span data-ui-slot="hp" data-sample="96/130"></span></div>
+<div>外気温<span data-ui-slot="ambient" data-sample="-14℃"></span></div>
+<div>修復資材<span data-ui-slot="pool" data-sample="27"></span></div>
+<div>就寝状況<span data-ui-slot="sleep" data-sample="2/4"></span></div>
+</section>
+<span data-ui-slot="upgradeCost" data-sample="強化素材 (所持/必要)　薪 2/3　スクラップ 4/3"></span>
+<div class="actions"><button class="hot" data-ui-action="deposit">資材一括納品</button><button class="hot" data-ui-action="upgrade">大囲炉裏強化</button><button data-ui-action="details">車庫・交渉・詳細</button></div>
+<script src="hub.js"></script>
 </body></html>

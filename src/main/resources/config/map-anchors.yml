@@ -69,6 +69,13 @@ stations:
       pitch: 0.0
   # /winter setup set mochi_usu で臼の座標を登録
   mochi_usu: null
+
+# 大囲炉裏の複数ブロック領域（/winter setup set hearth_region で WorldEdit 選択範囲を登録）
+# 未設定（null）時は stations.hearth を中心とした 3x2x3 領域へ自動フォールバックします。
+# hearth-region:
+#   pos1: { x: -1, y: 65, z: -1 }
+#   pos2: { x: 1, y: 66, z: 1 }
+hearth-region: null
   gate-thermometers:
     - id: gate_north
       x: 0.5
@@ -154,44 +161,8 @@ zones:
     max-y: 120
     max-z: 140
 
-# 敵出現地点（山側には出現させない）
+# 敵出現地点は /winter setup add で登録。安全半径は大囲炉裏からの水平距離。
 enemy-spawns:
-  city-bandits:
-    - x: 10.5
-      y: 65.0
-      z: 60.5
-      yaw: 180.0
-      pitch: 0.0
-    - x: -12.5
-      y: 65.0
-      z: 72.5
-      yaw: 180.0
-      pitch: 0.0
-  raid-bandits:
-    - x: 4.5
-      y: 65.0
-      z: 36.5
-      yaw: 180.0
-      pitch: 0.0
-    - x: -4.5
-      y: 65.0
-      z: 36.5
-      yaw: 180.0
-      pitch: 0.0
-  snow-oni-boss:
-    x: 0.5
-    y: 65.0
-    z: 50.5
-    yaw: 180.0
-    pitch: 0.0
-  oni-minions:
-    - x: 6.5
-      y: 65.0
-      z: 48.5
-      yaw: 180.0
-      pitch: 0.0
-    - x: -6.5
-      y: 65.0
-      z: 48.5
-      yaw: 180.0
-      pitch: 0.0
+  safe-radius: 16.0
+  bandit_spawn: []
+  oni_spawn: []

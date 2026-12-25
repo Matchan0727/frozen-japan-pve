@@ -28,7 +28,7 @@ internal class HudStrip(background: String) {
         }
     }
 
-    fun text(x: Int, value: String, color: Int = 0xfff3d5) = apply {
+    fun text(x: Int, value: String, color: Int = 0x4a3423) = apply {
         move(x)
         cursor += HudLayout.appendText(line, value, color)
     }

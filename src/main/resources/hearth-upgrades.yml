@@ -1,0 +1,112 @@
+# 『極寒ニッポン防衛記』大囲炉裏 強化・恩恵・スケーリング設定
+# 変更後は /winter hearth reload で実行中に即時反映できます。
+
+scaling:
+  # 必要数計算: max(1, ceil(base * presetMultiplier * (1 + player-count-step * (playerCount - 1))))
+  player-count-step: 0.25
+  preset-multipliers:
+    quick: 0.6
+    standard: 1.0
+    long: 1.3
+    custom: 1.0
+
+interaction:
+  # 右クリック時の大囲炉裏UI起動・素材納品から追加除外したいアイテムID / Material名（*_SUFFIX可）
+  ignore-right-click-items: []
+
+visual:
+  # ブロックテンプレート未登録時、HearthRegion 内の既存ブロック（バニラ焚き火や旧石枠）を自動で AIR 化して DisplayEntity 大囲炉裏のみを描画する
+  clear-region-blocks-for-display: true
+  # 頭上 TextDisplay の基準高さオフセット（設置床面からの高さ m。Lv.1〜4で自動微調整される基準値）
+  text-height-offset: 2.05
+
+# レベル定義（Lv.1〜Lv.4）
+# cost には「そのレベルへ強化するために必要な基準素材数」を指定します（Lv.1 は空）。
+# 使用可能カテゴリ:
+#   firewood               : 薪（およびバニラ原木系）
+#   scrap                  : スクラップ（および鉄塊/鉄インゴット）
+#   drop_resource          : 討伐・探索素材（雪中野菜・つきたて餅・応急修復材）
+#   warm_food              : 温かい料理（焼き芋・豚汁・おでん・甘酒・極上鍋・闇鍋）
+#   roasted_mochi_or_food  : 焼き餅弾 または 温かい料理
+levels:
+  "1":
+    display-name: "素朴な囲炉裏"
+    max-hp: 1000.0
+    heal-on-upgrade: 0.0
+    passive-regen-per-sec: 0.0
+    passive-regen-combat-delay-sec: 10
+    heat-radius-bonus: 0.0
+    heat-radius-resist-bonus: 0.0
+    town-wide-resist-bonus: 0.0
+    town-wide-cold-immunity: false
+    town-wide-min-effective-temp: 15.0
+    auto-repair-speed-multiplier: 1.0
+    thaw-speed-multiplier: 1.0
+    ally-warmth-decay-multiplier: 1.0
+    upgrade-blessing-duration-sec: 0
+    upgrade-blessing-resist-bonus: 0.0
+    cost: {}
+
+  "2":
+    display-name: "堅牢な囲炉裏"
+    max-hp: 1350.0
+    heal-on-upgrade: 250.0
+    passive-regen-per-sec: 0.0
+    passive-regen-combat-delay-sec: 10
+    heat-radius-bonus: 3.0
+    heat-radius-resist-bonus: 2.0
+    town-wide-resist-bonus: 1.5
+    town-wide-cold-immunity: false
+    town-wide-min-effective-temp: 15.0
+    auto-repair-speed-multiplier: 1.2
+    thaw-speed-multiplier: 1.0
+    ally-warmth-decay-multiplier: 1.0
+    upgrade-blessing-duration-sec: 0
+    upgrade-blessing-resist-bonus: 0.0
+    cost:
+      firewood: 8
+      scrap: 4
+
+  "3":
+    display-name: "賑わいの大囲炉裏"
+    max-hp: 1750.0
+    heal-on-upgrade: 350.0
+    passive-regen-per-sec: 0.0
+    passive-regen-combat-delay-sec: 10
+    heat-radius-bonus: 6.0
+    heat-radius-resist-bonus: 4.0
+    town-wide-resist-bonus: 4.0
+    town-wide-cold-immunity: false
+    town-wide-min-effective-temp: 15.0
+    auto-repair-speed-multiplier: 1.35
+    thaw-speed-multiplier: 1.5
+    ally-warmth-decay-multiplier: 0.8
+    upgrade-blessing-duration-sec: 0
+    upgrade-blessing-resist-bonus: 0.0
+    cost:
+      firewood: 12
+      scrap: 10
+      drop_resource: 4
+      warm_food: 2
+
+  "4":
+    display-name: "不滅の御神火"
+    max-hp: 2250.0
+    heal-on-upgrade: 500.0
+    passive-regen-per-sec: 3.0
+    passive-regen-combat-delay-sec: 10
+    heat-radius-bonus: 10.0
+    heat-radius-resist-bonus: 6.0
+    town-wide-resist-bonus: 6.0
+    town-wide-cold-immunity: true
+    town-wide-min-effective-temp: 15.0
+    auto-repair-speed-multiplier: 1.5
+    thaw-speed-multiplier: 2.0
+    ally-warmth-decay-multiplier: 0.6
+    upgrade-blessing-duration-sec: 60
+    upgrade-blessing-resist-bonus: 5.0
+    cost:
+      firewood: 16
+      scrap: 14
+      drop_resource: 8
+      roasted_mochi_or_food: 3

@@ -1,13 +1,22 @@
 import argparse
+from io import BytesIO
 import json
 from PIL import Image, ImageDraw
-from render_ui import ROOT, WIDTH, HEIGHT, render, render_hud
+from render_ui import ROOT, WIDTH, SCALE, TILE, COLUMNS, render, render_hud
 from gen_hitbox import hitbox
 
 PACK = ROOT / "resourcepack/assets/winter"
 OUT = PACK / "textures/ui/generated"
 KT = ROOT / "src/main/kotlin/jp/contest/winter/ui/engine/UiScreensGenerated.kt"
-PREVIEW = ROOT / "docs/ui-mockups/pipeline_debug_preview.png"
+PREVIEW = ROOT / "docs/ui-mockups/phase1_debug_preview.png"
+
+
+def strip_at(image, x, y):
+    tile = image.crop(tuple(v*SCALE for v in (x, y, x+TILE, y+9)))
+    # 透明な右端も一定の送り幅にする。
+    if not tile.getchannel("A").crop((tile.width-1,0,tile.width,tile.height)).getbbox():
+        tile.putpixel((tile.width-1,0), (255,255,255,1))
+    return tile
 
 
 def build():
@@ -24,7 +33,13 @@ def build():
         if name not in glyphs:
             code = next(ids)
             assert max(image.size) <= 256
-            image.save(OUT / (name + ".png"))
+            target = OUT / (name + ".png")
+            data = BytesIO()
+            image.save(data, format="PNG")
+            if not target.exists() or target.read_bytes() != data.getvalue():
+                temp = target.with_suffix(".tmp")
+                temp.write_bytes(data.getvalue())
+                temp.replace(target)
             fonts[kind].append(dict(type="bitmap", file="winter:ui/generated/"+name+".png",
                                     height=height, ascent=ascent, chars=[chr(code)]))
             glyphs[name] = code
@@ -35,31 +50,38 @@ package jp.contest.winter.ui.engine
 
 internal data class UiButton(
     val id: String, val label: String, val x: Int, val y: Int, val w: Int, val h: Int,
-    val glyph: Int, val hover: String? = null, val panel: Int? = null
+    val glyph: Int, val hover: String? = null, val panel: List<Int>? = null
 )
-internal data class UiScreen(val id: String, val rows: List<List<Int>>, val buttons: List<UiButton>)
+internal data class UiSlot(val x: Int, val y: Int, val maxWidth: Int, val align: String)
+internal data class UiScreen(val id: String, val rows: List<List<Int>>, val buttons: List<UiButton>,
+    val slots: Map<String, UiSlot>)
 internal const val SPACE_START = 0xe800
 internal const val CANVAS_WIDTH = 300
-internal val screens = listOf("""]
+internal const val TILE_WIDTH = %d
+internal val screens = listOf(""" % TILE]
     selections = {}
-    for screen, bg, buttons, panels in render():
+    for screen, bg, buttons, panels, slots in render():
+        height = bg.height // SCALE
         preview_dir = ROOT / "build/ui-preview"
         preview_dir.mkdir(parents=True, exist_ok=True)
         bg.save(preview_dir / (screen + ".png"))
         lines.append(f'    UiScreen("{screen}", listOf(')
-        for y in range(0, HEIGHT, 9):
+        for y in range(0, height, 9):
             row = []
-            for x in range(0, WIDTH, 100):
-                strip = bg.crop((2*x, 2*y, 2*x+200, 2*y+18))
+            for x in range(0, WIDTH, TILE):
+                strip = strip_at(bg, x, y)
                 row.append(bitmap(f"{screen}_{y}_{x}", strip, 9))
             lines.append("        listOf("+", ".join(map(str, row))+"),")
         lines.append("    ), listOf(")
         for b in buttons:
             x, y, w, h = (b[k] for k in "xywh")
-            assert x >= 0 and y >= 0 and x+w <= WIDTH and y+h <= HEIGHT
+            assert x >= 0 and y >= 0 and x+w <= WIDTH and y+h <= height
             if b.get("hover"):
                 i = list(panels).index(b["hover"])
-                assert (x,y,w,h) == (138+52*(i%3), 27+27*(i//3), 49, 27), "text.vsh の座標も更新してください"
+                expected = {"craft": (160+40*(i%3),45+36*(i//3),36,36),
+                            "ally": (178+44*i,45,36,36),
+                            "negotiate": (138+52*i,27,49,27)}
+                assert (x,y,w,h) == expected[screen], "text.vsh の座標も更新してください"
             assert all(isinstance(n, int) for n in (x,y,w,h)) and y % 9 == h % 9 == 0, b
             # activeRight は bitmap 幅 + 1。ファイル名は DOM の判定寸法。
             glyph = bitmap(f"hit_{w}_{h}", hitbox(w - 1, h), h, "hitbox")
@@ -68,37 +90,68 @@ internal val screens = listOf("""]
                 pressed = b["selected"]
                 pressed.save(preview_dir / (key + ".png"))
                 selections[key] = {}
-                for sy in range(y, y+h, 9):
-                    for sx in range(x//100*100, x+w, 100):
-                        box = (2*sx, 2*sy, 2*sx+200, 2*sy+18)
-                        tile = pressed.crop(box)
-                        if tile.tobytes() != bg.crop(box).tobytes():
-                            selections[key][sy//9*3 + sx//100] = tile
+                for sy in range(0, height, 9):
+                    for sx in range(0, WIDTH, TILE):
+                        tile = strip_at(pressed, sx, sy)
+                        if tile.tobytes() != strip_at(bg, sx, sy).tobytes():
+                            selections[key][sy//9*COLUMNS + sx//TILE] = tile
                 assert selections[key], key
             extra = ""
             if key := b.get("hover"):
-                assert panels[key].size == (240, 180)
-                extra = f', "{key}", {bitmap("panel_"+key, panels[key], 90)}'
+                panel = panels[key]
+                if slots:
+                    # 4分割で 3 倍の密度を保ち、UV 判定用に両辺を 129〜256px に収める。
+                    assert panel.size == (360,432)
+                    codes = []
+                    for i in range(4):
+                        px,py = i%2*180, i//2*216
+                        part = panel.crop((px,py,px+180,py+216))
+                        codes.append(bitmap(f"panel_{key}_{i}", part, 72))
+                else:
+                    codes = [bitmap("panel_"+key, panel.resize((240,180),Image.Resampling.LANCZOS),90)]
+                extra = f', "{key}", listOf({", ".join(map(str,codes))})'
             lines.append(f'        UiButton("{b["id"]}", "{b["label"]}", {x}, {y}, {w}, {h}, {glyph}{extra}),')
+        lines.append("    ), mapOf(")
+        for slot in slots:
+            x,y,w = [slot[k] for k in ("x","y","width")]
+            assert all(isinstance(i,int) for i in (x,y,w)) and y % 9 == 0 and y+9 <= height and x+w <= WIDTH, slot
+            lines.append(f'        "{slot["id"]}" to UiSlot({x}, {y}, {w}, "{slot["align"]}"),')
         lines.append("    )),")
         if screen == "craft":
+            sample = Image.open(preview_dir / "hub_craft.png").convert("RGBA")
+            sample.save(PREVIEW.with_name("phase1_preview.png"))
+            # 出力した背景帯に選択差分とサンプルの数値欄を合成する。
             preview = Image.new("RGBA", bg.size)
-            for y in range(0, HEIGHT, 9):
-                for x in range(0, WIDTH, 100):
-                    preview.paste(Image.open(OUT / f"craft_{y}_{x}.png"), (2*x, 2*y))
-            preview.paste(panels["mochi_launcher"], (18, 54))
+            changes = selections["craft_pick_mochi_launcher"]
+            for y in range(0, height, 9):
+                for x in range(0, WIDTH, TILE):
+                    tile = changes.get(y//9*COLUMNS+x//TILE)
+                    if tile is None:
+                        tile = Image.open(OUT / f"craft_{y}_{x}.png")
+                    preview.paste(tile, (SCALE*x,SCALE*y))
+            for slot in slots:
+                x,y,w = (SCALE*slot[k] for k in ("x","y","width"))
+                preview.paste(sample.crop((x,y,x+w,y+9*SCALE)), (x,y))
             draw = ImageDraw.Draw(preview, "RGBA")
-            for y in range(0, HEIGHT*2, 18):
-                draw.line((0, y, WIDTH*2, y), "#7199b0")
+            for y in range(0, height*SCALE, 9*SCALE):
+                draw.line((0, y, WIDTH*SCALE, y), "#7199b0")
+            for x in range(TILE*SCALE, WIDTH*SCALE, TILE*SCALE):
+                draw.line((x,0,x,height*SCALE), "#7199b0")
             for b in buttons:
-                x, y, w, h = (2*b[k] for k in "xywh")
+                x, y, w, h = (SCALE*b[k] for k in "xywh")
                 draw.rectangle((x, y, x+w-1, y+h-1), outline="#52f4cb")
+            for slot in slots:
+                x,y,w = (SCALE*slot[k] for k in ("x","y","width"))
+                draw.rectangle((x,y,x+w-1,y+9*SCALE-1), outline="#ff8344")
             preview.save(PREVIEW)
     lines.append(").associateBy { it.id }")
     # 両辺を 256px アトラスの半分より大きくし、UV から四隅を識別する。
     frame = Image.new("RGBA", (245, 135))
     ImageDraw.Draw(frame).rounded_rectangle((0, 0, 244, 134), 15, outline="#ffe084", width=7)
     lines.append(f'internal const val HIGHLIGHT = {bitmap("highlight", frame, 27)}')
+    square = Image.new("RGBA", (180,180))
+    ImageDraw.Draw(square).rectangle((0,5,179,174), outline="#e4a212", width=6)
+    lines.append(f'internal const val HUB_HIGHLIGHT = {bitmap("hub_highlight", square, 36)}')
     parts = {}
     for name, image, ascent in render_hud():
         if name == "celsius":
@@ -112,11 +165,11 @@ internal val screens = listOf("""]
             ]
             continue
         strips = parts.setdefault(name, [])
-        code = bitmap(f"hud_{name}_{len(strips)}", image, image.height//2, "hud", ascent)
-        if name.startswith(("heat_", "hp_")):
+        code = bitmap(f"hud_{name}_{len(strips)}", image, image.height//SCALE, "hud", ascent)
+        if name.startswith(("heat_", "hp_", "thaw_")):
             # 次行の背景に隠れないよう Dialog では同じ行の上から 3px に描く。
             fonts.setdefault("gauge", []).append(dict(fonts["hud"][-1], ascent=4))
-        strips.append(f"{code} to {image.width//2}")
+        strips.append(f"{code} to {image.width//SCALE}")
     lines.append("internal val hudParts = mapOf(")
     for name, strips in parts.items():
         lines.append(f'    "{name}" to listOf({", ".join(strips)}),')
