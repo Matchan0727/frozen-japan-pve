@@ -10,7 +10,11 @@ import kotlin.math.floor
 import kotlin.random.Random
 
 enum class PointKind(val key: String, val label: String) {
-    BANDIT("bandit_spawn", "野盗"), ONI("oni_spawn", "雪鬼"), FUTON("futon", "布団")
+    NABE("nabe", "大鍋"), MOCHI_USU("mochi_usu", "餅つき臼"),
+    BANDIT("bandit_spawn", "野盗"), ONI("oni_spawn", "雪鬼"), FUTON("futon", "布団"),
+    ENEMY_WAYPOINT("enemy_waypoint", "敵の中継地点");
+
+    val isEnemySpawn get() = this == BANDIT || this == ONI
 }
 
 fun AnchorPoint.centered() = copy(x = floor(x) + 0.5, z = floor(z) + 0.5)
@@ -19,11 +23,15 @@ fun AnchorPoint.coordinates() = "($x, $y, $z)"
 data class SpawnPoints(
     val bandits: List<AnchorPoint> = emptyList(),
     val oni: List<AnchorPoint> = emptyList(),
-    val radius: Double = 16.0
+    val radius: Double = 16.0,
+    val waypoints: List<AnchorPoint> = emptyList()
 ) {
-    fun points(kind: PointKind, map: MapAnchorsConfig) = when (kind) {
+    fun points(kind: PointKind, map: MapAnchorsConfig, mochiUsus: List<AnchorPoint> = emptyList()) = when (kind) {
         PointKind.BANDIT -> bandits
         PointKind.ONI -> oni
+        PointKind.ENEMY_WAYPOINT -> waypoints
+        PointKind.NABE -> map.nabePots.map { it.point }
+        PointKind.MOCHI_USU -> mochiUsus
         PointKind.FUTON -> map.futons.map { it.point }
     }
 
@@ -74,12 +82,14 @@ data class SpawnPoints(
         return when (kind) {
             PointKind.BANDIT -> copy(bandits = normalized)
             PointKind.ONI -> copy(oni = normalized)
-            PointKind.FUTON -> error("布団は設備として保存します")
+            PointKind.ENEMY_WAYPOINT -> copy(waypoints = normalized)
+            PointKind.NABE, PointKind.MOCHI_USU, PointKind.FUTON -> error("設備として保存します")
         }
     }
 
     fun save(yaml: YamlConfiguration) {
         val path = "enemy-spawns"
+        yaml.set("enemy-waypoints", waypoints.map(MapConfigCodec::anchorToMap))
         yaml.set("$path.safe-radius", radius)
         yaml.set("$path.bandit_spawn", bandits.map(MapConfigCodec::anchorToMap))
         yaml.set("$path.oni_spawn", oni.map(MapConfigCodec::anchorToMap))
@@ -90,7 +100,7 @@ data class SpawnPoints(
 
     companion object {
         fun read(yaml: YamlConfiguration): SpawnPoints {
-            val section = yaml.getConfigurationSection("enemy-spawns") ?: return SpawnPoints()
+            val section = yaml.getConfigurationSection("enemy-spawns") ?: YamlConfiguration()
             fun parse(row: Map<*, *>): AnchorPoint? {
                 fun number(key: String) = (row[key] as? Number)?.toDouble()?.takeIf { it.isFinite() }
                 return AnchorPoint(number("x") ?: return null, number("y") ?: return null,
@@ -103,6 +113,7 @@ data class SpawnPoints(
                 else listOfNotNull(section.getConfigurationSection("snow-oni-boss")?.getValues(false)?.let(::parse))
             val radius = section.getDouble("safe-radius", 16.0).takeIf { it.isFinite() && it >= 0 } ?: 16.0
             return SpawnPoints(radius = radius).replace(PointKind.BANDIT, bandits).replace(PointKind.ONI, oni)
+                .replace(PointKind.ENEMY_WAYPOINT, yaml.getMapList("enemy-waypoints").mapNotNull(::parse))
         }
     }
 }

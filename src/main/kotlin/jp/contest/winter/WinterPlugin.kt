@@ -14,6 +14,7 @@ import jp.contest.winter.api.WeaponRegistry
 import jp.contest.winter.api.WinterService
 import jp.contest.winter.api.WinterServices
 import jp.contest.winter.combat.AllySummonService
+import jp.contest.winter.combat.BeanMachineGunHandler
 import jp.contest.winter.combat.CombatServiceImpl
 import jp.contest.winter.combat.DefaultWeaponRegistry
 import jp.contest.winter.combat.KotatsuTrapService
@@ -45,12 +46,20 @@ import jp.contest.winter.ui.dialog.DialogStationController
 import jp.contest.winter.ui.hud.HudServiceImpl
 import jp.contest.winter.world.BaseDefenseServiceImpl
 import jp.contest.winter.world.ChunkTicketRegistry
+import jp.contest.winter.world.HarvestableBlockRule
+import jp.contest.winter.world.HarvestableBlockService
+import jp.contest.winter.world.WorldBlockListener
+import jp.contest.winter.world.SnowControl
 import jp.contest.winter.world.HearthTemplateManager
 import jp.contest.winter.world.MapStageServiceImpl
+import jp.contest.winter.world.VehicleBalance
 import jp.contest.winter.world.SnowVehicleService
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
 import org.bukkit.World
+import org.bukkit.event.EventHandler
+import org.bukkit.event.Listener
+import org.bukkit.event.world.WorldLoadEvent
 import org.bukkit.plugin.java.JavaPlugin
 
 class DefaultWinterServices(
@@ -189,7 +198,7 @@ class WinterPlugin : JavaPlugin() {
             sessionRef.getParticipants().size.takeIf { it > 0 } ?: Bukkit.getOnlinePlayers().size.coerceAtLeast(1)
         }
         baseDefenseRef = baseDefenseService
-        hearthTemplateManager = HearthTemplateManager(this)
+        hearthTemplateManager = HearthTemplateManager(this, baseDefenseService.rollback)
         hearthVisualService = HearthVisualService(
             plugin = this,
             sessionProvider = { sessionRef },
@@ -232,6 +241,9 @@ class WinterPlugin : JavaPlugin() {
         )
         combatService.setGateNegotiationEnabled(mapConfigManager.gateNegotiationEnabled)
         mapConfigManager.onGateNegotiationChanged = combatService::setGateNegotiationEnabled
+        combatService.combatTuning = jp.contest.winter.combat.CombatTuning.load(this)
+        combatService.baseDefenseImpl = baseDefenseService
+        combatService.mochiUsusProvider = { mapConfigManager.mochiUsus }
         combatService.modelBridge = modelBridge
         combatService.modelConfig = modelConfig
         combatService.hearthRegionProvider = { mapConfigManager.hearthRegion }
@@ -247,6 +259,7 @@ class WinterPlugin : JavaPlugin() {
         )
         allySummonRef = allySummonService
         allySummonService.isSleepingInKotatsuProvider = { enemyId -> kotatsuTrapService.isEnemySleeping(enemyId) }
+        displayFacade.isEnemyDisplaced = combatService::isEnemyDisplaced
         combatService.kotatsuTrapService = kotatsuTrapService
         combatService.allySummonService = allySummonService
         kotatsuTrapService.chunkTickets = chunkTickets
@@ -262,7 +275,11 @@ class WinterPlugin : JavaPlugin() {
             baseDefenseService = baseDefenseService,
             temperatureService = temperatureService,
             skillService = skillService,
-            hudService = hudService
+            hudService = hudService,
+            onBumperHit = { target, origin, driver ->
+                combatService.damageEnemy(target, VehicleBalance.BUMPER_DAMAGE, driver)
+                combatService.applyEnemyImpact(target, origin, blownAway = true)
+            }
         )
         temperatureService.extraPlayerResistanceProvider = { player ->
             snowVehicleService.getWarmthBonusForPlayer(player.uniqueId)
@@ -290,7 +307,7 @@ class WinterPlugin : JavaPlugin() {
         sessionImpl.sleepController = sleepController
 
         mochiUsuStation = MochiUsuStation(
-            anchorProvider = { mapConfigManager.mochiUsuAnchor },
+            anchorProvider = { mapConfigManager.mochiUsus },
             sessionProvider = { sessionImpl },
             mapStageService = mapStageService,
             skillService = skillService,
@@ -303,6 +320,7 @@ class WinterPlugin : JavaPlugin() {
             mapStageService = mapStageService,
             baseDefenseService = baseDefenseService,
             skillService = skillService,
+            chunkTickets = chunkTickets,
             mochiUsuStation = mochiUsuStation
         )
         mochiUsuStation.stats = sessionImpl.stats
@@ -341,8 +359,12 @@ class WinterPlugin : JavaPlugin() {
         lobbyItemController = LobbyItemController({ sessionImpl }, dialogService)
         resourcePackService = ResourcePackService(this)
 
+        val snowControl = SnowControl(mapConfigManager, baseDefenseService.rollback) {
+            mapStageService.getWorld(sessionImpl.currentStage)
+        }
         mapConfigManager.onSpawnsChanged = setupWandController.visualizer::refresh
         mapConfigManager.onConfigChanged = { targetWorld ->
+            snowControl.reset()
             setupWandController.visualizer.refresh()
             mapStageService.onConfigReloaded()
             baseDefenseService.reloadDestructibles()
@@ -369,11 +391,22 @@ class WinterPlugin : JavaPlugin() {
             skillService = skillService,
             temperatureService = temperatureService,
             hudService = hudService,
+            displayFacade = displayFacade,
+            shockwave = combatService::applyShockwave
+        )
+        val beanMachineGunHandler = BeanMachineGunHandler(
+            sessionService = sessionProxy,
+            skillService = skillService,
+            temperatureService = temperatureService,
+            hudService = hudService,
             displayFacade = displayFacade
         )
-        val weaponUseListener = WeaponUseListener(weaponRegistry, skillService)
+        displayFacade.addTwoTickHook(beanMachineGunHandler::tickTwoTick)
+        val weaponUseListener = WeaponUseListener(weaponRegistry, skillService, combatService::isAttributedWeaponDamage)
 
+        val rollback = baseDefenseService.rollback
         fun spawnAllBaseStations(world: World, sid: String) {
+            if (rollback.pendingRecovery) return
             baseDefenseService.bindSessionContext(sid) { mapStageService.getWorld(sessionImpl.currentStage) }
             nabeStationService.syncAnchorsAndRespawn(world, sid)
             mochiUsuStation.spawn(world, sid)
@@ -384,6 +417,36 @@ class WinterPlugin : JavaPlugin() {
             hearthVisualService.rebuildInWorld(world, sid, applyTemplate = true)
         }
 
+        val harvest = HarvestableBlockService(listOf(HarvestableBlockRule.logs(mapConfigManager.logRespawnSeconds)))
+        server.pluginManager.registerEvents(snowControl, this)
+        server.pluginManager.registerEvents(WorldBlockListener(mapConfigManager, rollback, harvest, snowControl, skillService), this)
+        sessionImpl.onWorldTick = { ticks ->
+            harvest.tick(ticks)
+            snowControl.tick()
+        }
+
+        fun recoverWorldChanges(): Boolean {
+            if (!rollback.pendingRecovery) return true
+            return try {
+                val count = rollback.recover()
+                logger.info("前回の試合のブロックを ${count} 件復元し、ワールドを保存しました。")
+                true
+            } catch (e: Exception) {
+                logger.log(java.util.logging.Level.SEVERE,
+                    "ブロック復旧を保留しました。block-rollback.wal を保持し、復旧まで試合開始を停止します。", e)
+                false
+            }
+        }
+
+        fun finishWorldChanges() {
+            snowControl.reset()
+            harvest.clear()
+            runCatching { rollback.finish() }.onFailure {
+                logger.log(java.util.logging.Level.SEVERE, "試合終了時のブロック復元に失敗しました", it)
+            }
+        }
+
+        sessionImpl.recoverBeforeStart = ::recoverWorldChanges
         sessionImpl.beforeSessionStart = {
             setupWandController.stopPreviews()
             val warnings = mapConfigManager.spawns.warnings(mapConfigManager.currentConfig.mapAnchors)
@@ -395,6 +458,10 @@ class WinterPlugin : JavaPlugin() {
             }
         }
         sessionImpl.onSessionStarted = { startWorld, sid ->
+            rollback.include(startWorld.uid)
+            jp.contest.winter.api.SeasonStage.entries.forEach { stage ->
+                mapStageService.getDedicatedWorld(stage)?.let { rollback.include(it.uid) }
+            }
             lobbyItemController.removeFromAllOnline()
             // 前試合の大鍋の具材・完成品、料理/技術スキル Lv を持ち越さない
             nabeStationService.resetAll()
@@ -408,6 +475,7 @@ class WinterPlugin : JavaPlugin() {
         }
         sessionImpl.onSessionStopped = {
             mochiLauncherHandler.resetAll()
+            beanMachineGunHandler.resetAll()
             kotatsuTrapService.clearAll()
             allySummonService.clearAll()
             snowVehicleService.clearAll()
@@ -416,6 +484,7 @@ class WinterPlugin : JavaPlugin() {
             nabeStationService.despawnAll()
             mochiUsuStation.reset()
             mochiUsuStation.despawn()
+            finishWorldChanges()
             skillService.resetAllSkills()
             dialogStationController.despawnAll()
             modelBridge.clearAll()
@@ -428,11 +497,16 @@ class WinterPlugin : JavaPlugin() {
         }
         sessionImpl.onSessionEnded = {
             // 敗北・クリア後は味方NPC・こたつ・車両も撤去し、試合外でのトースト継続を防ぐ
+            beanMachineGunHandler.resetAll()
             kotatsuTrapService.clearAll()
             allySummonService.clearAll()
             snowVehicleService.clearAll()
             combatService.clearAllCombatEntities()
+            nabeStationService.despawnAll()
+            nabeStationService.resetAll()
             mochiUsuStation.despawn()
+            mochiUsuStation.reset()
+            finishWorldChanges()
             modelBridge.clearAll()
             chunkTickets.releaseAll()
         }
@@ -471,8 +545,9 @@ class WinterPlugin : JavaPlugin() {
             hudImpl.tickUpdate()
         }
 
-        // 第1号武器: お餅ランチャーをデフォルト登録
+        // 武器登録: お餅ランチャー・豆まきマシンガン
         weaponRegistry.register(mochiLauncherHandler)
+        weaponRegistry.register(beanMachineGunHandler)
 
         serviceContainer = DefaultWinterServices(
             configProvider = configProvider,
@@ -549,16 +624,30 @@ class WinterPlugin : JavaPlugin() {
             )
         }
 
-        // 起動直後に残留エンティティを掃除し、ロビー状態でも拠点ステーションと TextDisplay を即表示
+        // 遅れて読み込まれるステージも UUID で照合し、復旧後にロビーを描画する。
+        fun prepareLobby() {
+            if (rollback.active || !recoverWorldChanges()) return
+            mapStageService.getWorld(sessionImpl.currentStage)?.let {
+                spawnAllBaseStations(it, sessionImpl.sessionId)
+            }
+        }
+        server.pluginManager.registerEvents(object : Listener {
+            @EventHandler
+            fun onWorldLoad(event: WorldLoadEvent) {
+                if (rollback.pendingRecovery) {
+                    server.scheduler.runTask(this@WinterPlugin, Runnable {
+                        if (rollback.pendingRecovery) prepareLobby()
+                    })
+                }
+            }
+        }, this)
+
         Bukkit.getScheduler().runTask(
             this,
             Runnable {
                 displayFacade.cleanupSessionEntities()
                 combatService.despawnAllEnemies()
-                val initialWorld = mapStageService.getWorld(sessionImpl.currentStage)
-                if (initialWorld != null) {
-                    spawnAllBaseStations(initialWorld, sessionImpl.sessionId)
-                }
+                prepareLobby()
             }
         )
 
@@ -593,7 +682,15 @@ class WinterPlugin : JavaPlugin() {
         if (!::serviceContainer.isInitialized) return
         disabling = true
         // 1. 他サービスがまだ有効なうちにセッションを停止（ロビー用ステーションの再生成は行わない）
-        if (::sessionImpl.isInitialized) sessionImpl.shutdownForDisable()
+        try {
+            if (::sessionImpl.isInitialized) sessionImpl.shutdownForDisable()
+        } finally {
+            if (::baseDefenseImpl.isInitialized && baseDefenseImpl.rollback.active) {
+                runCatching { baseDefenseImpl.rollback.finish() }.onFailure {
+                    logger.log(java.util.logging.Level.SEVERE, "復元記録を保持して次回起動時に再試行します。", it)
+                }
+            }
+        }
         // 2. 拡張サービスを停止
         if (::setupWandController.isInitialized) setupWandController.onDisable()
         if (::nabeStationService.isInitialized) nabeStationService.onDisable()

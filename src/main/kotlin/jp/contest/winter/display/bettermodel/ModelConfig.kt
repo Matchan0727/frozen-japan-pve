@@ -17,6 +17,7 @@ data class EnemyModelDefinition(
     val mouthBone: String? = null,
     val mouthForwardBone: String? = null,
     val mouthHitRadius: Double = 0.35,
+    val scale: Double = 1.0,
     val entityScaleOverride: Double? = null,
     val animations: Map<String, String> = emptyMap()
 ) {
@@ -92,7 +93,36 @@ object ModelConfigLoader {
             }
         }
         if (file.exists()) {
-            return file.reader(StandardCharsets.UTF_8).use { loadFromReader(it) }
+            val yaml = file.reader(StandardCharsets.UTF_8).use(YamlConfiguration::loadConfiguration)
+            // 既存サーバーの雪鬼設定にも、新しい標準アニメーションと大型化デフォルトを補う。
+            val boss = yaml.getConfigurationSection("enemies.yukioni")
+            if (boss?.getString("model-id") == "yukioni") {
+                var dirty = false
+                plugin.getResource(ModelConfig.RESOURCE_PATH)?.bufferedReader(StandardCharsets.UTF_8)?.use { reader ->
+                    val defaults = YamlConfiguration.loadConfiguration(reader)
+                    for (key in listOf("knockback", "stagger")) {
+                        val path = "animations." + key
+                        if (!boss.contains(path)) {
+                            boss.set(path, defaults.getString("enemies.yukioni." + path))
+                            dirty = true
+                        }
+                    }
+                    if (!boss.contains("scale")) {
+                        boss.set("scale", defaults.getDouble("enemies.yukioni.scale", 1.5))
+                        if (boss.getDouble("entity-scale-override", 3.4) == 3.4) {
+                            boss.set("entity-scale-override", defaults.getDouble("enemies.yukioni.entity-scale-override", 5.1))
+                        }
+                        if (boss.getDouble("mouth-hit-radius", 1.85) == 1.85) {
+                            boss.set("mouth-hit-radius", defaults.getDouble("enemies.yukioni.mouth-hit-radius", 2.75))
+                        }
+                        dirty = true
+                    }
+                }
+                if (dirty) {
+                    runCatching { yaml.save(file) }
+                }
+            }
+            return loadFromYaml(yaml)
         }
         val stream = plugin.getResource(ModelConfig.RESOURCE_PATH) ?: return ModelConfig.EMPTY
         return InputStreamReader(stream, StandardCharsets.UTF_8).use { loadFromReader(it) }
@@ -150,6 +180,7 @@ object ModelConfigLoader {
                 val mouthBone = sec.getString("mouth-bone")?.trim().takeUnless { it.isNullOrEmpty() }
                 val mouthForwardBone = sec.getString("mouth-forward-bone")?.trim().takeUnless { it.isNullOrEmpty() }
                 val mouthHitRadius = sec.getDouble("mouth-hit-radius", 0.35)
+                val modelScale = sec.getDouble("scale", 1.0).takeIf { it.isFinite() && it > 0.0 } ?: 1.0
                 val scaleOverride = if (sec.contains("entity-scale-override")) {
                     sec.getDouble("entity-scale-override").takeIf { it > 0.0 }
                 } else {
@@ -170,6 +201,7 @@ object ModelConfigLoader {
                     mouthBone = mouthBone,
                     mouthForwardBone = mouthForwardBone,
                     mouthHitRadius = mouthHitRadius,
+                    scale = modelScale,
                     entityScaleOverride = scaleOverride,
                     animations = anims
                 )

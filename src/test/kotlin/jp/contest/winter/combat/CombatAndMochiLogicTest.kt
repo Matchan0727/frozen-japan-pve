@@ -165,7 +165,7 @@ class CombatAndMochiLogicTest {
 
     @Test
     fun `snow oni uses giant scale`() {
-        assertEquals(6.0, CombatBalance.SNOW_ONI_SCALE, 1.0e-6)
+        assertEquals(9.0, CombatBalance.SNOW_ONI_SCALE, 1.0e-6)
     }
 
     @Test
@@ -317,6 +317,114 @@ class CombatAndMochiLogicTest {
             MochiAmmoSelection(AmmoCheckResult.OUT_OF_AMMO, null),
             CombatLogic.selectMochiAmmo(isCreative = false, preferRoasted = true, roastedCount = 0, freshCount = 0)
         )
+    }
+
+    @Test
+    fun `ammo rotation cycles fresh roasted zunda and falls back when out of stock`() {
+        assertEquals(MochiAmmoType.ROASTED, CombatLogic.nextAmmoType(MochiAmmoType.FRESH))
+        assertEquals(MochiAmmoType.ZUNDA, CombatLogic.nextAmmoType(MochiAmmoType.ROASTED))
+        assertEquals(MochiAmmoType.FRESH, CombatLogic.nextAmmoType(MochiAmmoType.ZUNDA))
+
+        // ずんだ優先で残弾あり
+        assertEquals(
+            MochiAmmoSelection(AmmoCheckResult.FIRE_CONSUME_ONE, MochiAmmoType.ZUNDA),
+            CombatLogic.selectMochiAmmo(false, MochiAmmoType.ZUNDA, freshCount = 5, roastedCount = 3, zundaCount = 2)
+        )
+        // ずんだ優先だが0 → 次のつきたて餅へフォールバック
+        assertEquals(
+            MochiAmmoSelection(AmmoCheckResult.FIRE_CONSUME_ONE, MochiAmmoType.FRESH),
+            CombatLogic.selectMochiAmmo(false, MochiAmmoType.ZUNDA, freshCount = 4, roastedCount = 3, zundaCount = 0)
+        )
+        // 焼き餅優先で0 → ずんだへフォールバック
+        assertEquals(
+            MochiAmmoSelection(AmmoCheckResult.FIRE_CONSUME_ONE, MochiAmmoType.ZUNDA),
+            CombatLogic.selectMochiAmmo(false, MochiAmmoType.ROASTED, freshCount = 4, roastedCount = 0, zundaCount = 2)
+        )
+        // クリエイティブ時は残弾0でも優先弾種を消費せず発射
+        assertEquals(
+            MochiAmmoSelection(AmmoCheckResult.FIRE_NO_CONSUME, MochiAmmoType.ZUNDA),
+            CombatLogic.selectMochiAmmo(true, MochiAmmoType.ZUNDA, freshCount = 0, roastedCount = 0, zundaCount = 0)
+        )
+        // 全弾切れ
+        assertEquals(
+            MochiAmmoSelection(AmmoCheckResult.OUT_OF_AMMO, null),
+            CombatLogic.selectMochiAmmo(false, MochiAmmoType.ZUNDA, freshCount = 0, roastedCount = 0, zundaCount = 0)
+        )
+    }
+
+    @Test
+    fun `zunda mochi never triggers mouth stuff critical`() {
+        assertFalse(CombatLogic.canTriggerMouthStuffCrit(MochiAmmoType.ZUNDA))
+        assertTrue(CombatLogic.canTriggerMouthStuffCrit(MochiAmmoType.FRESH))
+        assertTrue(CombatLogic.canTriggerMouthStuffCrit(MochiAmmoType.ROASTED))
+
+        assertFalse(
+            CombatLogic.isMouthStuffCritHit(
+                isMouthOpen = true,
+                shooterType = MochiShooterType.PLAYER,
+                hitY = 65.4,
+                entityY = 64.0,
+                entityHeight = 2.0,
+                entityLookX = 0.0,
+                entityLookZ = 1.0,
+                projectileVelX = 0.0,
+                projectileVelZ = -1.5,
+                ammoType = MochiAmmoType.ZUNDA
+            )
+        )
+        assertFalse(
+            CombatLogic.isMouthStuffCritHitAtBone(
+                isMouthOpen = true,
+                shooterType = MochiShooterType.PLAYER,
+                boneX = 0.0,
+                boneY = 65.5,
+                boneZ = 0.5,
+                hitRadius = 1.0,
+                impactX = 0.0,
+                impactY = 65.5,
+                impactZ = 0.5,
+                entityLookX = 0.0,
+                entityLookZ = 1.0,
+                projectileVelX = 0.0,
+                projectileVelY = 0.0,
+                projectileVelZ = -1.0,
+                ammoType = MochiAmmoType.ZUNDA
+            )
+        )
+    }
+
+    @Test
+    fun `zunda zone checks radius height world expiration and max concurrent eviction`() {
+        val tracker = ZundaZoneTracker(maxConcurrent = 6)
+        val (z1, evicted1) = tracker.addZone("world_shiwasu", 0.0, 64.0, 0.0, radius = 3.8, maxYDiff = 2.0, durationTicks = 140L)
+        assertTrue(evicted1.isEmpty())
+        assertTrue(z1.contains("world_shiwasu", 3.5, 64.0, 0.0))
+        assertFalse(z1.contains("world_shiwasu", 3.9, 64.0, 0.0))
+        assertTrue(z1.contains("world_shiwasu", 0.0, 66.0, 0.0))
+        assertFalse(z1.contains("world_shiwasu", 0.0, 66.1, 0.0))
+        assertFalse(z1.contains("world_shogatsu", 0.0, 64.0, 0.0))
+        assertNotNull(tracker.findContainingZone("world_shiwasu", 1.0, 65.0, 1.0))
+
+        // 上限6まで追加 → 7個目で最古 z1 が破棄される
+        repeat(5) { idx ->
+            val (_, ev) = tracker.addZone("world_shiwasu", (idx + 1) * 10.0, 64.0, 0.0, durationTicks = 140L)
+            assertTrue(ev.isEmpty())
+        }
+        assertEquals(6, tracker.size)
+        val (_, evicted7) = tracker.addZone("world_shiwasu", 100.0, 64.0, 0.0, durationTicks = 140L)
+        assertEquals(listOf(z1.id), evicted7.map { it.id })
+        assertEquals(6, tracker.size)
+
+        // ワールド切替マイグレーション
+        val migrated = tracker.migrateWorld("world_shogatsu")
+        assertEquals(6, migrated.size)
+        assertTrue(migrated.all { it.worldName == "world_shogatsu" })
+
+        // 寿命経過による自動消滅
+        assertTrue(tracker.tick(130L).isEmpty())
+        val expired = tracker.tick(10L)
+        assertEquals(6, expired.size)
+        assertTrue(tracker.isEmpty())
     }
 
     private fun assertFiniteTransform(tf: jp.contest.winter.display.MochiTransformData) {

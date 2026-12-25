@@ -24,6 +24,10 @@ import org.bukkit.Material
 import org.bukkit.Particle
 import org.bukkit.Sound
 import org.bukkit.World
+import org.bukkit.block.BlockFace
+import org.bukkit.block.data.Bisected
+import org.bukkit.block.data.type.Bed
+import org.bukkit.block.data.type.Door
 import org.bukkit.entity.Display
 import org.bukkit.entity.Interaction
 import org.bukkit.entity.TextDisplay
@@ -48,6 +52,9 @@ class BaseDefenseServiceImpl(
     private val skillService: SkillService
 ) : BaseDefenseService, Listener {
 
+    internal val rollback = WorldBlockRollbackService(
+        BlockRollbackJournal(plugin.dataFolder.toPath().resolve("block-rollback.wal"))
+    )
     private val config: GameConfig get() = configProvider()
 
     private val mm = MiniMessage.miniMessage()
@@ -294,6 +301,7 @@ class BaseDefenseServiceImpl(
         val world = activeWorldProvider() ?: return true
         val block = world.getBlockAt(pos.x, pos.y, pos.z)
         val particleData = runCatching { Bukkit.createBlockData(originalDataString) }.getOrElse { block.blockData }
+        rollback.recordBeforeChange(block)
         block.setType(Material.AIR, false)
         val center = pos.toLocation(world).add(0.5, 0.5, 0.5)
         world.spawnParticle(Particle.BLOCK, center, 14, 0.25, 0.25, 0.25, 0.05, particleData)
@@ -304,6 +312,82 @@ class BaseDefenseServiceImpl(
             onBarricadeBroken?.invoke(repairQueue.getBrokenBlocks().size)
         }
         updateRepairDepotDisplayIfDirty()
+        return true
+    }
+
+    /**
+     * 敵による動的ブロック破壊（`destructibles.yml` 未登録ブロックも対象）。
+     * 必ず [WorldBlockRollbackService.recordBeforeChange] を呼んでから `Material.AIR` へ置換する。
+     */
+    fun breakBlockDynamic(
+        world: World,
+        pos: BlockPos,
+        trackInRepairQueue: Boolean,
+        silentEffect: Boolean = false
+    ): Boolean {
+        val block = world.getBlockAt(pos.x, pos.y, pos.z)
+        if (block.type.isAir) return false
+        val originalData = block.blockData
+        val originalDataString = originalData.asString
+
+        if (trackInRepairQueue) {
+            if (!repairQueue.isRegistered(pos)) {
+                repairQueue.register(pos, originalDataString)
+            }
+            repairQueue.breakBlock(pos)
+        }
+
+        // 2ブロック構成のドア・ベッドは相方ブロックも先に記録・撤去して半欠けや未記録連鎖を防ぐ
+        when (originalData) {
+            is Bed -> {
+                val otherFace = if (originalData.part == Bed.Part.FOOT) originalData.facing else originalData.facing.oppositeFace
+                val other = block.getRelative(otherFace)
+                if (other.type == block.type) {
+                    if (trackInRepairQueue) {
+                        val otherPos = BlockPos(other.x, other.y, other.z)
+                        if (!repairQueue.isRegistered(otherPos)) {
+                            repairQueue.register(otherPos, other.blockData.asString)
+                        }
+                        repairQueue.breakBlock(otherPos)
+                    }
+                    rollback.recordBeforeChange(other)
+                    other.setType(Material.AIR, false)
+                }
+            }
+            is Door -> {
+                val otherFace = if (originalData.half == Bisected.Half.TOP) BlockFace.DOWN else BlockFace.UP
+                val other = block.getRelative(otherFace)
+                if (other.type == block.type && (other.blockData as? Door)?.half != originalData.half) {
+                    if (trackInRepairQueue) {
+                        val otherPos = BlockPos(other.x, other.y, other.z)
+                        if (!repairQueue.isRegistered(otherPos)) {
+                            repairQueue.register(otherPos, other.blockData.asString)
+                        }
+                        repairQueue.breakBlock(otherPos)
+                    }
+                    rollback.recordBeforeChange(other)
+                    other.setType(Material.AIR, false)
+                }
+            }
+        }
+
+        rollback.recordBeforeChange(block)
+        block.setType(Material.AIR, false)
+
+        if (!silentEffect) {
+            val center = pos.toLocation(world).add(0.5, 0.5, 0.5)
+            world.spawnParticle(Particle.BLOCK, center, 14, 0.28, 0.28, 0.28, 0.06, originalData)
+            world.playSound(center, originalData.soundGroup.breakSound, 1.0f, 0.9f)
+        }
+
+        if (trackInRepairQueue) {
+            val now = System.currentTimeMillis()
+            if (now - lastBarricadeToastMillis >= 5_000L) {
+                lastBarricadeToastMillis = now
+                onBarricadeBroken?.invoke(repairQueue.getBrokenBlocks().size)
+            }
+            updateRepairDepotDisplayIfDirty()
+        }
         return true
     }
 
@@ -325,6 +409,7 @@ class BaseDefenseServiceImpl(
         for (pos in repairQueue.getBrokenBlocks()) {
             val block = targetWorld.getBlockAt(pos.x, pos.y, pos.z)
             if (!block.type.isAir) {
+                rollback.beforeReplace(block)
                 block.setType(Material.AIR, false)
             }
         }
@@ -351,7 +436,9 @@ class BaseDefenseServiceImpl(
         if (world != null) {
             val blockData = runCatching { Bukkit.createBlockData(dataString) }.getOrNull()
             if (blockData != null) {
-                world.getBlockAt(pos.x, pos.y, pos.z).setBlockData(blockData, false)
+                val block = world.getBlockAt(pos.x, pos.y, pos.z)
+                rollback.beforeReplace(block)
+                block.setBlockData(blockData, false)
                 stats?.autoRepair()
                 val center = pos.toLocation(world).add(0.5, 0.5, 0.5)
                 world.spawnParticle(Particle.BLOCK, center, 12, 0.25, 0.25, 0.25, 0.04, blockData)
@@ -496,6 +583,12 @@ class BaseDefenseServiceImpl(
     }
 
     fun restoreAllDestructiblesAcrossWorlds(): Int {
+        // 試合中は各ワールドの実際の初期状態を共通ロールバックで復元する。
+        if (rollback.active) {
+            repairQueue.collectBrokenAndReset()
+            repairQueue.clearRegistrations()
+            return 0
+        }
         val toRestore = repairQueue.collectAllOriginalAndReset()
         if (toRestore.isEmpty()) return 0
         val worlds = (SeasonStage.entries.mapNotNull { mapStageService.getWorld(it) } +

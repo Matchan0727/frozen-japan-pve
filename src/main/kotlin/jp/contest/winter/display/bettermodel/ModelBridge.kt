@@ -16,7 +16,7 @@ interface ModelBridge {
     fun getLoadedModelIds(): Set<String>
     fun getModelAnimationNames(modelId: String): Set<String>
 
-    fun attachEntityModel(entity: Entity, modelId: String): Boolean
+    fun attachEntityModel(entity: Entity, modelId: String, scale: Float = 1.0f): Boolean
     fun hasEntityModel(entityId: UUID): Boolean
     fun getAttachedModelId(entityId: UUID): String?
 
@@ -32,7 +32,8 @@ interface ModelBridge {
         entity: Entity,
         animationName: String,
         loop: Boolean? = null,
-        forceRestart: Boolean = false
+        forceRestart: Boolean = false,
+        speed: Float = 1.0f
     ): Boolean
 
     fun playAnimation(

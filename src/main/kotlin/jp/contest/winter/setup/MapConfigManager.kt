@@ -43,7 +43,10 @@ class MapConfigManager(private val plugin: JavaPlugin) {
     var garageAnchor: AnchorPoint? = null
         private set
 
-    var mochiUsuAnchor: AnchorPoint? = null
+    val mochiUsuAnchor get() = mochiUsus.firstOrNull()
+    var mochiUsus = emptyList<AnchorPoint>()
+        private set
+    var logRespawnSeconds = 25
         private set
 
     var explicitHearthRegion: HearthRegion? = null
@@ -83,7 +86,17 @@ class MapConfigManager(private val plugin: JavaPlugin) {
             val yaml = YamlConfiguration.loadConfiguration(af)
             dashboardAnchor = MapConfigCodec.readDashboardAnchor(yaml)
             garageAnchor = MapConfigCodec.readGarageAnchor(yaml)
-            mochiUsuAnchor = MapConfigCodec.readMochiUsuAnchor(yaml)
+            mochiUsus = MapConfigCodec.readStations(yaml, "mochi_usu", "mochi-usus")
+            logRespawnSeconds = yaml.getInt("harvest.log-respawn-seconds", 25).coerceAtLeast(1)
+            val extra = MapConfigCodec.readStations(yaml, "nabe", "nabe-stations").map {
+                StationAnchor("nabe_${UUID.randomUUID()}", StationType.NABE_POT, it)
+            }
+            val ids = mutableSetOf<String>()
+            val anchors = currentConfig.mapAnchors
+            val merged = (extra + anchors.nabePots).distinctBy { it.point.toBlockPos() }.map {
+                if (ids.add(it.id)) it else it.copy(id = "nabe_${UUID.randomUUID()}")
+            }
+            currentConfig = currentConfig.copy(mapAnchors = anchors.copy(nabePots = merged))
             explicitHearthRegion = MapConfigCodec.readHearthRegion(yaml)
             forceLoadChunkRadius = yaml.getInt("force-load-chunk-radius", 2).coerceIn(0, 6)
         }
@@ -115,8 +128,8 @@ class MapConfigManager(private val plugin: JavaPlugin) {
             dashboardAnchor,
             forceLoadChunkRadius,
             garageAnchor,
-            mochiUsuAnchor,
-            explicitHearthRegion
+            hearthRegion = explicitHearthRegion,
+            mochiUsus = mochiUsus
         )
         spawns.save(yaml)
         yaml.save(file)
@@ -170,11 +183,9 @@ class MapConfigManager(private val plugin: JavaPlugin) {
 
     fun setNabe(anchor: AnchorPoint, world: World) =
         updateAnchors(world) { anchors ->
-            val list = anchors.nabePots.toMutableList()
-            val idx = list.indexOfFirst { it.id == "nabe_main" }
-            val updated = StationAnchor("nabe_main", StationType.NABE_POT, anchor)
-            if (idx >= 0) list[idx] = updated else list.add(0, updated)
-            anchors.copy(nabePots = list)
+            val first = StationAnchor(anchors.nabePots.firstOrNull()?.id ?: "nabe_main", StationType.NABE_POT, anchor)
+            val pots = (listOf(first) + anchors.nabePots.drop(1)).distinctBy { it.point.toBlockPos() }
+            anchors.copy(nabePots = pots)
         }
 
     fun setRepairDepot(anchor: AnchorPoint, world: World) =
@@ -193,7 +204,7 @@ class MapConfigManager(private val plugin: JavaPlugin) {
     }
 
     fun setMochiUsu(anchor: AnchorPoint, world: World) {
-        mochiUsuAnchor = anchor
+        mochiUsus = (listOf(anchor) + mochiUsus.drop(1)).distinctBy { it.toBlockPos() }
         saveAnchors()
         onConfigChanged?.invoke(world)
     }
@@ -274,7 +285,21 @@ class MapConfigManager(private val plugin: JavaPlugin) {
             anchors.copy(futons = list)
         }
 
-    fun points(kind: PointKind) = spawns.points(kind, currentConfig.mapAnchors)
+    fun points(kind: PointKind) = spawns.points(kind, currentConfig.mapAnchors, mochiUsus)
+
+    fun addCookingStation(kind: PointKind, point: AnchorPoint, world: World): Boolean {
+        if ((points(PointKind.NABE) + mochiUsus).any { it.toBlockPos() == point.toBlockPos() }) return false
+        updateAnchors(world) {
+            if (kind == PointKind.NABE) {
+                val pot = StationAnchor("nabe_${UUID.randomUUID()}", StationType.NABE_POT, point)
+                it.copy(nabePots = it.nabePots + pot)
+            } else {
+                mochiUsus = mochiUsus + point
+                it
+            }
+        }
+        return true
+    }
 
     fun addSpawn(kind: PointKind, anchor: AnchorPoint) {
         saveSpawns(spawns.replace(kind, points(kind) + anchor))
@@ -290,7 +315,12 @@ class MapConfigManager(private val plugin: JavaPlugin) {
     }
 
     fun removePoints(kind: PointKind, index: Int?, world: World) {
-        if (kind == PointKind.FUTON) {
+        if (kind == PointKind.NABE) {
+            updateAnchors(world) { it.copy(nabePots = it.nabePots.removePoint(index)) }
+        } else if (kind == PointKind.MOCHI_USU) {
+            mochiUsus = mochiUsus.removePoint(index)
+            updateAnchors(world) { it }
+        } else if (kind == PointKind.FUTON) {
             updateAnchors(world) { it.copy(futons = it.futons.removePoint(index)) }
         } else {
             saveSpawns(spawns.replace(kind, points(kind).removePoint(index)))

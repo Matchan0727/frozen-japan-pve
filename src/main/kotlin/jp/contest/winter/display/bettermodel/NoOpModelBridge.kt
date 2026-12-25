@@ -15,7 +15,7 @@ object NoOpModelBridge : ModelBridge {
     override fun getLoadedModelIds(): Set<String> = emptySet()
     override fun getModelAnimationNames(modelId: String): Set<String> = emptySet()
 
-    override fun attachEntityModel(entity: Entity, modelId: String): Boolean = false
+    override fun attachEntityModel(entity: Entity, modelId: String, scale: Float): Boolean = false
     override fun hasEntityModel(entityId: UUID): Boolean = false
     override fun getAttachedModelId(entityId: UUID): String? = null
 
@@ -31,7 +31,8 @@ object NoOpModelBridge : ModelBridge {
         entity: Entity,
         animationName: String,
         loop: Boolean?,
-        forceRestart: Boolean
+        forceRestart: Boolean,
+        speed: Float
     ): Boolean = false
 
     override fun playAnimation(

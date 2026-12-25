@@ -79,14 +79,23 @@ class ModelConfigAndInventoryTest {
     fun `enemy and prop bindings resolve to valid definitions or intentional fallback`() {
         val cfg = loadProjectModelConfig()
         assertNotNull(cfg.resolveEnemyBinding(EnemyType.BANDIT))
-        assertEquals("yukioni", cfg.resolveEnemyBinding(EnemyType.SNOW_ONI)?.modelId)
+        val yukioni = cfg.resolveEnemyBinding(EnemyType.SNOW_ONI)
+        assertEquals("yukioni", yukioni?.modelId)
+        assertEquals(1.5, yukioni?.scale)
+        assertEquals(5.1, yukioni?.entityScaleOverride)
+        assertEquals(2.75, yukioni?.mouthHitRadius)
         assertNull(cfg.resolveEnemyBinding(EnemyType.ONI_MINION))
 
         assertEquals("giant_snowball", cfg.resolveBoundProp("oni_snow_boulder")?.modelId)
         assertEquals("yakimochi", cfg.resolveBoundProp("mochi_projectile_roasted")?.modelId)
         assertEquals("mochi_in_mouth", cfg.resolveBoundProp("mochi_projectile_fresh")?.modelId)
         assertEquals("mochi_foot_splat", cfg.resolveBoundProp("mochi_tether_splat")?.modelId)
+        assertEquals("zunda_splat", cfg.resolveBoundProp("zunda_splat")?.modelId)
         assertEquals("firewood_bundle", cfg.resolveBoundProp("repair_depot")?.modelId)
+
+        listOf("winter_bandit", "winter_bandit_firewood", "winter_bandit_food", "yukioni").forEach { enemyKey ->
+            assertEquals("zunda_stuck", cfg.enemies[enemyKey]?.animation("zunda_stuck"))
+        }
     }
 
     @Test

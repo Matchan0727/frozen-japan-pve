@@ -9,6 +9,7 @@ import com.mojang.brigadier.context.CommandContext
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import io.papermc.paper.command.brigadier.Commands
 import io.papermc.paper.dialog.Dialog
+import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.EnemyType
 import jp.contest.winter.api.FadeStyle
 import jp.contest.winter.api.GamePhase
@@ -51,7 +52,9 @@ import jp.contest.winter.world.SnowVehicleService
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
+import org.bukkit.Location
 import org.bukkit.attribute.Attribute
+import org.bukkit.block.BlockFace
 import org.bukkit.entity.Player
 
 object WinterCommand {
@@ -339,9 +342,9 @@ object WinterCommand {
             .then(
                 Commands.literal("spawn")
                     .requires { WinterPermissions.hasAdmin(it) }
-                    .then(Commands.literal("bandit").executes { ctx -> debugSpawnEnemy(ctx, combatImpl, EnemyType.BANDIT) })
-                    .then(Commands.literal("snow_oni").executes { ctx -> debugSpawnEnemy(ctx, combatImpl, EnemyType.SNOW_ONI) })
-                    .then(Commands.literal("oni_minion").executes { ctx -> debugSpawnEnemy(ctx, combatImpl, EnemyType.ONI_MINION) })
+                    .then(debugSpawnType("bandit", combatImpl, EnemyType.BANDIT))
+                    .then(debugSpawnType("snow_oni", combatImpl, EnemyType.SNOW_ONI))
+                    .then(debugSpawnType("oni_minion", combatImpl, EnemyType.ONI_MINION))
             )
             .then(
                 Commands.literal("trap")
@@ -413,6 +416,12 @@ object WinterCommand {
                                     }
                             )
                     )
+            )
+            .then(
+                Commands.literal("enemy")
+                    .requires { it.sender.isOp || it.sender.hasPermission("winter.admin") }
+                    .then(Commands.literal("knockback").executes { ctx -> debugEnemyImpact(ctx, combatImpl, false) })
+                    .then(Commands.literal("blowaway").executes { ctx -> debugEnemyImpact(ctx, combatImpl, true) })
             )
             .then(
                 Commands.literal("combat")
@@ -1068,7 +1077,10 @@ object WinterCommand {
                     )
                     .then(
                         Commands.literal("add")
+                            .then(Commands.literal("nabe").executes { ctx -> setupAddPoint(ctx, setupDialog, mapConfigManager, "nabe") })
+                            .then(Commands.literal("mochi_usu").executes { ctx -> setupAddPoint(ctx, setupDialog, mapConfigManager, "mochi_usu") })
                             .then(Commands.literal("futon").executes { ctx -> setupAddPoint(ctx, setupDialog, mapConfigManager, "futon") })
+                            .then(Commands.literal("enemy_waypoint").executes { ctx -> setupAddPoint(ctx, setupDialog, mapConfigManager, "enemy_waypoint") })
                             .then(Commands.literal("bandit_spawn").executes { ctx -> setupAddPoint(ctx, setupDialog, mapConfigManager, "bandit_spawn") })
                             .then(Commands.literal("oni_spawn").executes { ctx -> setupAddPoint(ctx, setupDialog, mapConfigManager, "oni_spawn") })
                     )
@@ -1230,7 +1242,7 @@ object WinterCommand {
         }
         val started = sessionImpl.startSession(ctx.source.sender as? Player)
         if (!started) {
-            ctx.source.sender.sendMessage(miniMessage.deserialize("<red>既にセッション進行中のため開始できません。</red>"))
+            ctx.source.sender.sendMessage(miniMessage.deserialize("<red>セッションを開始できません。進行状況とサーバーログを確認してください。</red>"))
             return 0
         }
         return Command.SINGLE_SUCCESS
@@ -1243,7 +1255,7 @@ object WinterCommand {
         fadeStyle: FadeStyle
     ): Int {
         if (sessionImpl.phase != GamePhase.ACTIVE && sessionImpl.phase != GamePhase.TRANSITIONING) {
-            sessionImpl.startSession(ctx.source.sender as? Player)
+            if (startWithPreset(ctx, sessionImpl, null) == 0) return 0
             if (stage == SeasonStage.SHIWASU) {
                 ctx.source.sender.sendMessage(
                     miniMessage.deserialize("<aqua>セッションを開始しました:</aqua> <yellow>${stage.displayName}</yellow>")
@@ -1478,7 +1490,7 @@ object WinterCommand {
                     val points = manager.points(kind)
                     sender.sendMessage(miniMessage.deserialize("<gold>${kind.label}（${points.size}件）</gold>"))
                     points.forEachIndexed { i, point ->
-                        val reason = if (kind == PointKind.FUTON) null else
+                        val reason = if (!kind.isEnemySpawn) null else
                             manager.spawns.exclusion(point, manager.currentConfig.mapAnchors)
                         val warning = reason?.let { " <red>[警告: $it]</red>" }.orEmpty()
                         sender.sendMessage(miniMessage.deserialize("#${i + 1} ${point.coordinates()}$warning"))
@@ -1507,6 +1519,16 @@ object WinterCommand {
         }
     }
 
+    private fun debugEnemyImpact(ctx: CommandContext<CommandSourceStack>, combat: CombatServiceImpl, blowaway: Boolean): Int {
+        val player = requirePlayer(ctx) ?: return 0
+        val applied = combat.debugEnemyImpact(player, blowaway)
+        player.sendMessage(miniMessage.deserialize(
+            if (applied) "<green>敵にノックバックを適用しました。</green>"
+            else "<yellow>付近に適用可能な敵がいません。</yellow>"
+        ))
+        return if (applied) Command.SINGLE_SUCCESS else 0
+    }
+
     private fun setupAddPoint(
         ctx: CommandContext<CommandSourceStack>,
         setupDialog: SetupDialog,
@@ -1514,10 +1536,23 @@ object WinterCommand {
         target: String
     ): Int {
         val p = requirePlayer(ctx) ?: return 0
-        if (target == "futon") {
+        if (target == "nabe" || target == "mochi_usu") {
+            val kind = PointKind.entries.first { it.key == target }
+            val loc = p.location
+            val point = AnchorPoint(loc.x, loc.y, loc.z, loc.yaw)
+            if (!mapConfigManager.addCookingStation(kind, point, p.world)) {
+                p.sendMessage(miniMessage.deserialize("<red>この位置にはすでに調理設備があります。</red>"))
+                return 0
+            }
+            p.sendMessage(miniMessage.deserialize("<green>${kind.label}を追加しました ${point.coordinates()}</green>"))
+        } else if (target == "futon") {
             val anchor = setupDialog.resolveTargetAnchor(p)
             mapConfigManager.addFuton(anchor, p.world)
             p.sendMessage(miniMessage.deserialize("<green>布団を追加しました ${anchor.coordinates()}</green>"))
+        } else if (target == PointKind.ENEMY_WAYPOINT.key) {
+            val loc = p.location
+            mapConfigManager.addSpawn(PointKind.ENEMY_WAYPOINT, AnchorPoint(loc.x, loc.y, loc.z, loc.yaw))
+            p.sendMessage(miniMessage.deserialize("<green>敵の中継地点を登録しました。</green>"))
         } else {
             setupDialog.addSpawn(p, PointKind.entries.first { it.key == target })
         }
@@ -1582,15 +1617,33 @@ object WinterCommand {
         return null
     }
 
+    private fun debugSpawnType(name: String, combat: CombatServiceImpl, type: EnemyType) =
+        Commands.literal(name)
+            .executes { ctx -> debugSpawnEnemy(ctx, combat, type, random = false) }
+            .then(Commands.literal("random").executes { ctx -> debugSpawnEnemy(ctx, combat, type, random = true) })
+
+    private fun debugSpawnLocation(player: Player): Location {
+        val current = player.location
+        val target = player.getTargetBlockExact(16) ?: return current
+        if (target.y + 2 >= player.world.maxHeight) return current
+        val feet = target.getRelative(BlockFace.UP)
+        val head = feet.getRelative(BlockFace.UP)
+        if (!feet.isPassable || feet.isLiquid || !head.isPassable || head.isLiquid) return current
+        return feet.location.add(0.5, 0.0, 0.5).apply { yaw = current.yaw }
+    }
+
     private fun debugSpawnEnemy(
         ctx: CommandContext<CommandSourceStack>,
         combatImpl: CombatServiceImpl,
-        type: EnemyType
+        type: EnemyType,
+        random: Boolean
     ): Int {
         val player = requirePlayer(ctx) ?: return 0
-        val entity = combatImpl.spawnRegistered(type, player.world)
+        val entity = if (random) combatImpl.spawnRegistered(type, player.world)
+            else combatImpl.spawnDebugAt(type, debugSpawnLocation(player))
         if (entity == null) {
-            player.sendMessage(miniMessage.deserialize("<red>敵の召喚に失敗しました: ${type.displayName}</red>"))
+            val message = if (random) "有効な登録スポーン地点がありません" else "敵の召喚に失敗しました"
+            player.sendMessage(miniMessage.deserialize("<red>$message: ${type.displayName}</red>"))
             return 0
         }
         val spawnLoc = entity.location

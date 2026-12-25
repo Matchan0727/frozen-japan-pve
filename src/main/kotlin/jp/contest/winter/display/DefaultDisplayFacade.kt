@@ -134,6 +134,7 @@ class DefaultDisplayFacade(
         val halfScale: Float,
         val trailSnow: Boolean,
         val trailFlame: Boolean = false,
+        val trailZunda: Boolean = false,
         var isPassenger: Boolean
     )
 
@@ -143,7 +144,15 @@ class DefaultDisplayFacade(
         val modelId: String,
         val sessionId: String,
         val trailSnow: Boolean,
-        val trailFlame: Boolean
+        val trailFlame: Boolean,
+        val trailZunda: Boolean = false
+    )
+
+    private data class ZundaZoneVisual(
+        val zoneId: Long,
+        val sessionId: String,
+        val propKeys: List<String>,
+        val fallbackDisplayIds: List<UUID>
     )
 
     private data class EnemyAlertPlate(
@@ -173,11 +182,25 @@ class DefaultDisplayFacade(
     private val projectileVisuals = linkedMapOf<UUID, ProjectileVisual>()
     private val projectilePropVisuals = linkedMapOf<UUID, ProjectilePropVisual>()
     private val mochiSplatKeys = linkedMapOf<UUID, Pair<String, String>>() // targetId -> (propKey, sessionId)
+    private val zundaZoneVisuals = linkedMapOf<Long, ZundaZoneVisual>()
     private val enemyAlertPlates = linkedMapOf<UUID, EnemyAlertPlate>()
     private val mochiCheeks = linkedMapOf<UUID, MochiCheekVisual>()
+    private val zundaDustOptions = Particle.DustOptions(Color.fromRGB(0x88E040), 1.1f)
 
     private var interpTask: BukkitTask? = null
+    internal var isEnemyDisplaced: (UUID) -> Boolean = { false }
     var twoTickFollowerHook: (() -> Unit)? = null
+    private val extraTwoTickHooks = mutableListOf<() -> Unit>()
+
+    fun addTwoTickHook(hook: () -> Unit) {
+        if (hook !in extraTwoTickHooks) {
+            extraTwoTickHooks.add(hook)
+        }
+    }
+
+    fun removeTwoTickHook(hook: () -> Unit) {
+        extraTwoTickHooks.remove(hook)
+    }
     var defaultSessionIdProvider: (() -> String)? = null
     var modelBridge: ModelBridge = NoOpModelBridge
     var modelConfig: ModelConfig = ModelConfig.EMPTY
@@ -327,6 +350,67 @@ class DefaultDisplayFacade(
     }
 
     /**
+     * ずんだエリアの地面プロップ（BetterModel `zunda_splat` / 未ロード時は薄い黄緑 BlockDisplay フォールバック）を配置する。
+     */
+    fun spawnZundaZoneVisual(zoneId: Long, center: Location, radius: Double, sessionId: String) {
+        val world = center.world ?: return
+        removeZundaZoneVisual(zoneId)
+
+        val propKeys = mutableListOf<String>()
+        val fallbackDisplayIds = mutableListOf<UUID>()
+
+        val splatDef = modelConfig.resolveBoundProp("zunda_splat")
+        if (splatDef != null && modelBridge.isModelLoaded(splatDef.modelId)) {
+            val spreadRadius = (radius * 0.48).coerceIn(1.2, 2.2)
+            val offsets = listOf(
+                0.0 to 0.0,
+                spreadRadius to 0.0,
+                -spreadRadius * 0.5 to spreadRadius * 0.866,
+                -spreadRadius * 0.5 to -spreadRadius * 0.866
+            )
+            offsets.forEachIndexed { idx, (ox, oz) ->
+                val loc = Location(world, center.x + ox, center.y + 0.03, center.z + oz, (idx * 90f) % 360f, 0f)
+                val propKey = "zunda_zone:$zoneId:$idx"
+                if (modelBridge.spawnPropModel(propKey, loc, splatDef.modelId, loc.yaw)) {
+                    splatDef.animation("land")?.let { modelBridge.playAnimation(propKey, it, loop = false, forceRestart = true) }
+                        ?: splatDef.animation("idle")?.let { modelBridge.playAnimation(propKey, it, loop = true) }
+                    propKeys.add(propKey)
+                }
+            }
+        }
+
+        if (propKeys.isEmpty()) {
+            val loc = Location(world, center.x, center.y + 0.02, center.z, 0f, 0f)
+            val display = world.spawn(loc, BlockDisplay::class.java) { entity ->
+                entity.block = Material.SLIME_BLOCK.createBlockData()
+                entity.isPersistent = false
+                entity.transformation = Transformation(
+                    Vector3f(-1.8f, 0f, -1.8f),
+                    Quaternionf(),
+                    Vector3f(3.6f, 0.08f, 3.6f),
+                    Quaternionf()
+                )
+                entity.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
+                entity.persistentDataContainer.set(KEY_COMBAT_DISPLAY, PersistentDataType.STRING, "zunda_zone")
+            }
+            fallbackDisplayIds.add(display.uniqueId)
+        }
+
+        zundaZoneVisuals[zoneId] = ZundaZoneVisual(
+            zoneId = zoneId,
+            sessionId = sessionId,
+            propKeys = propKeys,
+            fallbackDisplayIds = fallbackDisplayIds
+        )
+    }
+
+    fun removeZundaZoneVisual(zoneId: Long) {
+        val vis = zundaZoneVisuals.remove(zoneId) ?: return
+        vis.propKeys.forEach { modelBridge.removePropModel(it) }
+        vis.fallbackDisplayIds.forEach { Bukkit.getEntity(it)?.remove() }
+    }
+
+    /**
      * 飛び道具に追従する BetterModel プロップ（未導入/未登録時は BlockDisplay フォールバック）をアタッチする。
      */
     fun attachProjectileDisplay(
@@ -336,6 +420,7 @@ class DefaultDisplayFacade(
         sessionId: String,
         trailSnow: Boolean = true,
         trailFlame: Boolean = false,
+        trailZunda: Boolean = false,
         modelBindingKey: String? = null
     ) {
         if (!projectile.isValid || projectile.isDead) return
@@ -356,7 +441,8 @@ class DefaultDisplayFacade(
                         modelId = propDef.modelId,
                         sessionId = sessionId,
                         trailSnow = trailSnow,
-                        trailFlame = trailFlame
+                        trailFlame = trailFlame,
+                        trailZunda = trailZunda
                     )
                     return
                 }
@@ -396,6 +482,7 @@ class DefaultDisplayFacade(
             halfScale = half,
             trailSnow = trailSnow,
             trailFlame = trailFlame,
+            trailZunda = trailZunda,
             isPassenger = mounted
         )
     }
@@ -470,17 +557,27 @@ class DefaultDisplayFacade(
         target: LivingEntity,
         text: Component,
         sessionId: String,
-        maxDurationTicks: Int = 120
+        maxDurationTicks: Int = 120,
+        visualHeightHint: Double = target.height
     ) {
         if (!target.isValid || target.isDead) return
         removeEnemyAlertPlate(target.uniqueId)
-        val yOffset = target.height + 0.65
+        val effectiveHeight = maxOf(target.height, visualHeightHint)
+        val isHuge = effectiveHeight > 6.0
+        val yOffset = effectiveHeight + if (isHuge) 1.05 else 0.65
         val spawnLoc = target.location.clone().add(0.0, yOffset, 0.0)
         val display = target.world.spawn(spawnLoc, TextDisplay::class.java) { td ->
             td.text(text)
             td.backgroundColor = Color.fromARGB(0, 0, 0, 0)
             td.billboard = Display.Billboard.VERTICAL
-            td.viewRange = if (target.height > 3.0) 2.8f else 1.6f
+            td.viewRange = when {
+                isHuge -> 3.2f
+                effectiveHeight > 3.0 -> 2.8f
+                else -> 1.6f
+            }
+            if (isHuge) {
+                td.transformation = Transformation(Vector3f(), Quaternionf(), Vector3f(1.35f), Quaternionf())
+            }
             td.isShadowed = true
             td.isPersistent = false
             td.interpolationDelay = 0
@@ -591,6 +688,9 @@ class DefaultDisplayFacade(
         updateEnemyAlertPlates()
         updateMochiCheeks()
         twoTickFollowerHook?.invoke()
+        if (extraTwoTickHooks.isNotEmpty()) {
+            extraTwoTickHooks.toList().forEach { it.invoke() }
+        }
     }
 
     private fun updateStretchingMochis() {
@@ -652,6 +752,7 @@ class DefaultDisplayFacade(
                 )
             }
 
+            if (isEnemyDisplaced(entry.targetId)) continue
             val pullVel = MochiStretchMath.computeRubberPullVelocity(
                 dxToTarget = target.location.x - entry.anchor.x,
                 dyToTarget = target.location.y - entry.anchor.y,
@@ -700,6 +801,10 @@ class DefaultDisplayFacade(
                     proj.world.spawnParticle(Particle.FLAME, proj.location, 2, 0.06, 0.06, 0.06, 0.01)
                     proj.world.spawnParticle(Particle.SMOKE, proj.location, 1, 0.04, 0.04, 0.04, 0.005)
                 }
+                if (vis.trailZunda) {
+                    proj.world.spawnParticle(Particle.DUST, proj.location, 2, 0.08, 0.08, 0.08, 0.0, zundaDustOptions)
+                    proj.world.spawnParticle(Particle.ITEM_SLIME, proj.location, 1, 0.05, 0.05, 0.05, 0.01)
+                }
             }
         }
         if (projectileVisuals.isEmpty()) return
@@ -739,6 +844,10 @@ class DefaultDisplayFacade(
             if (vis.trailFlame) {
                 proj.world.spawnParticle(Particle.FLAME, proj.location, 2, 0.06, 0.06, 0.06, 0.01)
                 proj.world.spawnParticle(Particle.SMOKE, proj.location, 1, 0.04, 0.04, 0.04, 0.005)
+            }
+            if (vis.trailZunda) {
+                proj.world.spawnParticle(Particle.DUST, proj.location, 2, 0.08, 0.08, 0.08, 0.0, zundaDustOptions)
+                proj.world.spawnParticle(Particle.ITEM_SLIME, proj.location, 1, 0.05, 0.05, 0.05, 0.01)
             }
         }
     }
@@ -859,6 +968,24 @@ class DefaultDisplayFacade(
             }
         }
 
+        val zundaIter = zundaZoneVisuals.entries.iterator()
+        while (zundaIter.hasNext()) {
+            val vis = zundaIter.next().value
+            if (sessionId == null || vis.sessionId == sessionId) {
+                vis.propKeys.forEach {
+                    modelBridge.removePropModel(it)
+                    removed++
+                }
+                vis.fallbackDisplayIds.forEach { id ->
+                    Bukkit.getEntity(id)?.let {
+                        it.remove()
+                        removed++
+                    }
+                }
+                zundaIter.remove()
+            }
+        }
+
         val projPropIter = projectilePropVisuals.entries.iterator()
         while (projPropIter.hasNext()) {
             val vis = projPropIter.next().value
@@ -939,6 +1066,11 @@ class DefaultDisplayFacade(
         activeMochis.clear()
         mochiSplatKeys.values.forEach { (propKey, _) -> modelBridge.removePropModel(propKey) }
         mochiSplatKeys.clear()
+        zundaZoneVisuals.values.forEach { vis ->
+            vis.propKeys.forEach { modelBridge.removePropModel(it) }
+            vis.fallbackDisplayIds.forEach { Bukkit.getEntity(it)?.remove() }
+        }
+        zundaZoneVisuals.clear()
         projectilePropVisuals.values.forEach { modelBridge.removePropModel(it.propKey) }
         projectilePropVisuals.clear()
         projectileVisuals.values.forEach { removeProjectileVisual(it) }

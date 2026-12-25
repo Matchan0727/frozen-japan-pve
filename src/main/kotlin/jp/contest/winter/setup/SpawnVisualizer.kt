@@ -94,15 +94,22 @@ class SpawnVisualizer(
         val world = player.world
         preview.labels.values.removeIf { !it.isValid }
         renderHearthRegionOutline(player, preview)
-        for (kind in listOf(PointKind.BANDIT, PointKind.ONI)) {
+        for (kind in PointKind.entries.filter { it != PointKind.FUTON }) {
             manager.points(kind).forEachIndexed { index, point ->
                 val loc = point.toLocation(world)
                 if (!world.isChunkLoaded(loc.blockX shr 4, loc.blockZ shr 4)) return@forEachIndexed
-                val reason = manager.spawns.exclusion(point, manager.currentConfig.mapAnchors, manager.hearthRegion)
+                val reason = if (kind.isEnemySpawn) {
+                    manager.spawns.exclusion(point, manager.currentConfig.mapAnchors, manager.hearthRegion)
+                } else null
+                val waypoint = kind == PointKind.ENEMY_WAYPOINT
                 val bandit = kind == PointKind.BANDIT
                 val key = kind to index
                 if (key !in preview.labels) {
-                    val color = if (bandit) NamedTextColor.GOLD else NamedTextColor.LIGHT_PURPLE
+                    val color = when {
+                        waypoint -> NamedTextColor.AQUA
+                        bandit -> NamedTextColor.GOLD
+                        else -> NamedTextColor.LIGHT_PURPLE
+                    }
                     var text = Component.text("[${kind.label} #${index + 1}] ${point.coordinates()}", color)
                     if (reason != null) text = text.append(Component.text("\n⚠ $reason（スポーン除外）", NamedTextColor.RED))
                     preview.labels[key] = world.spawn(loc.clone().add(0.0, if (bandit) 4.6 else 5.2, 0.0), TextDisplay::class.java) {
@@ -118,6 +125,7 @@ class SpawnVisualizer(
                 if (loc.distanceSquared(player.location) > 128.0 * 128.0) return@forEachIndexed
                 val color = when {
                     reason != null -> if (preview.remaining % 2 == 0) Color.RED else Color.BLACK
+                    waypoint -> Color.AQUA
                     bandit -> Color.ORANGE
                     else -> Color.PURPLE
                 }

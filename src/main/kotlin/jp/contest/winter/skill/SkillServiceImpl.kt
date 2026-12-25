@@ -251,18 +251,24 @@ class SkillServiceImpl(
         return counts
     }
 
-    fun craftTechRecipe(player: Player, recipeId: String): CraftOutcome {
+    fun craftTechRecipe(player: Player, recipeId: String): CraftOutcome =
+        craftRecipe(player, recipeId, SkillId.TECH)
+
+    fun craftCookingRecipe(player: Player, recipeId: String): CraftOutcome =
+        craftRecipe(player, recipeId, SkillId.COOKING)
+
+    private fun craftRecipe(player: Player, recipeId: String, skillId: SkillId): CraftOutcome {
         val ext = extendedRecipes.firstOrNull {
-            it.entry.id.equals(recipeId, ignoreCase = true) && it.entry.requiredSkill == SkillId.TECH
+            it.entry.id.equals(recipeId, ignoreCase = true) && it.entry.requiredSkill == skillId
         } ?: return CraftOutcome(false, CraftCheckResult.MISSING_INGREDIENTS, "レシピが見つかりません: $recipeId")
 
         val recipe = ext.entry
-        val level = getSkillLevel(player.uniqueId, SkillId.TECH)
+        val level = getSkillLevel(player.uniqueId, skillId)
         val counts = buildInventoryItemCounts(player)
         val check = CraftingLogic.checkCraft(level, counts, recipe)
 
         if (check == CraftCheckResult.INSUFFICIENT_LEVEL) {
-            return CraftOutcome(false, check, "技術Lv.${recipe.requiredLevel} が必要です（現在 Lv.$level）", ext)
+            return CraftOutcome(false, check, "${skillId.displayName}Lv.${recipe.requiredLevel} が必要です（現在 Lv.$level）", ext)
         }
         if (check == CraftCheckResult.MISSING_INGREDIENTS) {
             return CraftOutcome(false, check, "必要素材が不足しています", ext)
@@ -278,8 +284,9 @@ class SkillServiceImpl(
         val leftovers = player.inventory.addItem(created)
         leftovers.values.forEach { player.world.dropItemNaturally(player.location, it) }
 
-        player.playSound(player.location, Sound.BLOCK_ANVIL_USE, 0.7f, 1.35f)
-        addSkillExp(player, SkillId.TECH, ext.expReward)
+        val sound = if (skillId == SkillId.COOKING) Sound.BLOCK_BREWING_STAND_BREW else Sound.BLOCK_ANVIL_USE
+        player.playSound(player.location, sound, 0.7f, 1.35f)
+        addSkillExp(player, skillId, ext.expReward)
         return CraftOutcome(
             true,
             CraftCheckResult.OK,
@@ -423,6 +430,30 @@ class SkillServiceImpl(
                         "橋・市街地を高速探索できる雪上軽トラ（車内防寒+9℃・荷台倉庫・除雪バンパー / 同時上限2台）"
                     ),
                     75
+                ),
+                ExtendedRecipeEntry(
+                    RecipeEntry(
+                        "roasted_beans",
+                        ItemId.ROASTED_BEANS,
+                        36,
+                        SkillId.TECH,
+                        1,
+                        mapOf(ItemId.SNOW_VEGETABLE to 1),
+                        "豆まきマシンガン用の福豆（36個・雪鬼/子分に1.5倍ダメージ）"
+                    ),
+                    25
+                ),
+                ExtendedRecipeEntry(
+                    RecipeEntry(
+                        "bean_machine_gun",
+                        ItemId.BEAN_MACHINE_GUN,
+                        1,
+                        SkillId.TECH,
+                        2,
+                        mapOf(ItemId.FIREWOOD to 4, ItemId.SCRAP to 6, ItemId.SNOW_VEGETABLE to 2),
+                        "福豆を秒間10発で高速連射する節分兵器（鬼特効1.5倍）"
+                    ),
+                    85
                 )
             )
         )

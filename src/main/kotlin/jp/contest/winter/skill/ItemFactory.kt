@@ -47,7 +47,10 @@ object ItemFactory {
             ItemId.SUPREME_NABE -> "<red><bold>"
             ItemId.FRESH_MOCHI -> "<white>"
             ItemId.ROASTED_MOCHI -> "<gold><bold>"
+            ItemId.ZUNDA_MOCHI -> "<green><bold>"
+            ItemId.ROASTED_BEANS -> "<yellow>"
             ItemId.MOCHI_LAUNCHER -> "<aqua><bold>"
+            ItemId.BEAN_MACHINE_GUN -> "<gold><bold>"
             ItemId.WINTER_COAT_T1 -> "<aqua>"
             ItemId.WINTER_COAT_T2 -> "<blue><bold>"
             ItemId.REPAIR_KIT -> "<green>"
@@ -128,7 +131,7 @@ object ItemFactory {
                 stack.setData(DataComponentTypes.UNBREAKABLE)
                 ItemLooks.applyWornAsset(stack, "coat_t2")
             }
-            ItemId.MOCHI_LAUNCHER -> {
+            ItemId.MOCHI_LAUNCHER, ItemId.BEAN_MACHINE_GUN -> {
                 stack.setData(DataComponentTypes.UNBREAKABLE)
             }
             ItemId.SNOW_VEHICLE -> {
@@ -144,7 +147,7 @@ object ItemFactory {
         stack.editPersistentDataContainer { pdc ->
             pdc.set(PdcKeys.ITEM_ID, PersistentDataType.STRING, itemId.key)
             pdc.set(KEY_QUALITY_TIER, PersistentDataType.INTEGER, safeTier)
-            if (itemId == ItemId.MOCHI_LAUNCHER) {
+            if (itemId == ItemId.MOCHI_LAUNCHER || itemId == ItemId.BEAN_MACHINE_GUN) {
                 pdc.set(PdcKeys.WEAPON_ID, PersistentDataType.STRING, itemId.key)
             }
         }
@@ -246,9 +249,25 @@ object ItemFactory {
                 "<gray>命中時: 追加ダメージ・野盗から資材1個確定ドロップ・雪鬼に高火力</gray>",
                 "<gray>ランチャーでスニーク右クリックすると弾種を切替できます</gray>"
             )
+            ItemId.ZUNDA_MOCHI -> listOf(
+                "<green>黄緑のずんだ餡が絡んだお餅弾</green>",
+                "<gray>着弾地点にずんだエリアを展開（半径3.8m / 7秒）</gray>",
+                "<gray>範囲内の敵を強スロウ足止め＋持続ダメージ</gray>",
+                "<gray>※餅詰まりクリティカル・大技キャンセルは発動しません</gray>",
+                "<gray>ランチャーでスニーク右クリックすると弾種を切替できます</gray>"
+            )
+            ItemId.ROASTED_BEANS -> listOf(
+                "<yellow>豆まきマシンガン専用の煎り大豆</yellow>",
+                "<gray>鬼は外！雪鬼・子分に1.5倍ダメージ</gray>"
+            )
             ItemId.MOCHI_LAUNCHER -> listOf(
                 "<aqua>つきたて餅を射出する防衛兵器</aqua>",
-                "<gray>弾薬: つきたて餅 / 焼き餅弾 (スニーク右クリックで切替)</gray>"
+                "<gray>弾薬: つきたて餅 / 焼き餅弾 / ずんだ餅弾 (スニーク右クリックで切替)</gray>"
+            )
+            ItemId.BEAN_MACHINE_GUN -> listOf(
+                "<gold>福豆を高速連射する節分兵器（秒間10発）</gold>",
+                "<gray>弾薬: 福豆（右クリック長押しでフルオート連射）</gray>",
+                "<yellow>雪鬼・雪鬼の子分に 1.5倍 の鬼特効ダメージ！</yellow>"
             )
             ItemId.WINTER_COAT_T1 -> listOf(
                 "<aqua>胴体装備時: 耐寒 +8℃</aqua>",

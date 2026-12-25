@@ -49,6 +49,18 @@ class SkillAndRecipeLogicTest {
         ),
         ExtendedRecipeEntry(
             RecipeEntry(
+                id = "zunda_mochi",
+                resultItem = ItemId.ZUNDA_MOCHI,
+                resultAmount = 3,
+                requiredSkill = SkillId.COOKING,
+                requiredLevel = 1,
+                ingredients = mapOf(ItemId.FRESH_MOCHI to 2, ItemId.SNOW_VEGETABLE to 1),
+                description = "ずんだ餅弾"
+            ),
+            expReward = 45
+        ),
+        ExtendedRecipeEntry(
+            RecipeEntry(
                 id = "mochi_launcher",
                 resultItem = ItemId.MOCHI_LAUNCHER,
                 resultAmount = 1,
@@ -140,6 +152,17 @@ class SkillAndRecipeLogicTest {
         assertNotNull(matched)
         assertEquals("roasted_mochi", matched?.entry?.id)
         assertEquals(ItemId.ROASTED_MOCHI, matched?.entry?.resultItem)
+    }
+
+    @Test
+    fun `zunda mochi cooking recipe matches two fresh mochi and one snow vegetable`() {
+        val matched = RecipeMatcher.matchCookingRecipe(
+            listOf(ItemId.FRESH_MOCHI, ItemId.SNOW_VEGETABLE, ItemId.FRESH_MOCHI),
+            sampleRecipes
+        )
+        assertNotNull(matched)
+        assertEquals("zunda_mochi", matched?.entry?.id)
+        assertEquals(ItemId.ZUNDA_MOCHI, matched?.entry?.resultItem)
     }
 
     @Test

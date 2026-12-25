@@ -8,6 +8,7 @@ import io.papermc.paper.registry.data.dialog.action.DialogAction
 import io.papermc.paper.registry.data.dialog.body.DialogBody
 import io.papermc.paper.registry.data.dialog.type.DialogType
 import jp.contest.winter.api.GamePhase
+import jp.contest.winter.api.ItemCategory
 import jp.contest.winter.api.SessionService
 import jp.contest.winter.api.SkillId
 import jp.contest.winter.api.TemperatureService
@@ -54,6 +55,7 @@ object RecipeCraftDialog {
                 mm.deserialize("<yellow><bold>― 料理レシピ（大鍋・チーム最大料理Lv.${teamCookLevel}） ―</bold></yellow>")
             )
         )
+        val actionButtons = mutableListOf<ActionButton>()
         for (ext in skill.getExtendedRecipes(SkillId.COOKING)) {
             val r = ext.entry
             val ingText = r.ingredients.entries.joinToString(" + ") { (id, cnt) -> "${id.displayName}×$cnt" }
@@ -76,11 +78,41 @@ object RecipeCraftDialog {
                     .height(16)
                     .build()
             )
+            if (r.resultItem.category == ItemCategory.AMMO) {
+                val status = CraftingLogic.checkCraft(cookProg.level, counts, r)
+                val btnColor = if (status == CraftCheckResult.OK) "<green>" else "<gray>"
+                val closeColor = if (status == CraftCheckResult.OK) "</green>" else "</gray>"
+                actionButtons.add(
+                    ActionButton.builder(mm.deserialize("${btnColor}作成: ${r.resultItem.displayName}${closeColor}"))
+                        .tooltip(mm.deserialize("<gray>$ingText</gray>"))
+                        .width(DialogLayout.BUTTON_WIDTH_MEDIUM)
+                        .action(
+                            DialogAction.customClick(
+                                { _, audience ->
+                                    val p = audience as? Player ?: return@customClick
+                                    if (session.phase != GamePhase.ACTIVE) {
+                                        p.sendMessage(mm.deserialize("<gray>試合中のみクラフトできます。</gray>"))
+                                        return@customClick
+                                    }
+                                    if (temperature.isFrozen(p.uniqueId)) {
+                                        p.sendMessage(mm.deserialize("<aqua>氷漬け中のためクラフトできません。</aqua>"))
+                                        return@customClick
+                                    }
+                                    val outcome = skill.craftCookingRecipe(p, r.id)
+                                    val tag = if (outcome.success) "<green>[作成成功]</green>" else "<red>[作成不可]</red>"
+                                    p.sendMessage(mm.deserialize("$tag ${outcome.message}"))
+                                    onReopen(p)
+                                },
+                                DialogLayout.freshOptions()
+                            )
+                        )
+                        .build()
+                )
+            }
         }
 
         // 技術レシピ（その場でクラフト可能）
         bodies.add(DialogBody.plainMessage(mm.deserialize("<aqua><bold>― 技術クラフト ―</bold></aqua>")))
-        val actionButtons = mutableListOf<ActionButton>()
         for (ext in skill.getExtendedRecipes(SkillId.TECH)) {
             val r = ext.entry
             val ingText = r.ingredients.entries.joinToString(" + ") { (id, cnt) -> "${id.displayName}×$cnt" }

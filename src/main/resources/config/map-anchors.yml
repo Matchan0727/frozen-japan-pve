@@ -67,15 +67,9 @@ stations:
       z: 0.5
       yaw: 90.0
       pitch: 0.0
-  # /winter setup set mochi_usu で臼の座標を登録
-  mochi_usu: null
+  # /winter setup add mochi_usu で臼の座標を登録
+  mochi-usus: []
 
-# 大囲炉裏の複数ブロック領域（/winter setup set hearth_region で WorldEdit 選択範囲を登録）
-# 未設定（null）時は stations.hearth を中心とした 3x2x3 領域へ自動フォールバックします。
-# hearth-region:
-#   pos1: { x: -1, y: 65, z: -1 }
-#   pos2: { x: 1, y: 66, z: 1 }
-hearth-region: null
   gate-thermometers:
     - id: gate_north
       x: 0.5
@@ -120,6 +114,13 @@ hearth-region: null
       z: -8.5
       yaw: 180.0
       pitch: 0.0
+
+# 大囲炉裏の複数ブロック領域（/winter setup set hearth_region で WorldEdit 選択範囲を登録）
+# 未設定（null）時は stations.hearth を中心とした 3x2x3 領域へ自動フォールバックします。
+# hearth-region:
+#   pos1: { x: -1, y: 65, z: -1 }
+#   pos2: { x: 1, y: 66, z: 1 }
+hearth-region: null
 
 # 敵に破壊されうる防衛柵・バリケード領域（同一座標で4ワールド同期）
 barricade-regions:
@@ -166,3 +167,9 @@ enemy-spawns:
   safe-radius: 16.0
   bandit_spawn: []
   oni_spawn: []
+
+# 敵が行軍時に経由する4ワールド共通の地表座標
+enemy-waypoints: []
+
+harvest:
+  log-respawn-seconds: 25

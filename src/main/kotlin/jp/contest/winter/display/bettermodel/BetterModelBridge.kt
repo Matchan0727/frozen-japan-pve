@@ -60,7 +60,7 @@ class BetterModelBridge(
             BetterModel.modelOrNull(modelId)?.animations()?.keys?.toSet() ?: emptySet()
         }.getOrDefault(emptySet())
 
-    override fun attachEntityModel(entity: Entity, modelId: String): Boolean {
+    override fun attachEntityModel(entity: Entity, modelId: String, scale: Float): Boolean {
         val renderer = BetterModel.modelOrNull(modelId) ?: return false
         val previous = entityTrackers.remove(entity.uniqueId)
         val initialInvisible = previous?.wasInitiallyInvisible ?: ((entity as? LivingEntity)?.isInvisible == true)
@@ -68,6 +68,7 @@ class BetterModelBridge(
             playback.clearTarget("entity:${entity.uniqueId}")
             closeQuietly(it.tracker)
         }
+        val safeScale = scale.takeIf { it.isFinite() && it > 0f } ?: 1.0f
 
         return try {
             val adapted = BukkitAdapter.adapt(entity)
@@ -79,8 +80,8 @@ class BetterModelBridge(
             )
             val tracker = renderer.getOrCreate(adapted, TrackerModifier.DEFAULT) { created ->
                 created.hideOption(hideOption)
-                // Base entity Attribute.SCALE (e.g., snow_oni) must not double-scale the 3D model
-                created.scaler(ModelScaler.value(1.0f))
+                // models.yml の scale を明示適用し、ベース entity Attribute.SCALE と二重乗算させない
+                created.scaler(ModelScaler.value(safeScale))
             }
             if (entity is LivingEntity) {
                 // サーバー側でも透明化・装備解除して、死亡時20tick間や初期同期で元のモブが見えないようにする
@@ -186,7 +187,8 @@ class BetterModelBridge(
         entity: Entity,
         animationName: String,
         loop: Boolean?,
-        forceRestart: Boolean
+        forceRestart: Boolean,
+        speed: Float
     ): Boolean {
         val entry = entityTrackers[entity.uniqueId] ?: return false
         if (entry.tracker.isClosed) {
@@ -200,7 +202,8 @@ class BetterModelBridge(
             tracker = entry.tracker,
             animationName = animationName,
             loop = loop,
-            forceRestart = forceRestart
+            forceRestart = forceRestart,
+            speed = speed
         )
     }
 
@@ -222,7 +225,8 @@ class BetterModelBridge(
             tracker = entry.tracker,
             animationName = animationName,
             loop = loop,
-            forceRestart = forceRestart
+            forceRestart = forceRestart,
+            speed = 1.0f
         )
     }
 
@@ -232,7 +236,8 @@ class BetterModelBridge(
         tracker: Tracker,
         animationName: String,
         loop: Boolean?,
-        forceRestart: Boolean
+        forceRestart: Boolean,
+        speed: Float
     ): Boolean {
         val anim = tracker.renderer().animation(animationName).orElse(null)
         if (anim == null) {
@@ -267,10 +272,12 @@ class BetterModelBridge(
                     // Ignore stop failures
                 }
             }
+            val safeSpeed = speed.takeIf { it.isFinite() && it > 0f } ?: 1.0f
             // priority(10) を指定して組み込み idle / walk (priority=0) より優先させる
             val modifier = AnimationModifier.builder()
                 .type(targetType)
                 .priority(10)
+                .speed(safeSpeed)
                 .override(true)
                 .build()
             val played = when (mode) {

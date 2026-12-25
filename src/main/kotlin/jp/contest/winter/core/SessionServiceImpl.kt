@@ -22,11 +22,14 @@ import org.bukkit.Location
 import org.bukkit.Particle
 import org.bukkit.Sound
 import org.bukkit.World
+import org.bukkit.attribute.Attribute
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
+import org.bukkit.event.player.PlayerChangedWorldEvent
 import org.bukkit.event.player.PlayerJoinEvent
+import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.plugin.java.JavaPlugin
 import org.bukkit.scheduler.BukkitTask
 import java.util.UUID
@@ -51,12 +54,15 @@ class SessionServiceImpl(
     private val mm = MiniMessage.miniMessage()
 
     var sleepController: SleepController? = null
+    internal var recoverBeforeStart: (() -> Boolean)? = null
     var beforeSessionStart: (() -> Unit)? = null
+    internal var onWorldTick: ((Long) -> Unit)? = null
     var onSessionStarted: ((World, String) -> Unit)? = null
     var onSessionStopped: (() -> Unit)? = null
     var onSessionEnded: ((GamePhase) -> Unit)? = null
     var onLobbyStationsRespawn: ((World, String) -> Unit)? = null
     internal val stats = SessionStatsTracker()
+    private val miningModes = SessionMiningModes()
     internal var onShowResult: ((Player, SessionResultSnapshot) -> Unit)? = null
     private val resultLifecycle = ResultLifecycle { ticks, task ->
         val pending = Bukkit.getScheduler().runTaskLater(plugin, Runnable { task() }, ticks)
@@ -109,6 +115,8 @@ class SessionServiceImpl(
             sleepController?.wakeAll()
         }
         mapStageService.registerBlackoutHook(id = "winter_core_sync", priority = 100) { _, _, targetWorld ->
+            if (baseDefenseService.rollback.active) baseDefenseService.rollback.include(targetWorld.uid)
+            targetWorld.players.forEach(::syncMiningMode)
             baseDefenseService.syncBrokenBlocksToActiveWorld(targetWorld)
             baseDefenseService.spawnRepairDepotInteraction(targetWorld)
             sleepController?.spawnFutonInteractions(targetWorld, sessionId)
@@ -158,6 +166,10 @@ class SessionServiceImpl(
             stopSession()
         }
 
+        if (recoverBeforeStart?.invoke() == false) {
+            broadcast("<red>前回のブロック復旧が完了していません。サーバーログを確認してください。</red>")
+            return false
+        }
         beforeSessionStart?.invoke()
         resultLifecycle.cancelPresentation()
         resultReady = false
@@ -202,6 +214,7 @@ class SessionServiceImpl(
                 if (player.world != startWorld) {
                     player.teleport(spawn.toLocation(startWorld))
                 }
+                syncMiningMode(player)
             }
         }
 
@@ -214,6 +227,7 @@ class SessionServiceImpl(
     }
 
     fun stopSession(respawnLobbyStations: Boolean = true) {
+        restoreMiningModes()
         resultLifecycle.cancelPresentation()
         resultReady = false
         resultShown.clear()
@@ -230,8 +244,8 @@ class SessionServiceImpl(
         resetTargets.addAll(participants)
         Bukkit.getOnlinePlayers().forEach { resetTargets.add(it.uniqueId) }
         resetTargets.forEach { temperatureService.resetPlayerState(it) }
-        onSessionStopped?.invoke()
         baseDefenseService.reset()
+        onSessionStopped?.invoke()
         displayFacade.cleanupSessionEntities(sessionId)
         hudService.clearAll()
         mapStageService.stopCherryParticles()
@@ -248,6 +262,7 @@ class SessionServiceImpl(
         phase = GamePhase.LOBBY
         sessionId = newSessionId()
         if (!respawnLobbyStations) return
+        resetAllPlayersVitals()
         mapStageService.getWorld(SeasonStage.SHIWASU)?.let { lobbyWorld ->
             returnPlayersToLobby(lobbyWorld, returningParticipants)
             onLobbyStationsRespawn?.invoke(lobbyWorld, sessionId)
@@ -277,6 +292,7 @@ class SessionServiceImpl(
         // 暗転フェード待機中の遷移を破棄（敗北後に次ワールドで試合が復活するのを防止）
         mapStageService.cancelPendingTransition()
         phase = resultPhase
+        restoreMiningModes()
         remainingSeconds = null
         sleepNoticeSent = false
         sleepController?.wakeAll()
@@ -286,6 +302,7 @@ class SessionServiceImpl(
         mapStageService.clearAllWorldsWeather()
         mapStageService.releaseAllForceLoadedChunks()
         onSessionEnded?.invoke(resultPhase)
+        resetAllPlayersVitals()
         sleepController?.updateFutonDisplaysIfDirty()
         stopTickScheduler()
         if (result != null) {
@@ -496,15 +513,45 @@ class SessionServiceImpl(
     @EventHandler(priority = EventPriority.LOW)
     fun onParticipantRejoin(event: PlayerJoinEvent) {
         val player = event.player
+        val isActiveParticipant = player.uniqueId in participants &&
+            (phase == GamePhase.ACTIVE || phase == GamePhase.TRANSITIONING)
+        if (!isActiveParticipant) {
+            resetPlayerVitals(player)
+        }
         if (player.uniqueId !in participants) return
         if (phase == GamePhase.ACTIVE || phase == GamePhase.TRANSITIONING || phase == GamePhase.CLEAR) {
             rejoinStage(player)
         }
+        syncMiningMode(player)
         if (resultReady) {
             val result = stats.latest
             if (result != null) showResultOnce(player, result)
         }
     }
+
+    private fun syncMiningMode(player: Player) {
+        val playing = (phase == GamePhase.ACTIVE || phase == GamePhase.TRANSITIONING) &&
+            player.uniqueId in participants && baseDefenseService.rollback.tracks(player.world.uid)
+        applyMiningMode(player, playing)
+    }
+
+    private fun restoreMiningModes() {
+        Bukkit.getOnlinePlayers().forEach { applyMiningMode(it, false) }
+    }
+
+    private fun applyMiningMode(player: Player, playing: Boolean) {
+        val applied = miningModes.sync(player.uniqueId, player.gameMode, playing) { target ->
+            player.gameMode = target
+            player.gameMode == target
+        }
+        if (!applied) plugin.logger.warning("ゲームモード変更が拒否されました ${player.name} 試合参加中=$playing")
+    }
+
+    @EventHandler
+    fun onMiningWorldChange(event: PlayerChangedWorldEvent) = syncMiningMode(event.player)
+
+    @EventHandler
+    fun onMiningQuit(event: PlayerQuitEvent) = applyMiningMode(event.player, false)
 
     private fun rejoinStage(player: Player) {
         sleepingPlayers.remove(player.uniqueId)
@@ -547,6 +594,7 @@ class SessionServiceImpl(
     }
 
     private fun tickLoop() {
+        onWorldTick?.invoke(10L)
         // HUD は HudServiceImpl の 5tick 単一スケジューラで描画されるため、ここでは呼ばない
         if (phase != GamePhase.ACTIVE) return
 
@@ -604,6 +652,19 @@ class SessionServiceImpl(
         Bukkit.getOnlinePlayers().forEach { player ->
             player.playSound(player.location, sound, volume, pitch)
         }
+    }
+
+    private fun resetPlayerVitals(player: Player) {
+        if (player.isDead) return
+        val maxHealth = player.getAttribute(Attribute.MAX_HEALTH)?.value ?: 20.0
+        player.health = maxHealth
+        player.foodLevel = 20
+        player.saturation = 5.0f
+        player.exhaustion = 0.0f
+    }
+
+    private fun resetAllPlayersVitals() {
+        Bukkit.getOnlinePlayers().forEach(::resetPlayerVitals)
     }
 
     private fun newSessionId(): String = "session-${UUID.randomUUID().toString().take(8)}"

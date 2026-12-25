@@ -54,7 +54,8 @@ object VehiclePdcKeys {
  * `teleport(poseLoc)`（`teleportDuration = 2`）で同期する。
  */
 class VehicleView(
-    val vehicleId: String
+    val vehicleId: String,
+    private val rollback: jp.contest.winter.world.WorldBlockRollbackService
 ) {
     private data class PartSpec(
         val id: String,
@@ -399,6 +400,7 @@ class VehicleView(
         val lightData = (Material.LIGHT.createBlockData() as Light).apply {
             level = 13
         }
+        rollback.beforeReplace(block)
         block.setBlockData(lightData, false)
         activeHeadlightPos = key
     }
@@ -409,6 +411,7 @@ class VehicleView(
         val world = Bukkit.getWorld(worldName) ?: return
         val block = world.getBlockAt(pos.x, pos.y, pos.z)
         if (block.type == Material.LIGHT) {
+            rollback.beforeReplace(block)
             block.setType(Material.AIR, false)
         }
     }

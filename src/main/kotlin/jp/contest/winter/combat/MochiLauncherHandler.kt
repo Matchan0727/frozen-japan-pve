@@ -13,11 +13,13 @@ import jp.contest.winter.display.DefaultDisplayFacade
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.ui.hud.HudServiceImpl
 import net.kyori.adventure.text.minimessage.MiniMessage
+import org.bukkit.Color
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.Particle
 import org.bukkit.Sound
 import org.bukkit.entity.Interaction
+import org.bukkit.entity.LivingEntity
 import org.bukkit.entity.Player
 import org.bukkit.entity.Snowball
 import org.bukkit.event.Event
@@ -25,11 +27,16 @@ import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.block.Action
+import org.bukkit.event.entity.EntityDamageByEntityEvent
+import org.bukkit.event.entity.EntityDamageEvent
 import org.bukkit.event.entity.EntityShootBowEvent
 import org.bukkit.event.player.PlayerInteractEvent
+import org.bukkit.event.player.PlayerItemHeldEvent
 import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.inventory.ItemStack
+import org.bukkit.inventory.MainHand
 import org.bukkit.persistence.PersistentDataType
+import org.bukkit.util.Vector
 import java.util.UUID
 
 typealias MochiLauncherWeaponHandler = MochiLauncherHandler
@@ -43,15 +50,17 @@ class MochiLauncherHandler(
     private val skillService: SkillServiceImpl,
     private val temperatureService: TemperatureService,
     private val hudService: HudService,
-    private val displayFacade: DefaultDisplayFacade
+    private val displayFacade: DefaultDisplayFacade,
+    private val shockwave: (Player) -> Unit
 ) : WeaponHandler {
 
     override val weaponItemId: ItemId = ItemId.MOCHI_LAUNCHER
 
     private val mm = MiniMessage.miniMessage()
+    private val lastShockwaveMillis = mutableMapOf<UUID, Long>()
     private val lastFiredMillis = mutableMapOf<UUID, Long>()
     private val lastDryFireNoticeMillis = mutableMapOf<UUID, Long>()
-    private val preferRoastedByPlayer = mutableMapOf<UUID, Boolean>()
+    private val preferredAmmoByPlayer = mutableMapOf<UUID, MochiAmmoType>()
 
     override fun onPrimaryUse(player: Player, itemStack: ItemStack): Boolean {
         val id = player.uniqueId
@@ -59,16 +68,22 @@ class MochiLauncherHandler(
             return true
         }
 
-        // スニーク右クリックで通常餅／焼き餅弾の優先切替
+        // スニーク右クリックで「つきたて餅 → 焼き餅 → ずんだ餅」を循環切替
         if (player.isSneaking) {
-            val current = preferRoastedByPlayer[id] ?: true
-            val next = !current
-            preferRoastedByPlayer[id] = next
-            player.playSound(player.location, Sound.UI_BUTTON_CLICK, 0.8f, if (next) 1.35f else 0.95f)
-            val msg = if (next) {
-                "<gold>[弾種切替]</gold> <yellow>焼き餅弾を優先</yellow>"
-            } else {
-                "<white>[弾種切替]</white> <gray>つきたて餅を優先</gray>"
+            val current = preferredAmmoByPlayer[id] ?: MochiAmmoType.FRESH
+            val next = CombatLogic.nextAmmoType(current)
+            preferredAmmoByPlayer[id] = next
+            val pitch = when (next) {
+                MochiAmmoType.FRESH -> 0.95f
+                MochiAmmoType.ROASTED -> 1.30f
+                MochiAmmoType.ZUNDA -> 1.50f
+            }
+            player.playSound(player.location, Sound.UI_BUTTON_CLICK, 0.8f, pitch)
+            val ammoCount = skillService.countItem(player, next.itemId)
+            val msg = when (next) {
+                MochiAmmoType.FRESH -> "<white>[弾種切替]</white> <gray>つきたて餅</gray> <dark_gray>(×$ammoCount)</dark_gray>"
+                MochiAmmoType.ROASTED -> "<gold>[弾種切替]</gold> <yellow>焼き餅弾</yellow> <dark_gray>(×$ammoCount)</dark_gray>"
+                MochiAmmoType.ZUNDA -> "<green>[弾種切替]</green> <lime>ずんだ餅弾</lime> <dark_gray>(×$ammoCount)</dark_gray>"
             }
             player.sendActionBar(mm.deserialize(msg))
             refreshShooterHud(player)
@@ -80,14 +95,16 @@ class MochiLauncherHandler(
             return true
         }
 
-        val preferRoasted = preferRoastedByPlayer[id] ?: true
-        val roastedCount = skillService.countItem(player, ItemId.ROASTED_MOCHI)
+        val preferred = preferredAmmoByPlayer[id] ?: MochiAmmoType.FRESH
         val freshCount = skillService.countItem(player, ItemId.FRESH_MOCHI)
+        val roastedCount = skillService.countItem(player, ItemId.ROASTED_MOCHI)
+        val zundaCount = skillService.countItem(player, ItemId.ZUNDA_MOCHI)
         val selection = CombatLogic.selectMochiAmmo(
             isCreative = player.gameMode == GameMode.CREATIVE,
-            preferRoasted = preferRoasted,
+            preferred = preferred,
+            freshCount = freshCount,
             roastedCount = roastedCount,
-            freshCount = freshCount
+            zundaCount = zundaCount
         )
         if (selection.check == AmmoCheckResult.OUT_OF_AMMO || selection.ammoType == null) {
             player.playSound(player.location, Sound.BLOCK_DISPENSER_FAIL, 0.9f, 1.35f)
@@ -96,7 +113,7 @@ class MochiLauncherHandler(
             if (now - lastNotice >= CombatBalance.DRY_FIRE_MESSAGE_COOLDOWN_MILLIS) {
                 lastDryFireNoticeMillis[id] = now
                 player.sendMessage(
-                    mm.deserialize("<red>[弾切れ]</red> <gray>つきたて餅・焼き餅弾がありません！大鍋で補充しよう。</gray>")
+                    mm.deserialize("<red>[弾切れ]</red> <gray>つきたて餅・焼き餅弾・ずんだ餅弾がありません！大鍋で補充しよう。</gray>")
                 )
             }
             refreshShooterHud(player)
@@ -114,8 +131,20 @@ class MochiLauncherHandler(
         player.setCooldown(itemStack.type, CombatBalance.MOCHI_COOLDOWN_TICKS)
 
         val eye = player.eyeLocation
-        val velocity = eye.direction.normalize().multiply(CombatBalance.MOCHI_PROJECTILE_SPEED)
-        val launchLoc = eye.clone().subtract(0.0, 0.1, 0.0)
+        val forward = eye.direction.clone().normalize()
+        var right = forward.clone().crossProduct(Vector(0.0, 1.0, 0.0))
+        if (right.lengthSquared() < 1.0e-6) {
+            right = Vector(1.0, 0.0, 0.0)
+        } else {
+            right.normalize()
+        }
+        val up = right.clone().crossProduct(forward).normalize()
+        val handSign = if (player.mainHand == MainHand.LEFT) -1.0 else 1.0
+        val velocity = forward.clone().multiply(CombatBalance.MOCHI_PROJECTILE_SPEED)
+        val launchLoc = eye.clone()
+            .add(forward.clone().multiply(0.95))
+            .add(right.clone().multiply(0.28 * handSign))
+            .add(up.clone().multiply(-0.16))
         // クライアントにバニラ雪玉／アイテム餅を出さずモデル表示のみにするため、スポーン前から非表示に設定する
         val snowball = player.world.spawn(launchLoc, Snowball::class.java) { proj ->
             proj.shooter = player
@@ -148,38 +177,75 @@ class MochiLauncherHandler(
             )
         }
 
-        if (ammoType == MochiAmmoType.ROASTED) {
-            displayFacade.attachProjectileDisplay(
-                projectile = snowball,
-                blockData = Material.SHROOMLIGHT.createBlockData(),
-                scale = 0.30f,
-                sessionId = sessionService.sessionId,
-                trailSnow = false,
-                trailFlame = true,
-                modelBindingKey = "mochi_projectile_roasted"
-            )
-        } else {
-            displayFacade.attachProjectileDisplay(
-                projectile = snowball,
-                blockData = Material.WHITE_CONCRETE.createBlockData(),
-                scale = 0.28f,
-                sessionId = sessionService.sessionId,
-                trailSnow = true,
-                trailFlame = false,
-                modelBindingKey = "mochi_projectile_fresh"
-            )
+        when (ammoType) {
+            MochiAmmoType.ROASTED -> {
+                displayFacade.attachProjectileDisplay(
+                    projectile = snowball,
+                    blockData = Material.SHROOMLIGHT.createBlockData(),
+                    scale = 0.30f,
+                    sessionId = sessionService.sessionId,
+                    trailSnow = false,
+                    trailFlame = true,
+                    trailZunda = false,
+                    modelBindingKey = "mochi_projectile_roasted"
+                )
+            }
+            MochiAmmoType.ZUNDA -> {
+                displayFacade.attachProjectileDisplay(
+                    projectile = snowball,
+                    blockData = Material.SLIME_BLOCK.createBlockData(),
+                    scale = 0.30f,
+                    sessionId = sessionService.sessionId,
+                    trailSnow = false,
+                    trailFlame = false,
+                    trailZunda = true,
+                    modelBindingKey = null
+                )
+            }
+            MochiAmmoType.FRESH -> {
+                displayFacade.attachProjectileDisplay(
+                    projectile = snowball,
+                    blockData = Material.WHITE_CONCRETE.createBlockData(),
+                    scale = 0.28f,
+                    sessionId = sessionService.sessionId,
+                    trailSnow = true,
+                    trailFlame = false,
+                    trailZunda = false,
+                    modelBindingKey = "mochi_projectile_fresh"
+                )
+            }
         }
 
-        // 「ポンッ！」発射SEとマズルエフェクト
-        val muzzleLoc = player.eyeLocation.clone().add(player.eyeLocation.direction.multiply(0.6))
+        // 「ポンッ！」発射SEとマズルエフェクト（一人称視点の銃口位置へ合わせる）
+        val muzzleLoc = eye.clone()
+            .add(forward.clone().multiply(1.25))
+            .add(right.clone().multiply(0.38 * handSign))
+            .add(up.clone().multiply(-0.20))
         player.world.playSound(player.location, Sound.ENTITY_CHICKEN_EGG, 1.0f, 0.78f)
         player.world.playSound(player.location, Sound.ENTITY_SNOWBALL_THROW, 0.85f, 1.15f)
-        if (ammoType == MochiAmmoType.ROASTED) {
-            player.world.playSound(player.location, Sound.ENTITY_BLAZE_SHOOT, 0.45f, 1.5f)
-            player.world.spawnParticle(Particle.FLAME, muzzleLoc, 5, 0.1, 0.1, 0.1, 0.02)
-            player.world.spawnParticle(Particle.SMOKE, muzzleLoc, 3, 0.08, 0.08, 0.08, 0.01)
-        } else {
-            player.world.spawnParticle(Particle.CLOUD, muzzleLoc, 4, 0.1, 0.1, 0.1, 0.02)
+        when (ammoType) {
+            MochiAmmoType.ROASTED -> {
+                player.world.playSound(player.location, Sound.ENTITY_BLAZE_SHOOT, 0.45f, 1.5f)
+                player.world.spawnParticle(Particle.FLAME, muzzleLoc, 5, 0.06, 0.06, 0.06, 0.015)
+                player.world.spawnParticle(Particle.SMOKE, muzzleLoc, 3, 0.05, 0.05, 0.05, 0.01)
+            }
+            MochiAmmoType.ZUNDA -> {
+                player.world.playSound(player.location, Sound.ENTITY_SLIME_SQUISH, 0.65f, 1.25f)
+                player.world.spawnParticle(
+                    Particle.DUST,
+                    muzzleLoc,
+                    6,
+                    0.06,
+                    0.06,
+                    0.06,
+                    0.0,
+                    Particle.DustOptions(Color.fromRGB(0x88E040), 1.0f)
+                )
+                player.world.spawnParticle(Particle.ITEM_SLIME, muzzleLoc, 4, 0.06, 0.06, 0.06, 0.015)
+            }
+            MochiAmmoType.FRESH -> {
+                player.world.spawnParticle(Particle.CLOUD, muzzleLoc, 4, 0.06, 0.06, 0.06, 0.015)
+            }
         }
 
         refreshShooterHud(player)
@@ -195,18 +261,53 @@ class MochiLauncherHandler(
         }
     }
 
-    override fun onSecondaryUse(player: Player, itemStack: ItemStack): Boolean = false
+    override fun onSecondaryUse(player: Player, itemStack: ItemStack): Boolean {
+        val id = player.uniqueId
+        if (temperatureService.isFrozen(id) || sessionService.isSleeping(id)) return true
+        val now = System.currentTimeMillis()
+        val remaining = EnemyTactics.SHOCKWAVE_COOLDOWN_MS - (now - (lastShockwaveMillis[id] ?: 0L))
+        if (remaining > 0L) {
+            val seconds = (remaining + 999L) / 1000L
+            player.sendActionBar(mm.deserialize("<yellow>どすこい餅衝撃波の再使用まで $seconds 秒</yellow>"))
+            return true
+        }
+        if (!skillService.consumeItem(player, ItemId.FRESH_MOCHI, 1)) {
+            player.sendActionBar(mm.deserialize("<red>どすこい餅衝撃波にはつきたて餅が1個必要です。</red>"))
+            player.playSound(player.location, Sound.BLOCK_DISPENSER_FAIL, 0.7f, 1.2f)
+            return true
+        }
+        lastShockwaveMillis[id] = now
+        shockwave(player)
+        val origin = player.eyeLocation
+        val direction = origin.direction
+        val side = direction.clone().crossProduct(Vector(0.0, 1.0, 0.0))
+        for (step in 1..5) {
+            for (ray in -2..2) {
+                val offset = direction.clone().multiply(step.toDouble()).add(side.clone().multiply(ray * step * 0.18))
+                player.world.spawnParticle(Particle.CLOUD, origin.clone().add(offset), 2, 0.12, 0.12, 0.12, 0.06)
+            }
+        }
+        player.world.playSound(player.location, Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 0.65f)
+        refreshShooterHud(player)
+        return true
+    }
 
-    internal fun selectedAmmo(player: Player, roasted: Int, fresh: Int): MochiAmmoType? =
-        CombatLogic.selectMochiAmmo(player.gameMode == GameMode.CREATIVE,
-            preferRoastedByPlayer[player.uniqueId] ?: true, roasted, fresh).ammoType
+    internal fun selectedAmmo(player: Player, fresh: Int, roasted: Int, zunda: Int): MochiAmmoType? =
+        CombatLogic.selectMochiAmmo(
+            isCreative = player.gameMode == GameMode.CREATIVE,
+            preferred = preferredAmmoByPlayer[player.uniqueId] ?: MochiAmmoType.FRESH,
+            freshCount = fresh,
+            roastedCount = roasted,
+            zundaCount = zunda
+        ).ammoType
 
     internal fun remainingMillis(player: Player): Long =
         CombatLogic.computeCooldownRemainingMillis(System.currentTimeMillis(), lastFiredMillis[player.uniqueId])
 
     override fun getHudState(player: Player, itemStack: ItemStack): WeaponHudState {
         val ammoCount = skillService.countItem(player, ItemId.FRESH_MOCHI) +
-            skillService.countItem(player, ItemId.ROASTED_MOCHI)
+            skillService.countItem(player, ItemId.ROASTED_MOCHI) +
+            skillService.countItem(player, ItemId.ZUNDA_MOCHI)
         val remaining = remainingMillis(player)
         return WeaponHudState(
             weaponId = weaponItemId,
@@ -217,15 +318,17 @@ class MochiLauncherHandler(
     }
 
     override fun resetState(playerId: UUID) {
+        lastShockwaveMillis.remove(playerId)
         lastFiredMillis.remove(playerId)
         lastDryFireNoticeMillis.remove(playerId)
-        preferRoastedByPlayer.remove(playerId)
+        preferredAmmoByPlayer.remove(playerId)
     }
 
     fun resetAll() {
+        lastShockwaveMillis.clear()
         lastFiredMillis.clear()
         lastDryFireNoticeMillis.clear()
-        preferRoastedByPlayer.clear()
+        preferredAmmoByPlayer.clear()
     }
 }
 
@@ -235,7 +338,8 @@ class MochiLauncherHandler(
  */
 class WeaponUseListener(
     private val weaponRegistry: WeaponRegistry,
-    private val skillService: SkillService
+    private val skillService: SkillService,
+    private val isAttributedWeaponDamage: () -> Boolean
 ) : Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -243,7 +347,7 @@ class WeaponUseListener(
         if (event.hand != EquipmentSlot.HAND) return
         val player = event.player
         val handler = weaponRegistry.resolveHeldWeapon(player) ?: return
-        val item = player.inventory.itemInMainHand
+        val item = ensureUpToDateBaseMaterial(player, player.inventory.itemInMainHand, handler.weaponItemId)
 
         when (event.action) {
             Action.RIGHT_CLICK_AIR, Action.RIGHT_CLICK_BLOCK -> {
@@ -269,9 +373,38 @@ class WeaponUseListener(
         }
     }
 
+    @EventHandler(ignoreCancelled = true)
+    fun onLauncherMelee(event: EntityDamageByEntityEvent) {
+        if (event.entity !is LivingEntity || event.cause != EntityDamageEvent.DamageCause.ENTITY_ATTACK ||
+            isAttributedWeaponDamage()) return
+        val player = event.damager as? Player ?: return
+        val handler = weaponRegistry.resolveHeldWeapon(player) ?: return
+        if (handler.weaponItemId != ItemId.MOCHI_LAUNCHER) return
+        if (handler.onSecondaryUse(player, player.inventory.itemInMainHand)) event.isCancelled = true
+    }
+
+    @EventHandler
+    fun onItemHeld(event: PlayerItemHeldEvent) {
+        val player = event.player
+        val newItem = player.inventory.getItem(event.newSlot) ?: return
+        val itemId = skillService.identifyItem(newItem) ?: return
+        if (weaponRegistry.getHandler(itemId) == null) return
+        if (newItem.type != itemId.baseMaterial) {
+            player.inventory.setItem(event.newSlot, skillService.createItem(itemId, newItem.amount))
+        }
+    }
+
+    private fun ensureUpToDateBaseMaterial(player: Player, item: ItemStack, expectedId: ItemId): ItemStack {
+        if (item.type == expectedId.baseMaterial) return item
+        val migrated = skillService.createItem(expectedId, item.amount)
+        player.inventory.setItemInMainHand(migrated)
+        return migrated
+    }
+
     @EventHandler
     fun onShootBow(event: EntityShootBowEvent) {
-        if (skillService.identifyItem(event.bow) == ItemId.MOCHI_LAUNCHER) {
+        val itemId = skillService.identifyItem(event.bow)
+        if (itemId == ItemId.MOCHI_LAUNCHER || itemId == ItemId.BEAN_MACHINE_GUN) {
             event.isCancelled = true
         }
     }

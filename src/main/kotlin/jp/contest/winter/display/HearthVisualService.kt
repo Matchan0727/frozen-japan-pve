@@ -245,6 +245,7 @@ class HearthVisualService(
                 for (z in region.minZ..region.maxZ) {
                     val block = world.getBlockAt(x, y, z)
                     if (!block.type.isAir) {
+                        baseDefenseService.rollback.beforeReplace(block)
                         block.setType(Material.AIR, false)
                     }
                 }
@@ -267,6 +268,7 @@ class HearthVisualService(
                     for (z in region.minZ..region.maxZ) {
                         val block = world.getBlockAt(x, y, z)
                         if (!block.type.isAir) {
+                            baseDefenseService.rollback.beforeReplace(block)
                             block.setType(Material.AIR, false)
                             cleared++
                         }
@@ -282,6 +284,7 @@ class HearthVisualService(
     }
 
     fun rebuildInWorld(world: World, sessionId: String, applyTemplate: Boolean) {
+        if (baseDefenseService.rollback.pendingRecovery) return
         despawn()
         val region = baseDefenseService.hearthRegion
         val level = baseDefenseService.currentHearthLevel

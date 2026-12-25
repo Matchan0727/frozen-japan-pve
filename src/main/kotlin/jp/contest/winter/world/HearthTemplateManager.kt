@@ -52,7 +52,7 @@ object HearthTemplatePlacement {
 /**
  * `hearth-templates.yml` の保存・読込およびレベル別ブロックテンプレート適用マネージャ。
  */
-class HearthTemplateManager(private val plugin: JavaPlugin) {
+class HearthTemplateManager(private val plugin: JavaPlugin, private val rollback: WorldBlockRollbackService) {
     companion object {
         const val FILE_NAME = "hearth-templates.yml"
 
@@ -154,6 +154,7 @@ class HearthTemplateManager(private val plugin: JavaPlugin) {
             val blockData = runCatching { Bukkit.createBlockData(dataStr) }.getOrNull() ?: continue
             val block = world.getBlockAt(origin.x + dx, origin.y + dy, origin.z + dz)
             if (block.blockData.asString != dataStr) {
+                rollback.beforeReplace(block)
                 block.setBlockData(blockData, false)
             }
         }

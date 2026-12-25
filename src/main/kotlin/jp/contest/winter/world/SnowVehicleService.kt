@@ -48,12 +48,10 @@ import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataType
 import org.bukkit.plugin.java.JavaPlugin
 import org.bukkit.scheduler.BukkitTask
-import org.bukkit.util.Vector
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
-import kotlin.math.sqrt
 
 /**
  * 雪上軽トラ／除雪バギーの統括サービス。
@@ -70,7 +68,8 @@ class SnowVehicleService(
     private val baseDefenseService: BaseDefenseServiceImpl,
     private val temperatureService: TemperatureService,
     private val skillService: SkillServiceImpl,
-    private val hudService: HudService
+    private val hudService: HudService,
+    private val onBumperHit: (LivingEntity, Location, Player?) -> Unit
 ) : WinterService, Listener {
 
     private val mm = MiniMessage.miniMessage()
@@ -236,7 +235,7 @@ class SnowVehicleService(
             yaw = VehiclePhysicsLogic.normalizeYaw(safeLoc.yaw),
             worldName = world.name
         )
-        val view = VehicleView(vehicleId)
+        val view = VehicleView(vehicleId, baseDefenseService.rollback)
         states[vehicleId] = state
         views[vehicleId] = view
         chunkTickets?.hold("vehicle:$vehicleId", world, state.x, state.z, 2.5)
@@ -590,7 +589,7 @@ class SnowVehicleService(
         for ((vehicleId, state) in states) {
             state.worldName = targetWorld.name
             chunkTickets?.hold("vehicle:$vehicleId", targetWorld, state.x, state.z, 2.5)
-            val view = views.getOrPut(vehicleId) { VehicleView(vehicleId) }
+            val view = views.getOrPut(vehicleId) { VehicleView(vehicleId, baseDefenseService.rollback) }
             view.spawn(targetWorld, sessionId, state)
 
             val savedDriverId = pendingRemounts[vehicleId]
@@ -918,23 +917,7 @@ class SnowVehicleService(
             }
 
             state.bumperCooldowns[living.uniqueId] = VehicleBalance.BUMPER_HIT_COOLDOWN_TICKS
-            if (driver != null) {
-                living.damage(VehicleBalance.BUMPER_DAMAGE, driver)
-            } else {
-                living.damage(VehicleBalance.BUMPER_DAMAGE)
-            }
-
-            // 進行方向へ吹き飛ばし
-            val dx = living.location.x - state.x
-            val dz = living.location.z - state.z
-            val len = sqrt(dx * dx + dz * dz)
-            val kx = if (len > 0.05) (fx * 0.7 + (dx / len) * 0.3) else fx
-            val kz = if (len > 0.05) (fz * 0.7 + (dz / len) * 0.3) else fz
-            living.velocity = Vector(
-                kx * VehicleBalance.BUMPER_KNOCKBACK_HORIZONTAL,
-                VehicleBalance.BUMPER_KNOCKBACK_VERTICAL,
-                kz * VehicleBalance.BUMPER_KNOCKBACK_HORIZONTAL
-            )
+            onBumperHit(living, Location(world, state.x, state.y, state.z), driver)
 
             state.speed *= 0.82
             val fxLoc = living.location.clone().add(0.0, 0.8, 0.0)

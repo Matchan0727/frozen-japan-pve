@@ -25,6 +25,7 @@ prop-bindings:
   mochi_projectile_roasted: yakimochi
   mochi_projectile_fresh: mochi_in_mouth
   mochi_tether_splat: mochi_foot_splat
+  zunda_splat: zunda_splat
   repair_depot: firewood_bundle
   # 以下は専用 .bbmodel 未収録のため既定で空文字（既存 BlockDisplay / ItemDisplay 表示を使用）
   hearth: ""
@@ -51,6 +52,7 @@ enemies:
       stun: stun
       mochi_stuck: mochi_stuck
       mochi_hot: mochi_hot
+      zunda_stuck: zunda_stuck
       mouth_open_start: mouth_open_start
       mouth_open_loop: mouth_open_loop
       mouth_open_end: mouth_open_end
@@ -78,6 +80,7 @@ enemies:
       stun: stun
       mochi_stuck: mochi_stuck
       mochi_hot: mochi_hot
+      zunda_stuck: zunda_stuck
       mouth_open_start: mouth_open_start
       mouth_open_loop: mouth_open_loop
       mouth_open_end: mouth_open_end
@@ -108,6 +111,7 @@ enemies:
       stun: stun
       mochi_stuck: mochi_stuck
       mochi_hot: mochi_hot
+      zunda_stuck: zunda_stuck
       mouth_open_start: mouth_open_start
       mouth_open_loop: mouth_open_loop
       mouth_open_end: mouth_open_end
@@ -145,6 +149,7 @@ enemies:
       stun: stun
       mochi_stuck: mochi_stuck
       mochi_hot: mochi_hot
+      zunda_stuck: zunda_stuck
       mouth_open_start: mouth_open_start
       mouth_open_loop: mouth_open_loop
       mouth_open_end: mouth_open_end
@@ -202,9 +207,10 @@ enemies:
     model-id: yukioni
     mouth-bone: mouth_center
     mouth-forward-bone: mouth_forward
-    mouth-hit-radius: 1.85
-    # yukioni モデルは身長約6.76ブロック。モデル側は scaler=1.0 固定で、ベース Zombie 当たり判定を合わせる。
-    entity-scale-override: 3.4
+    mouth-hit-radius: 2.75
+    # yukioni モデルは基準身長約6.76ブロック。scale=1.5 で約10.14ブロックに拡大し、ベース Zombie 当たり判定も合わせる。
+    scale: 1.5
+    entity-scale-override: 5.1
     animations:
       spawn: spawn_roar
       spawn_start: spawn_start
@@ -224,9 +230,12 @@ enemies:
       roar_end: roar_end
       hurt: hurt
       hurt_heavy: hurt_heavy
+      knockback: knockback
+      stagger: stagger
       stun: stun_loop
       mochi_stuck: mochi_stuck
       mochi_hot: mochi_hot
+      zunda_stuck: zunda_stuck
       mouth_open_start: mouth_open_start
       mouth_open_loop: mouth_open_loop
       mouth_open_end: mouth_open_end

@@ -36,6 +36,7 @@ class NabeStationService(
     private val mapStageService: MapStageService,
     private val baseDefenseService: BaseDefenseService,
     private val skillService: SkillServiceImpl,
+    private val chunkTickets: jp.contest.winter.world.ChunkTicketRegistry,
     private val mochiUsuStation: MochiUsuStation
 ) : WinterService, Listener {
 
@@ -70,17 +71,20 @@ class NabeStationService(
     }
 
     fun spawnAll(world: World, sessionId: String) {
-        for ((id, view) in views) {
-            val state = states.getOrPut(id) { NabeState(id) }
-            view.spawn(world, sessionId, state)
+        try {
+            for ((id, view) in views) {
+                chunkTickets.hold("nabe:$id", view.anchor.toLocation(world), 0.0)
+                view.spawn(world, sessionId, states.getValue(id))
+            }
+        } catch (e: Exception) {
+            despawnAll()
+            throw e
         }
     }
 
     fun respawnAllInWorld(targetWorld: World, sessionId: String) {
-        for ((id, view) in views) {
-            val state = states.getOrPut(id) { NabeState(id) }
-            view.spawn(targetWorld, sessionId, state)
-        }
+        despawnAll()
+        spawnAll(targetWorld, sessionId)
     }
 
     /**
@@ -91,16 +95,19 @@ class NabeStationService(
         despawnAll()
         val updatedViews = linkedMapOf<String, NabeStationView>()
         config.mapAnchors.nabePots.forEach { anchor ->
-            states.getOrPut(anchor.id) { NabeState(anchor.id) }
             updatedViews[anchor.id] = NabeStationView(anchor.id, anchor.point)
         }
+        states.syncStations(updatedViews.keys, ::NabeState)
         views.clear()
         views.putAll(updatedViews)
         spawnAll(world, sessionId)
     }
 
     fun despawnAll() {
-        views.values.forEach { it.despawn() }
+        views.forEach { (id, view) ->
+            view.despawn()
+            chunkTickets.release("nabe:$id")
+        }
     }
 
     fun resetAll() {
@@ -306,4 +313,10 @@ class NabeStationService(
         view.syncIngredientDisplays(world, sessionId, state.ingredients)
         view.updateStatusIfDirty(state)
     }
+}
+
+/** 番号が変わっても同じ設備の進行度を維持し、撤去した設備だけを忘れる。 */
+internal fun <K, V : Any> MutableMap<K, V>.syncStations(keys: Collection<K>, create: (K) -> V) {
+    this.keys.retainAll(keys.toSet())
+    for (key in keys) if (key !in this) this[key] = create(key)
 }

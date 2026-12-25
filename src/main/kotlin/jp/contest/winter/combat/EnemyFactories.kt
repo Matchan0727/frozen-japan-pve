@@ -11,7 +11,9 @@ import org.bukkit.Color
 import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.attribute.Attribute
+import org.bukkit.entity.AbstractSkeleton
 import org.bukkit.entity.LivingEntity
+import org.bukkit.entity.Phantom
 import org.bukkit.entity.Stray
 import org.bukkit.entity.Vindicator
 import org.bukkit.entity.Zombie
@@ -142,42 +144,92 @@ class BanditEnemyFactory(
 }
 
 /**
+ * アンデッド系ベースエンティティの日光燃焼を完全に無効化する。
+ */
+internal fun configureUndeadDaylightImmunity(entity: LivingEntity) {
+    when (entity) {
+        is Zombie -> entity.setShouldBurnInDay(false)
+        is AbstractSkeleton -> entity.setShouldBurnInDay(false)
+        is Phantom -> entity.setShouldBurnInDay(false)
+    }
+}
+
+internal fun configureSnowOniEntity(
+    mob: Zombie,
+    sessionId: String,
+    maxHp: Double,
+    preModel: EnemyModelDefinition?,
+    tuning: CombatTuning = CombatTuning.DEFAULT
+) {
+    mob.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
+    mob.persistentDataContainer.set(PdcKeys.ENEMY_TYPE, PersistentDataType.STRING, EnemyType.SNOW_ONI.name)
+    mob.setAdult()
+    mob.isSilent = true
+    configureUndeadDaylightImmunity(mob)
+    mob.setCanBreakDoors(false)
+    mob.removeWhenFarAway = false
+    mob.isPersistent = false
+    mob.canPickupItems = false
+
+    mob.getAttribute(Attribute.SCALE)?.baseValue = preModel?.entityScaleOverride ?: tuning.snowOniVanillaScale
+    mob.getAttribute(Attribute.STEP_HEIGHT)?.baseValue = tuning.snowOniStepHeight
+    mob.getAttribute(Attribute.MAX_HEALTH)?.baseValue = maxHp
+    mob.health = maxHp
+    mob.getAttribute(Attribute.ATTACK_DAMAGE)?.baseValue = tuning.snowOniAttackDamageLeftRight
+    mob.getAttribute(Attribute.MOVEMENT_SPEED)?.baseValue = tuning.snowOniMoveSpeedWalk
+    mob.getAttribute(Attribute.FOLLOW_RANGE)?.baseValue = 96.0
+    mob.getAttribute(Attribute.KNOCKBACK_RESISTANCE)?.baseValue = 0.80
+
+    if (preModel != null) {
+        mob.isInvisible = true
+        mob.equipment?.clear()
+    } else {
+        applyVanillaFallbackEquipment(mob, EnemyType.SNOW_ONI)
+    }
+}
+
+internal fun configureOniMinionEntity(
+    mob: Stray,
+    sessionId: String,
+    maxHp: Double,
+    preModel: EnemyModelDefinition?,
+    tuning: CombatTuning = CombatTuning.DEFAULT
+) {
+    mob.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
+    mob.persistentDataContainer.set(PdcKeys.ENEMY_TYPE, PersistentDataType.STRING, EnemyType.ONI_MINION.name)
+    configureUndeadDaylightImmunity(mob)
+    mob.removeWhenFarAway = false
+    mob.isPersistent = false
+    mob.canPickupItems = false
+
+    mob.getAttribute(Attribute.SCALE)?.baseValue = preModel?.entityScaleOverride ?: 0.78
+    mob.getAttribute(Attribute.MAX_HEALTH)?.baseValue = maxHp
+    mob.health = maxHp
+    mob.getAttribute(Attribute.ATTACK_DAMAGE)?.baseValue = tuning.oniMinionAttackDamage
+    mob.getAttribute(Attribute.MOVEMENT_SPEED)?.baseValue = tuning.oniMinionMoveSpeedWalk
+    mob.getAttribute(Attribute.FOLLOW_RANGE)?.baseValue = 80.0
+
+    if (preModel != null) {
+        mob.isInvisible = true
+        mob.equipment?.clear()
+    } else {
+        applyVanillaFallbackEquipment(mob, EnemyType.ONI_MINION)
+    }
+}
+
+/**
  * 第3節ボス「雪鬼」（`EnemyType.SNOW_ONI`）ファクトリ。
- * 大型化した Zombie ベース（金棒としてエンチャント光沢メイスを装備）。
+ * 大型化した Zombie ベース（バニラ音声完全消去・日光燃焼無効）。
  */
 class SnowOniEnemyFactory(
-    private val preSpawnModelProvider: () -> EnemyModelDefinition? = { null }
+    private val preSpawnModelProvider: () -> EnemyModelDefinition? = { null },
+    private val tuningProvider: () -> CombatTuning = { CombatTuning.DEFAULT }
 ) : EnemyFactory {
     override fun spawn(location: Location, sessionId: String, difficultyScale: Double): LivingEntity {
         val world = requireNotNull(location.world) { "SnowOni spawn location has no world" }
         val maxHp = (CombatBalance.SNOW_ONI_BASE_HP * difficultyScale).coerceAtLeast(1.0)
         return world.spawn(location, Zombie::class.java) { mob ->
-            mob.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
-            mob.persistentDataContainer.set(PdcKeys.ENEMY_TYPE, PersistentDataType.STRING, EnemyType.SNOW_ONI.name)
-            mob.setAdult()
-            mob.setShouldBurnInDay(false)
-            mob.setCanBreakDoors(false)
-            mob.removeWhenFarAway = false
-            mob.isPersistent = false
-            mob.canPickupItems = false
-
-            val preModel = preSpawnModelProvider()
-            mob.getAttribute(Attribute.SCALE)?.baseValue = preModel?.entityScaleOverride ?: CombatBalance.SNOW_ONI_SCALE
-            mob.getAttribute(Attribute.STEP_HEIGHT)?.baseValue = 1.6
-            mob.getAttribute(Attribute.MAX_HEALTH)?.baseValue = maxHp
-            mob.health = maxHp
-            mob.getAttribute(Attribute.ATTACK_DAMAGE)?.baseValue = CombatBalance.SNOW_ONI_ATTACK_DAMAGE
-            mob.getAttribute(Attribute.MOVEMENT_SPEED)?.baseValue = CombatBalance.SNOW_ONI_MOVE_SPEED
-            mob.getAttribute(Attribute.FOLLOW_RANGE)?.baseValue = 96.0
-            mob.getAttribute(Attribute.KNOCKBACK_RESISTANCE)?.baseValue = 0.75
-
-            if (preModel != null) {
-                mob.isInvisible = true
-                mob.equipment.clear()
-            } else {
-                applyVanillaFallbackEquipment(mob, EnemyType.SNOW_ONI)
-            }
-
+            configureSnowOniEntity(mob, sessionId, maxHp, preSpawnModelProvider(), tuningProvider())
             EnemyNameplates.applyIfChanged(mob, EnemyType.SNOW_ONI, null)
         }
     }
@@ -188,34 +240,14 @@ class SnowOniEnemyFactory(
  * 小型・高速の Stray ベース。近接武器（青い氷）を持たせて拠点突撃型にする。
  */
 class OniMinionEnemyFactory(
-    private val preSpawnModelProvider: () -> EnemyModelDefinition? = { null }
+    private val preSpawnModelProvider: () -> EnemyModelDefinition? = { null },
+    private val tuningProvider: () -> CombatTuning = { CombatTuning.DEFAULT }
 ) : EnemyFactory {
     override fun spawn(location: Location, sessionId: String, difficultyScale: Double): LivingEntity {
         val world = requireNotNull(location.world) { "OniMinion spawn location has no world" }
         val maxHp = (CombatBalance.ONI_MINION_BASE_HP * difficultyScale).coerceAtLeast(1.0)
         return world.spawn(location, Stray::class.java) { mob ->
-            mob.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
-            mob.persistentDataContainer.set(PdcKeys.ENEMY_TYPE, PersistentDataType.STRING, EnemyType.ONI_MINION.name)
-            mob.setShouldBurnInDay(false)
-            mob.removeWhenFarAway = false
-            mob.isPersistent = false
-            mob.canPickupItems = false
-
-            val preModel = preSpawnModelProvider()
-            mob.getAttribute(Attribute.SCALE)?.baseValue = preModel?.entityScaleOverride ?: 0.78
-            mob.getAttribute(Attribute.MAX_HEALTH)?.baseValue = maxHp
-            mob.health = maxHp
-            mob.getAttribute(Attribute.ATTACK_DAMAGE)?.baseValue = CombatBalance.ONI_MINION_ATTACK_DAMAGE
-            mob.getAttribute(Attribute.MOVEMENT_SPEED)?.baseValue = CombatBalance.ONI_MINION_MOVE_SPEED
-            mob.getAttribute(Attribute.FOLLOW_RANGE)?.baseValue = 80.0
-
-            if (preModel != null) {
-                mob.isInvisible = true
-                mob.equipment.clear()
-            } else {
-                applyVanillaFallbackEquipment(mob, EnemyType.ONI_MINION)
-            }
-
+            configureOniMinionEntity(mob, sessionId, maxHp, preSpawnModelProvider(), tuningProvider())
             EnemyNameplates.applyIfChanged(mob, EnemyType.ONI_MINION, null)
         }
     }

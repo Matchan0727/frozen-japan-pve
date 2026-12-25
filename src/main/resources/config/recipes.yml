@@ -47,6 +47,16 @@ cooking-recipes:
       FRESH_MOCHI: 1
       FIREWOOD: 1
 
+  - id: zunda_mochi
+    result-item: ZUNDA_MOCHI
+    result-amount: 3
+    required-level: 1
+    exp-reward: 45
+    description: "ずんだ餅弾（着弾地点に足止め＋持続ダメージのずんだエリアを展開）"
+    ingredients:
+      FRESH_MOCHI: 2
+      SNOW_VEGETABLE: 1
+
   - id: tonjiru
     result-item: TONJIRU
     result-amount: 1
@@ -108,6 +118,26 @@ tech-recipes:
     ingredients:
       FIREWOOD: 2
       SCRAP: 4
+
+  - id: roasted_beans
+    result-item: ROASTED_BEANS
+    result-amount: 36
+    required-level: 1
+    exp-reward: 25
+    description: "豆まきマシンガン用の福豆（36個・雪鬼/子分に1.5倍ダメージ）"
+    ingredients:
+      SNOW_VEGETABLE: 1
+
+  - id: bean_machine_gun
+    result-item: BEAN_MACHINE_GUN
+    result-amount: 1
+    required-level: 2
+    exp-reward: 85
+    description: "福豆を秒間10発で高速連射する節分兵器（鬼特効1.5倍）"
+    ingredients:
+      FIREWOOD: 4
+      SCRAP: 6
+      SNOW_VEGETABLE: 2
 
   - id: winter_coat_t2
     result-item: WINTER_COAT_T2

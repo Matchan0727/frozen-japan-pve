@@ -121,7 +121,7 @@ class SnowVehicleLogicTest {
         assertFalse(VehiclePhysicsLogic.canTriggerBumperHit(0.10, EnemyType.BANDIT, banditId, cooldowns))
         assertTrue(VehiclePhysicsLogic.canTriggerBumperHit(0.30, EnemyType.BANDIT, banditId, cooldowns))
         assertTrue(VehiclePhysicsLogic.canTriggerBumperHit(0.30, EnemyType.ONI_MINION, minionId, cooldowns))
-        assertFalse(VehiclePhysicsLogic.canTriggerBumperHit(0.50, EnemyType.SNOW_ONI, oniId, cooldowns))
+        assertTrue(VehiclePhysicsLogic.canTriggerBumperHit(0.50, EnemyType.SNOW_ONI, oniId, cooldowns))
 
         cooldowns[banditId] = 10L
         assertFalse(VehiclePhysicsLogic.canTriggerBumperHit(0.40, EnemyType.BANDIT, banditId, cooldowns))

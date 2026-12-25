@@ -42,7 +42,8 @@ object MapConfigCodec {
         forceLoadChunkRadius: Int = 2,
         garageAnchor: AnchorPoint? = null,
         mochiUsuAnchor: AnchorPoint? = null,
-        hearthRegion: HearthRegion? = null
+        hearthRegion: HearthRegion? = null,
+        mochiUsus: List<AnchorPoint> = listOfNotNull(mochiUsuAnchor)
     ) {
         yaml.set("worlds", null)
         SeasonStage.entries.forEach { stage ->
@@ -65,11 +66,13 @@ object MapConfigCodec {
         } else {
             yaml.set("stations.garage", null)
         }
-        if (mochiUsuAnchor != null) {
-            writeAnchor(yaml, "stations.mochi_usu", mochiUsuAnchor)
-        } else {
-            yaml.set("stations.mochi_usu", null)
+        for (key in listOf("nabe", "mochi_usu")) {
+            if (yaml.contains("$key.x") && yaml.contains("$key.z")) yaml.set(key, null)
         }
+        yaml.set("stations.mochi_usu", null)
+        yaml.set("stations.nabe", null)
+        yaml.set("stations.nabe-stations", null)
+        yaml.set("stations.mochi-usus", mochiUsus.map(::anchorToMap))
         if (hearthRegion != null) {
             yaml.set("hearth-region.pos1.x", hearthRegion.minX)
             yaml.set("hearth-region.pos1.y", hearthRegion.minY)
@@ -115,15 +118,17 @@ object MapConfigCodec {
         )
     }
 
-    fun readMochiUsuAnchor(yaml: YamlConfiguration): AnchorPoint? {
-        val sec = yaml.getConfigurationSection("stations.mochi_usu") ?: return null
-        return AnchorPoint(
-            x = sec.getDouble("x", 0.0),
-            y = sec.getDouble("y", 65.0),
-            z = sec.getDouble("z", 0.0),
-            yaw = sec.getDouble("yaw", 0.0).toFloat(),
-            pitch = sec.getDouble("pitch", 0.0).toFloat()
-        )
+    fun readMochiUsuAnchor(yaml: YamlConfiguration) = readStations(yaml, "mochi_usu", "mochi-usus").firstOrNull()
+
+    fun readStations(yaml: YamlConfiguration, single: String, plural: String): List<AnchorPoint> {
+        val legacy = (yaml.getConfigurationSection("stations.$single") ?: yaml.getConfigurationSection(single))
+            ?.getValues(false)
+        return (listOfNotNull(legacy) + yaml.getMapList("stations.$plural")).mapNotNull { row ->
+            fun number(key: String) = (row[key] as? Number)?.toDouble()?.takeIf { it.isFinite() }
+            AnchorPoint(number("x") ?: return@mapNotNull null, number("y") ?: 65.0,
+                number("z") ?: return@mapNotNull null, number("yaw")?.toFloat() ?: 0f,
+                number("pitch")?.toFloat() ?: 0f)
+        }.distinctBy { it.toBlockPos() }
     }
 
     fun readHearthRegion(yaml: YamlConfiguration): HearthRegion? {

@@ -106,7 +106,10 @@ class HearthUpgradeAndInteractionTest {
         val extraIgnored = setOf("STICK", "custom_gadget", "*_SHOVEL")
 
         // プラグイン武器・戦闘/発動ツール
+        assertTrue(HearthWeaponGuard.shouldIgnoreRightClick(ItemId.MOCHI_LAUNCHER, Material.WARPED_FUNGUS_ON_A_STICK))
         assertTrue(HearthWeaponGuard.shouldIgnoreRightClick(ItemId.MOCHI_LAUNCHER, Material.CROSSBOW))
+        assertTrue(HearthWeaponGuard.shouldIgnoreRightClick(ItemId.BEAN_MACHINE_GUN, Material.CARROT_ON_A_STICK))
+        assertTrue(HearthWeaponGuard.shouldIgnoreRightClick(ItemId.BEAN_MACHINE_GUN, Material.CROSSBOW))
         assertTrue(HearthWeaponGuard.shouldIgnoreRightClick(ItemId.KOTATSU_TRAP, Material.RED_CARPET))
         assertTrue(HearthWeaponGuard.shouldIgnoreRightClick(ItemId.KARAKURI_SNOWMAN_KIT, Material.CARVED_PUMPKIN))
         assertTrue(HearthWeaponGuard.shouldIgnoreRightClick(ItemId.RESCUE_DOG_WHISTLE, Material.BONE))

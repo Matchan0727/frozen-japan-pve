@@ -40,8 +40,6 @@ object VehicleBalance {
     // ---- 除雪バンパー接触（野盗・子分向け） ----
     const val BUMPER_MIN_SPEED: Double = 0.24
     const val BUMPER_DAMAGE: Double = 5.0
-    const val BUMPER_KNOCKBACK_HORIZONTAL: Double = 0.85
-    const val BUMPER_KNOCKBACK_VERTICAL: Double = 0.38
     const val BUMPER_HIT_COOLDOWN_TICKS: Long = 30L
     const val BUMPER_REACH_FORWARD: Double = 1.35
     const val BUMPER_HIT_RADIUS: Double = 1.35
@@ -302,7 +300,7 @@ object VehiclePhysicsLogic {
         cooldowns: Map<UUID, Long>
     ): Boolean {
         if (speed < VehicleBalance.BUMPER_MIN_SPEED) return false
-        if (enemyType != EnemyType.BANDIT && enemyType != EnemyType.ONI_MINION) return false
+        if (enemyType == null) return false
         return (cooldowns[targetId] ?: 0L) <= 0L
     }
 

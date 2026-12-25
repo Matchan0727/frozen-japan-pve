@@ -1,0 +1,56 @@
+# 敵戦闘テンポ・雪鬼サイズ・ブロック破壊・開口頻度の調整設定
+# 変更後はプラグイン再起動（または再読み込み）で反映されます。
+
+bandit:
+  attack-damage: 5.5
+  hearth-damage: 5.5
+  move-speed-walk: 0.31
+  move-speed-run: 0.43
+  melee-cooldown-ticks: 4
+  block-hits-to-break: 2
+  mouth-open-interval-min-ticks: 420
+  mouth-open-interval-max-ticks: 600
+  mouth-open-duration-ticks: 30
+
+oni-minion:
+  attack-damage: 3.8
+  hearth-damage: 4.5
+  move-speed-walk: 0.39
+  move-speed-run: 0.46
+  block-hits-to-break: 2
+
+snow-oni:
+  # バニラフォールバック表示時のスケール（BetterModel使用時は models.yml の scale / entity-scale-override を使用）
+  vanilla-scale: 9.0
+  step-height: 2.2
+  move-speed-walk: 0.29
+  move-speed-run: 0.38
+  melee-cooldown-ticks: 6
+  attack-damage-left-right: 13.0
+  attack-damage-sweep: 14.5
+  attack-damage-stomp: 11.0
+  hearth-damage-melee: 20.0
+  hearth-damage-sweep: 24.0
+  hearth-damage-stomp: 20.0
+  player-melee-range: 8.2
+  hearth-melee-range: 6.2
+  reach-left-right: 6.8
+  reach-sweep: 9.0
+  reach-stomp: 7.2
+  reach-obstacle-hit: 7.5
+  boulder-cooldown-ticks: 55
+  boulder-windup-ticks: 12
+  boulder-speed: 2.35
+  boulder-player-damage: 11.0
+  boulder-hearth-damage: 16.0
+  boulder-body-temp-drop: 26.0
+  boulder-splash-radius: 3.4
+  boulder-hearth-hit-radius: 4.0
+  summon-cooldown-ticks: 150
+  mouth-open-interval-min-ticks: 320
+  mouth-open-interval-max-ticks: 420
+  mouth-open-duration-ticks: 40
+  crush-interval-ticks: 2
+  crush-forward-reach: 1.85
+  crush-width-margin: 0.95
+  crush-max-blocks-per-step: 28

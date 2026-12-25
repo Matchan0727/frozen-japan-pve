@@ -17,6 +17,7 @@ import jp.contest.winter.api.TemperatureService
 import jp.contest.winter.api.ToastPriority
 import jp.contest.winter.api.WeaponRegistry
 import jp.contest.winter.core.SessionServiceImpl
+import jp.contest.winter.combat.BeanMachineGunHandler
 import jp.contest.winter.combat.MochiAmmoType
 import jp.contest.winter.combat.MochiLauncherHandler
 import net.kyori.adventure.bossbar.BossBar
@@ -374,22 +375,28 @@ class HudServiceImpl(
             DangerLevel.FROZEN -> "frozen"
         }
         val handler = weaponRegistry.resolveHeldWeapon(player)
+        val isBeanGun = handler is BeanMachineGunHandler || handler?.weaponItemId == ItemId.BEAN_MACHINE_GUN
         var roasted = 0
         var fresh = 0
+        var zunda = 0
+        var beans = 0
         for (stack in player.inventory.contents) {
             if (stack == null || stack.type.isAir) continue
             when (skillService.identifyItem(stack)) {
                 ItemId.ROASTED_MOCHI -> roasted += stack.amount
                 ItemId.FRESH_MOCHI -> fresh += stack.amount
+                ItemId.ZUNDA_MOCHI -> zunda += stack.amount
+                ItemId.ROASTED_BEANS -> beans += stack.amount
                 else -> Unit
             }
         }
-        val ammo = (handler as? MochiLauncherHandler)?.selectedAmmo(player, roasted, fresh)
-        val baked = ammo == MochiAmmoType.ROASTED || (handler == null && fresh == 0 && roasted > 0)
-        val count = when (ammo) {
-            MochiAmmoType.FRESH -> fresh
-            MochiAmmoType.ROASTED -> roasted
-            null -> roasted + fresh
+        val ammo = (handler as? MochiLauncherHandler)?.selectedAmmo(player, fresh, roasted, zunda)
+        val count = when {
+            isBeanGun -> beans
+            ammo == MochiAmmoType.FRESH -> fresh
+            ammo == MochiAmmoType.ROASTED -> roasted
+            ammo == MochiAmmoType.ZUNDA -> zunda
+            else -> roasted + fresh + zunda
         }
         val cooldown = (handler as? MochiLauncherHandler)?.remainingMillis(player) ?: 0L
         val label = when {
@@ -400,22 +407,43 @@ class HudServiceImpl(
             else -> "×$count"
         }
         val flash = blink && danger in listOf(DangerLevel.CRITICAL, DangerLevel.WARNING, DangerLevel.FROZEN)
-        val key = "$pct|$badge|$baked|$label|$flash"
+        val key = "$pct|$badge|${handler?.weaponItemId?.key}|${ammo?.name}|$label|$flash"
         if (key == state.lastActionBarKey &&
             tickCounter - state.lastActionBarSentTick < HudLayout.ACTIONBAR_REFRESH_INTERVAL_TICKS) return
-        player.sendActionBar(action(pct, badge, baked, label, flash))
+        player.sendActionBar(action(pct, badge, ammo == MochiAmmoType.ROASTED, label, flash, ammo, isBeanGun))
         state.lastActionBarKey = key
         state.lastActionBarSentTick = tickCounter
     }
 
-    private fun action(pct: Int, badge: String, baked: Boolean, label: String, flash: Boolean = false): Component {
+    private fun action(
+        pct: Int,
+        badge: String,
+        baked: Boolean,
+        label: String,
+        flash: Boolean = false,
+        ammo: MochiAmmoType? = null,
+        isBeanGun: Boolean = false
+    ): Component {
         val frozen = badge == "frozen"
         val gauge = if (frozen) "thaw" else "heat"
         val line = HudStrip("action").part(10, "${gauge}_${(pct + 2) / 5}")
             .part(92, if (flash && !frozen) "critical_flash" else badge)
             .text(10, (if (frozen) "解凍 " else "体温 ") + " $pct%", if (flash) 0xc22e24 else 0x4a3423)
-        if (!frozen) line.part(137, if (baked) "roasted" else "fresh")
-        return line.text(156, (if (frozen) "" else if (baked) "焼き餅  " else "餅弾  ") + label).build()
+        if (!frozen) line.part(137, if (isBeanGun || baked || ammo == MochiAmmoType.ROASTED) "roasted" else "fresh")
+        val ammoLabel = when {
+            frozen -> ""
+            isBeanGun -> "福豆  "
+            ammo == MochiAmmoType.ZUNDA -> "ずんだ  "
+            baked || ammo == MochiAmmoType.ROASTED -> "焼き餅  "
+            else -> "餅弾  "
+        }
+        val textColor = when {
+            frozen -> 0x4a3423
+            isBeanGun -> 0xb86b00
+            ammo == MochiAmmoType.ZUNDA -> 0x2f7d32
+            else -> 0x4a3423
+        }
+        return line.text(156, ammoLabel + label, textColor).build()
     }
 
     private fun renderSidebar(
