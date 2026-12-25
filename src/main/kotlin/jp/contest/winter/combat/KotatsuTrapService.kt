@@ -265,7 +265,7 @@ class KotatsuTrapService(
     fun isEnemySleeping(enemyId: UUID): Boolean =
         states.values.any { enemyId in it.sleepingEnemies }
 
-    fun tryAttractOrCapture(mob: Mob, type: EnemyType): Boolean {
+    internal fun tryAttractOrCapture(mob: Mob, type: EnemyType, steer: (Location) -> Unit): Boolean {
         if (!KotatsuTrapLogic.isAttractableEnemy(type)) return false
         if (states.isEmpty()) return false
         val world = mob.world
@@ -315,7 +315,7 @@ class KotatsuTrapService(
         }
 
         mob.target = null
-        mob.pathfinder.moveTo(trapLoc, 1.15)
+        steer(trapLoc)
         return true
     }
 

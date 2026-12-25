@@ -1,5 +1,6 @@
 package jp.contest.winter.combat
 
+import com.destroystokyo.paper.event.entity.EntityPathfindEvent
 import com.destroystokyo.paper.entity.ai.VanillaGoal
 
 import jp.contest.winter.core.SessionStatsTracker
@@ -139,7 +140,7 @@ class CombatServiceImpl(
     ) {
         val clock = EnemyActionClock(type == EnemyType.SNOW_ONI)
         val pursuit = EnemyPursuit()
-        val navigation = EnemyNavigation()
+        val navigation = EnemyNavigation(type)
         var nextDiscoverySound = 0L
         var strikeSequence = 0
         var pendingStrike: PendingStrike? = null
@@ -982,7 +983,11 @@ class CombatServiceImpl(
         val currentStage = sessionService.currentStage
         val world = activeWorld ?: return
         val hearthLoc = config.mapAnchors.hearth.toLocation(world)
-        for (entity in activeEnemies) {
+        if (activeEnemies.isEmpty()) return
+        val pathBudget = EnemyPathBudget()
+        val start = ((combatTick / CombatBalance.AI_TICK_INTERVAL) % activeEnemies.size).toInt()
+        for (offset in activeEnemies.indices) {
+            val entity = activeEnemies[(start + offset) % activeEnemies.size]
             if (entity.isDead) continue
             val type = resolveEnemyType(entity) ?: continue
             val state = enemyRuntimeStates.getOrPut(entity.uniqueId) {
@@ -1121,7 +1126,9 @@ class CombatServiceImpl(
 
             when (type) {
                 EnemyType.BANDIT, EnemyType.ONI_MINION -> {
-                    if (kotatsuTrapService?.tryAttractOrCapture(mob, type) == true) {
+                    if (kotatsuTrapService?.tryAttractOrCapture(mob, type) { destination ->
+                            steerSmallEnemy(mob, state, destination, emptyList(), 1.15, pathBudget)
+                        } == true) {
                         state.navigation.stall.sample(mob.location.toAnchor(), moving = false)
                         continue
                     }
@@ -1138,7 +1145,7 @@ class CombatServiceImpl(
                     if (state.actionState != EnemyActionState.NORMAL) continue
                 }
             }
-            advanceEnemy(mob, state, attackBase = type != EnemyType.BANDIT || currentStage != SeasonStage.SHIWASU)
+            advanceEnemy(mob, state, pathBudget, attackBase = type != EnemyType.BANDIT || currentStage != SeasonStage.SHIWASU)
             if (state.actionState == EnemyActionState.NORMAL) playLocomotion(mob, state)
         }
     }
@@ -1152,7 +1159,7 @@ class CombatServiceImpl(
                 state.modelDef?.animation("mochi_hot") != null -> "mochi_hot"
             slowed && state.modelDef?.animation("mochi_stuck") != null -> "mochi_stuck"
             state.pursuit.travel == EnemyTravel.CHASING_PLAYER && !slowed -> state.pursuit.travel.animation
-            mob.pathfinder.hasPath() -> EnemyTravel.MARCHING.animation
+            state.navigation.isSteeringDirectly || mob.pathfinder.hasPath() -> EnemyTravel.MARCHING.animation
             else -> "idle"
         }
         playEnemyStateAnim(mob, state, key, loop = true)
@@ -1404,7 +1411,7 @@ class CombatServiceImpl(
         return found
     }
 
-    private fun advanceEnemy(mob: Mob, state: EnemyRuntimeState, attackBase: Boolean) {
+    private fun advanceEnemy(mob: Mob, state: EnemyRuntimeState, pathBudget: EnemyPathBudget, attackBase: Boolean) {
         val type = state.type
         val boss = type == EnemyType.SNOW_ONI
         val player = updatePursuit(mob, state)
@@ -1428,9 +1435,10 @@ class CombatServiceImpl(
         val goal = when {
             player != null -> player.location
             !attackBase -> state.homeLocation
+            boss -> surface
             hearthRegion.horizontalDistanceToSurface(here.x, here.z) >= EnemyTactics.ROUTE_SPLIT -> surface
             else -> hearthRegion.nearestOuterApproachPoint(here.x, here.y, here.z,
-                outwardOffset = if (boss) 2.4 else 0.75).toLocation(mob.world)
+                outwardOffset = 0.75).toLocation(mob.world)
         }
         if (!attackBase && player == null && here.distanceSquared(goal) <= 4.0) {
             state.navigation.stop(mob)
@@ -1439,18 +1447,37 @@ class CombatServiceImpl(
         val slowed = isMovementRestricted(mob, state)
         val running = player != null && !slowed
         val pathSpeed = if (running) 1.05 else EnemyTactics.MARCH_PATH_SPEED
-        mob.getAttribute(Attribute.MOVEMENT_SPEED)?.baseValue = when (type) {
+        val moveSpeed = when (type) {
             EnemyType.BANDIT -> if (running) combatTuning.banditMoveSpeedRun else combatTuning.banditMoveSpeedWalk
             EnemyType.ONI_MINION -> if (running) combatTuning.oniMinionMoveSpeedRun else combatTuning.oniMinionMoveSpeedWalk
             EnemyType.SNOW_ONI -> if (running) combatTuning.snowOniMoveSpeedRun else combatTuning.snowOniMoveSpeedWalk
         }
+        mob.getAttribute(Attribute.MOVEMENT_SPEED)?.baseValue = moveSpeed
         if (boss && !slowed && combatTick >= state.nextFootstepSoundTick) {
             state.nextFootstepSoundTick = combatTick + 16L
             mob.world.playSound(here, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.65f, 0.48f)
             mob.world.playSound(here, Sound.BLOCK_DEEPSLATE_STEP, 0.75f, 0.55f)
         }
-        val routes = if (attackBase && player == null) spawnPoints().waypoints else emptyList()
         val stalled = state.navigation.stall.sample(here.toAnchor(), moving = !slowed)
+        if (boss) {
+            if (attackBase && canAttackNow && (stalled == StallRecovery.DETOUR || stalled == StallRecovery.WARP)) {
+                val block = findBlockingObstacle(mob, goal, checkUpper = true)
+                if (block != null) {
+                    val aim = block.toLocation(mob.world).add(0.5, 0.5, 0.5)
+                    startStrike(mob, state, EnemyStrike.SWEEP, StrikeTarget.Barrier(block), aim, true)
+                    return
+                }
+            }
+            if (slowed || player == null && attackBase && hearthRegion.distanceToSurface(here) <= range) {
+                state.navigation.stop(mob)
+                return
+            }
+            faceLocation(mob, goal)
+            state.navigation.steer(mob, goal, emptyList(), moveSpeed, combatTick, pathBudget,
+                jump = stalled == StallRecovery.JUMP)
+            return
+        }
+        val routes = if (attackBase && player == null) spawnPoints().waypoints else emptyList()
         val direction = EnemyNavigation.forward(here, goal)
         when (stalled) {
             StallRecovery.JUMP -> {
@@ -1461,13 +1488,13 @@ class CombatServiceImpl(
                 state.navigation.replan()
             }
             StallRecovery.DETOUR -> {
-                val block = if (attackBase) findBlockingObstacle(mob, goal, boss) else null
+                val block = if (attackBase) findBlockingObstacle(mob, goal, checkUpper = false) else null
                 if (block != null && canAttackNow) {
                     val aim = block.toLocation(mob.world).add(0.5, 0.5, 0.5)
-                    startStrike(mob, state, if (boss) EnemyStrike.SWEEP else EnemyStrike.HEAVY, StrikeTarget.Barrier(block), aim, true)
+                    startStrike(mob, state, EnemyStrike.HEAVY, StrikeTarget.Barrier(block), aim, true)
                     return
                 }
-                if (direction != null && state.navigation.detour(mob, direction, goal, pathSpeed)) return
+                if (direction != null && state.navigation.detour(mob, direction, moveSpeed * pathSpeed)) return
                 state.navigation.replan()
             }
             StallRecovery.WARP -> {
@@ -1477,22 +1504,30 @@ class CombatServiceImpl(
                     mob.world.spawnParticle(Particle.CLOUD, mob.location, 12, 0.5, 0.5, 0.5, 0.05)
                 } else {
                     state.navigation.stall.retryWarp()
-                    if (direction != null && state.navigation.detour(mob, direction, goal, pathSpeed)) return
+                    if (direction != null && state.navigation.detour(mob, direction, moveSpeed * pathSpeed)) return
                     state.navigation.replan()
                 }
             }
             null -> Unit
         }
         // 拠点内や門前で障害物に阻まれている場合は近距離破壊を即座に継続する
-        if (attackBase && canAttackNow && (boss || player == null) && !mob.pathfinder.hasPath()) {
-            val block = findBlockingObstacle(mob, goal, boss)
+        if (attackBase && canAttackNow && player == null && !mob.pathfinder.hasPath()) {
+            val block = findBlockingObstacle(mob, goal, checkUpper = false)
             if (block != null) {
                 val aim = block.toLocation(mob.world).add(0.5, 0.5, 0.5)
-                startStrike(mob, state, if (boss) EnemyStrike.SWEEP else EnemyStrike.HEAVY, StrikeTarget.Barrier(block), aim, true)
+                startStrike(mob, state, EnemyStrike.HEAVY, StrikeTarget.Barrier(block), aim, true)
                 return
             }
         }
-        state.navigation.steer(mob, goal, routes, pathSpeed, combatTick, allowPartialOrBlockedPath = boss)
+        steerSmallEnemy(mob, state, goal, routes, pathSpeed, pathBudget)
+    }
+
+    private fun steerSmallEnemy(
+        mob: Mob, state: EnemyRuntimeState, goal: Location, routes: List<AnchorPoint>,
+        speed: Double, budget: EnemyPathBudget
+    ) {
+        state.navigation.steer(mob, goal, routes, speed, combatTick, budget,
+            followRange = mob.getAttribute(Attribute.FOLLOW_RANGE))
     }
 
     private fun selectOniStrike(mob: Mob, state: EnemyRuntimeState, distanceSquared: Double): EnemyStrike {
@@ -1753,7 +1788,7 @@ class CombatServiceImpl(
                 val bx = kotlin.math.floor(here.x + dir.x * fwd + latX * lat).toInt()
                 val bz = kotlin.math.floor(here.z + dir.z * fwd + latZ * lat).toInt()
                 lat += 0.9
-                if (!columns.add(BlockPos(bx, feetY, bz))) continue
+                if (!world.isChunkLoaded(bx shr 4, bz shr 4) || !columns.add(BlockPos(bx, feetY, bz))) continue
                 val stepRise = measureColumnStepRise(world, bx, feetY, bz, maxHeight)
                 for (dy in 0..maxHeight) {
                     val pos = BlockPos(bx, feetY + dy, bz)
@@ -1831,6 +1866,7 @@ class CombatServiceImpl(
             for (fwd in listOf(1.6, 2.6, 3.6, 4.4)) {
                 val bx = kotlin.math.floor(here.x + dirX * fwd).toInt()
                 val bz = kotlin.math.floor(here.z + dirZ * fwd).toInt()
+                if (!world.isChunkLoaded(bx shr 4, bz shr 4)) continue
                 val rise = measureColumnStepRise(world, bx, here.blockY, bz, combatTuning.snowOniJumpMaxHeightBlocks + 2)
                 if (rise > detectedRise) detectedRise = rise
             }
@@ -2006,22 +2042,7 @@ class CombatServiceImpl(
                 crushSnowOniObstacles(mob, state, here)
 
                 if (state.actionState == EnemyActionState.NORMAL && !isMovementRestricted(mob, state)) {
-                    val v = mob.velocity
-                    val horizSq = v.x * v.x + v.z * v.z
-                    if (horizSq < 0.008) {
-                        val targetLoc = state.pursuit.target?.let(Bukkit::getPlayer)?.takeIf { eligibleDefender(it, mob) }?.location
-                            ?: hearthRegion.nearestSurfacePoint(here).toLocation(mob.world)
-                        val targetDist = if (state.pursuit.target != null) {
-                            here.distance(targetLoc)
-                        } else {
-                            hearthRegion.distanceToSurface(here)
-                        }
-                        if (targetDist > combatTuning.snowOniHearthMeleeRange) {
-                            EnemyNavigation.forward(here, targetLoc)?.let { dir ->
-                                mob.velocity = Vector(dir.x * 0.24, v.y, dir.z * 0.24)
-                            }
-                        }
-                    }
+                    state.navigation.tickDirect(mob)
                 }
             }
 
@@ -2186,6 +2207,7 @@ class CombatServiceImpl(
         for ((ox, oz) in candidates) {
             val bx = kotlin.math.floor(mob.location.x + ox).toInt()
             val bz = kotlin.math.floor(mob.location.z + oz).toInt()
+            if (!mob.world.isChunkLoaded(bx shr 4, bz shr 4)) continue
             for (dy in yLevels) {
                 val pos = BlockPos(bx, feetY + dy, bz)
                 if (canEnemyBreakAt(mob.world, type, pos, feetY)) {
@@ -2255,6 +2277,15 @@ class CombatServiceImpl(
     }
 
     // ---- イベントハンドラ ----
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    fun onEnemyPathfind(event: EntityPathfindEvent) {
+        // ブロック更新に伴う Paper の自動再探索も次の AI サイクルで処理する。
+        val entity = event.entity
+        val state = enemyRuntimeStates[entity.uniqueId]
+        if (state == null && resolveEnemyType(entity) == null) return
+        if (state?.navigation?.consumePathRequest() != true) event.isCancelled = true
+    }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     fun onEnemyDamage(event: EntityDamageEvent) {
