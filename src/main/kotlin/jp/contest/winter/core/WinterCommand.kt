@@ -49,6 +49,7 @@ import jp.contest.winter.ui.dialog.DialogTestScreens
 import jp.contest.winter.ui.hud.HudServiceImpl
 import jp.contest.winter.world.BaseDefenseServiceImpl
 import jp.contest.winter.world.SnowVehicleService
+import jp.contest.winter.world.VehicleBalance
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
@@ -786,7 +787,6 @@ object WinterCommand {
                     .then(Commands.literal("cold").executes { ctx -> openDialogWith(ctx) { dialogService.openColdDiagnosis(it) } })
                     .then(Commands.literal("recipe").executes { ctx -> openDialogWith(ctx) { dialogService.openRecipeCraft(it) } })
                     .then(Commands.literal("ally").executes { ctx -> openDialogWith(ctx) { dialogService.openAllySummon(it) } })
-                    .then(Commands.literal("cargo").executes { ctx -> openDialogWith(ctx, dialogService::openCargoPreview) })
                     .then(Commands.literal("hud")
                         .executes { ctx -> openDialogWith(ctx, hudImpl::preview) })
                     .then(Commands.literal("sos").executes { ctx -> openDialogWith(ctx) { dialogService.openFrozenSos(it) } })
@@ -1202,9 +1202,10 @@ object WinterCommand {
                                 } else {
                                     list.forEachIndexed { idx, v ->
                                         val driverText = v.driverId?.let { Bukkit.getPlayer(it)?.name ?: "乗車中" } ?: "無人"
+                                        val passengerText = v.passengerId?.let { Bukkit.getPlayer(it)?.name ?: "乗車中" } ?: "空席"
                                         sb.append(
                                             "<white>#${idx + 1}</white> <gray>(${v.x.toInt()},${v.y.toInt()},${v.z.toInt()}) " +
-                                                "速度:${v.speedKmh()}km/h 荷台:${v.totalCargoCount()}個 運転:$driverText</gray>\n"
+                                                "速度:${v.speedKmh()}km/h 荷台:${v.cargoUsedSlots()}/${VehicleBalance.CARGO_INVENTORY_SIZE}枠 運転:$driverText 助手:$passengerText</gray>\n"
                                         )
                                     }
                                 }

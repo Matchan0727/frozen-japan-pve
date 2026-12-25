@@ -145,7 +145,8 @@ internal class EnemyActionClock(private val boss: Boolean) {
 
     fun impact(now: Long, blownAway: Boolean): Boolean {
         if (state == EnemyActionState.MOUTH_STUFFED_STUN || state == EnemyActionState.BLOWN_AWAY ||
-            state == EnemyActionState.RECOVERING || (!blownAway && state == EnemyActionState.KNOCKBACK)) return false
+            state == EnemyActionState.RECOVERING || (!blownAway && state == EnemyActionState.KNOCKBACK) ||
+            (!blownAway && state == EnemyActionState.JUMPING)) return false
         if (blownAway && boss && now < nextBlowaway) return false
         if (blownAway && boss) nextBlowaway = now + EnemyTactics.BOSS_BLOWAWAY_TICKS
         set(if (blownAway) EnemyActionState.BLOWN_AWAY else EnemyActionState.KNOCKBACK)

@@ -1,11 +1,16 @@
 package jp.contest.winter.world
 
+import jp.contest.winter.api.BlockPos
 import jp.contest.winter.api.EnemyType
 import jp.contest.winter.api.ItemId
 import org.bukkit.Material
+import org.bukkit.block.Block
+import org.bukkit.inventory.Inventory
+import org.bukkit.inventory.InventoryHolder
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -16,13 +21,13 @@ import kotlin.math.sin
 object VehicleBalance {
     const val MAX_ACTIVE_VEHICLES: Int = 2
 
-    // ---- 速度・加減速（単位: blocks/tick, 徒歩≒0.21585） ----
-    const val MAX_FORWARD_SPEED: Double = 0.52 // 約10.4 m/s（徒歩の約2.41倍）
-    const val MAX_REVERSE_SPEED: Double = -0.22 // 約-4.4 m/s
-    const val FORWARD_ACCEL: Double = 0.032
-    const val REVERSE_ACCEL: Double = 0.024
-    const val NATURAL_FRICTION_DECEL: Double = 0.016
-    const val BRAKE_DECEL: Double = 0.065
+    // ---- 速度・加減速（単位: blocks/tick, 徒歩≒0.21585、現行比 約1.5倍へ引き上げ） ----
+    const val MAX_FORWARD_SPEED: Double = 0.78 // 約15.6 m/s（旧0.52の1.5倍）
+    const val MAX_REVERSE_SPEED: Double = -0.32 // 約-6.4 m/s（旧-0.22の約1.45倍）
+    const val FORWARD_ACCEL: Double = 0.048 // 旧0.032の1.5倍
+    const val REVERSE_ACCEL: Double = 0.034 // 旧0.024の約1.42倍
+    const val NATURAL_FRICTION_DECEL: Double = 0.022
+    const val BRAKE_DECEL: Double = 0.095
 
     // ---- 旋回（単位: deg/tick） ----
     const val MAX_TURN_DEG_PER_TICK: Float = 6.5f // 幅5〜7mの橋・大通りで快適に曲がれる旋回上限
@@ -30,12 +35,16 @@ object VehicleBalance {
     const val STEER_MIN_SPEED_FOR_FULL_TURN: Double = 0.18
 
     // ---- 段差乗り越え・衝突・重力 ----
-    const val MAX_STEP_HEIGHT: Double = 1.0 // 雪層・ハーフブロック・歩道段差をスムーズに登る
+    const val MAX_STEP_HEIGHT: Double = 1.05 // 高速走行時も1ブロック未満段差・スロープを安定して登る
     const val VEHICLE_CLEARANCE_HEIGHT: Double = 1.75
     const val GRAVITY_PER_TICK: Double = 0.08
     const val MAX_FALL_SPEED: Double = 0.65
     const val COLLISION_SOUND_MIN_SPEED: Double = 0.12
     const val COLLISION_SOUND_COOLDOWN_TICKS: Int = 12
+
+    // ---- 薄い雪の除雪走行 ----
+    const val PLOW_MIN_SPEED: Double = 0.04
+    const val PLOW_SOUND_COOLDOWN_TICKS: Int = 6
 
     // ---- 除雪バンパー接触（野盗・子分向け） ----
     const val BUMPER_MIN_SPEED: Double = 0.24
@@ -44,13 +53,10 @@ object VehicleBalance {
     const val BUMPER_REACH_FORWARD: Double = 1.35
     const val BUMPER_HIT_RADIUS: Double = 1.35
 
-    // ---- 防寒・荷台倉庫・車庫 ----
+    // ---- 防寒・荷台インベントリ・車庫 ----
     const val CABIN_WARMTH_BONUS_C: Double = 9.0
-    const val MAX_CARGO_ITEMS: Int = 192
+    const val CARGO_INVENTORY_SIZE: Int = 27
     const val MOUNT_GRACE_TICKS: Int = 12
-    const val BASE_PARKING_RADIUS: Double = 26.0
-    const val REPAIR_DEPOT_PARKING_RADIUS: Double = 16.0
-    const val PARKED_MAX_SPEED: Double = 0.03
     const val GARAGE_TECH_REQUIRED_LEVEL: Int = 2
     val GARAGE_SUMMON_COST: Map<ItemId, Int> = mapOf(
         ItemId.FIREWOOD to 3,
@@ -59,68 +65,20 @@ object VehicleBalance {
 }
 
 /**
- * 荷台に積載する資源の識別キー（カスタムアイテム優先、バニラ資源も対応）。
+ * 軽トラの座席種別（運転席＋助手席の二人乗り）。
  */
-data class CargoEntryKey(
-    val customItemId: ItemId?,
-    val vanillaMaterial: Material
-) {
-    fun displayName(): String {
-        customItemId?.let { return it.displayName }
-        return when (vanillaMaterial) {
-            Material.OAK_LOG -> "オークの原木"
-            Material.SPRUCE_LOG -> "トウヒの原木"
-            Material.DARK_OAK_LOG -> "ダークオークの原木"
-            Material.BIRCH_LOG -> "シラカバの原木"
-            Material.OAK_PLANKS -> "オークの板材"
-            Material.SPRUCE_PLANKS -> "トウヒの板材"
-            Material.DARK_OAK_PLANKS -> "ダークオークの板材"
-            Material.BIRCH_PLANKS -> "シラカバの板材"
-            Material.STICK -> "棒"
-            Material.CARROT -> "ニンジン"
-            Material.POTATO -> "ジャガイモ"
-            Material.BROWN_MUSHROOM -> "茶色のキノコ"
-            Material.RED_MUSHROOM -> "赤色のキノコ"
-            Material.BEETROOT -> "ビートルート"
-            Material.SWEET_BERRIES -> "スイートベリー"
-            Material.IRON_NUGGET -> "鉄塊"
-            Material.IRON_INGOT -> "鉄インゴット"
-            else -> vanillaMaterial.name
-        }
-    }
+enum class VehicleSeat {
+    DRIVER,
+    PASSENGER
+}
 
-    /**
-     * 拠点の修復資材置き場へ直接納品できる場合の1個あたり換算ポイント。
-     * 0 は非修復資源（野菜・餅など）で、納品時は荷台に残す。
-     */
-    fun repairPoints(): Int {
-        if (customItemId != null) {
-            return when (customItemId) {
-                ItemId.FIREWOOD, ItemId.SCRAP -> 2
-                ItemId.REPAIR_KIT -> 5
-                else -> 0
-            }
-        }
-        return when (vanillaMaterial) {
-            Material.OAK_LOG,
-            Material.SPRUCE_LOG,
-            Material.DARK_OAK_LOG,
-            Material.BIRCH_LOG,
-            Material.IRON_NUGGET -> 2
-            Material.OAK_PLANKS,
-            Material.SPRUCE_PLANKS,
-            Material.DARK_OAK_PLANKS,
-            Material.BIRCH_PLANKS,
-            Material.STICK -> 1
-            Material.IRON_INGOT -> 4
-            else -> 0
-        }
-    }
-
-    companion object {
-        fun custom(itemId: ItemId): CargoEntryKey = CargoEntryKey(itemId, itemId.baseMaterial)
-        fun vanilla(material: Material): CargoEntryKey = CargoEntryKey(null, material)
-    }
+/**
+ * 搭乗試行時の座席割当結果。
+ */
+sealed interface SeatAssignmentResult {
+    data class Assigned(val seat: VehicleSeat) : SeatAssignmentResult
+    data class AlreadySeated(val seat: VehicleSeat) : SeatAssignmentResult
+    data object Full : SeatAssignmentResult
 }
 
 /**
@@ -145,24 +103,49 @@ sealed interface StepOutcome {
 }
 
 /**
- * 荷台への積載処理結果。
+ * 荷台インベントリの抽象化（JUnit 5 単体テストで Paper ItemStack の静的初期化を回避するため）。
  */
-data class CargoLoadResult(
-    val loadedCount: Int,
-    val remainingOffers: List<Pair<CargoEntryKey, Int>>
-)
+interface VehicleCargoStorage {
+    val size: Int
+    fun usedSlots(): Int
+    fun totalItemCount(): Int
+    fun closeViewersAndClear()
+}
+
+class BukkitVehicleCargoStorage(val inventory: Inventory) : VehicleCargoStorage {
+    override val size: Int get() = inventory.size
+
+    override fun usedSlots(): Int =
+        inventory.contents.count { it != null && !it.type.isAir && it.amount > 0 }
+
+    override fun totalItemCount(): Int =
+        inventory.contents.sumOf { if (it != null && !it.type.isAir && it.amount > 0) it.amount else 0 }
+
+    override fun closeViewersAndClear() {
+        inventory.viewers.toList().forEach { it.closeInventory() }
+        inventory.clear()
+    }
+}
 
 /**
- * 荷台から拠点修復資材プールへの直接納品結果。
+ * 軽トラ専用荷台インベントリのホルダー。
+ * ユーザー明示仕様として標準インベントリ（チェスト同等）で自由に出し入れする。
  */
-data class CargoDepositResult(
-    val depositedItemCount: Int,
-    val gainedRepairPoints: Int
-)
+class VehicleCargoHolder(val vehicleId: String) : InventoryHolder {
+    var backingInventory: Inventory? = null
+        private set
+
+    fun attach(inventory: Inventory) {
+        backingInventory = inventory
+    }
+
+    override fun getInventory(): Inventory =
+        checkNotNull(backingInventory) { "荷台インベントリが未初期化です: $vehicleId" }
+}
 
 /**
  * メモリ上で管理する雪上軽トラの状態データ。
- * 4ワールド切替時もこの状態をそのまま保持し、新ワールドの同一座標へ再生成する。
+ * 4ワールド切替時もこの状態と荷台インベントリの中身をそのまま保持し、新ワールドの同一座標へ再生成する。
  */
 data class VehicleState(
     val vehicleId: String,
@@ -175,31 +158,139 @@ data class VehicleState(
     var verticalSpeed: Double = 0.0,
     var fuelRatio: Double = 1.0,
     var driverId: UUID? = null,
+    var passengerId: UUID? = null,
     var mountGraceTicks: Int = 0,
+    var passengerMountGraceTicks: Int = 0,
+    var plowSoundCooldownTicks: Int = 0,
     var collisionSoundCooldownTicks: Int = 0,
     var wheelSpinRad: Float = 0f,
-    val cargo: LinkedHashMap<CargoEntryKey, Int> = linkedMapOf(),
+    var cargoInventory: Inventory? = null,
+    var cargoStorage: VehicleCargoStorage? = null,
     val bumperCooldowns: MutableMap<UUID, Long> = mutableMapOf()
 ) {
-    fun totalCargoCount(): Int = cargo.values.sum()
+    fun seatOf(playerId: UUID): VehicleSeat? = when (playerId) {
+        driverId -> VehicleSeat.DRIVER
+        passengerId -> VehicleSeat.PASSENGER
+        else -> null
+    }
 
-    fun remainingCargoCapacity(maxCapacity: Int = VehicleBalance.MAX_CARGO_ITEMS): Int =
-        (maxCapacity - totalCargoCount()).coerceAtLeast(0)
+    fun occupantCount(): Int =
+        (if (driverId != null) 1 else 0) + (if (passengerId != null) 1 else 0)
 
-    fun estimatedRepairPoints(): Int =
-        cargo.entries.sumOf { (key, count) -> key.repairPoints() * count.coerceAtLeast(0) }
+    fun hasOccupants(): Boolean = occupantCount() > 0
+
+    fun cargoUsedSlots(): Int {
+        cargoStorage?.let { return it.usedSlots() }
+        val inv = cargoInventory ?: return 0
+        return inv.contents.count { it != null && !it.type.isAir && it.amount > 0 }
+    }
+
+    fun totalCargoItemCount(): Int {
+        cargoStorage?.let { return it.totalItemCount() }
+        val inv = cargoInventory ?: return 0
+        return inv.contents.sumOf { if (it != null && !it.type.isAir && it.amount > 0) it.amount else 0 }
+    }
+
+    fun hasCargo(): Boolean = cargoUsedSlots() > 0
+
+    fun clearCargo() {
+        val storage = cargoStorage
+        if (storage != null) {
+            storage.closeViewersAndClear()
+            return
+        }
+        val inv = cargoInventory ?: return
+        inv.viewers.toList().forEach { it.closeInventory() }
+        inv.clear()
+    }
 
     /**
-     * HUD / 頭上プレート表示用の km/h 換算（1 block/tick = 20 m/s = 72 km/h 換算は速すぎるので
-     * 軽トラ体感寄りのスケールで表示）。
+     * HUD / 頭上プレート表示用の km/h 換算（軽トラ体感寄りのスケールで表示）。
      */
     fun speedKmh(): Int = (abs(speed) * 75.0).roundToInt()
 
-    fun renderDirtyKey(): String {
-        val occupied = driverId != null
-        val kmh = speedKmh()
-        val count = totalCargoCount()
-        return "$occupied|$kmh|$count"
+    fun renderDirtyKey(): String =
+        "${occupantCount()}|${speedKmh()}|${cargoUsedSlots()}|${totalCargoItemCount()}"
+}
+
+/**
+ * 二人乗り座席割当・降車の純粋ロジック（JUnit 5 単体テスト対象）。
+ */
+object VehicleSeatLogic {
+
+    fun assignSeat(driverId: UUID?, passengerId: UUID?, candidateId: UUID): SeatAssignmentResult = when {
+        driverId == candidateId -> SeatAssignmentResult.AlreadySeated(VehicleSeat.DRIVER)
+        passengerId == candidateId -> SeatAssignmentResult.AlreadySeated(VehicleSeat.PASSENGER)
+        driverId == null -> SeatAssignmentResult.Assigned(VehicleSeat.DRIVER)
+        passengerId == null -> SeatAssignmentResult.Assigned(VehicleSeat.PASSENGER)
+        else -> SeatAssignmentResult.Full
+    }
+
+    fun mount(state: VehicleState, playerId: UUID): SeatAssignmentResult {
+        val result = assignSeat(state.driverId, state.passengerId, playerId)
+        if (result is SeatAssignmentResult.Assigned) {
+            when (result.seat) {
+                VehicleSeat.DRIVER -> {
+                    state.driverId = playerId
+                    state.mountGraceTicks = VehicleBalance.MOUNT_GRACE_TICKS
+                }
+                VehicleSeat.PASSENGER -> {
+                    state.passengerId = playerId
+                    state.passengerMountGraceTicks = VehicleBalance.MOUNT_GRACE_TICKS
+                }
+            }
+        }
+        return result
+    }
+
+    fun dismount(state: VehicleState, playerId: UUID): VehicleSeat? = when (playerId) {
+        state.driverId -> {
+            state.driverId = null
+            state.speed = 0.0
+            state.mountGraceTicks = 0
+            VehicleSeat.DRIVER
+        }
+        state.passengerId -> {
+            state.passengerId = null
+            state.passengerMountGraceTicks = 0
+            VehicleSeat.PASSENGER
+        }
+        else -> null
+    }
+}
+
+/**
+ * 薄い雪（Material.SNOW）のみの除雪走行ロジック（JUnit 5 単体テスト対象）。
+ */
+object SnowPlowLogic {
+    private val forwardOffsets = listOf(0.55, 1.10, 1.65)
+    private val lateralOffsets = listOf(-0.80, 0.0, 0.80)
+
+    /** Material.SNOW（雪の層・薄い雪）のみ true。SNOW_BLOCK 等は絶対に壊さない。 */
+    fun isPlowable(material: Material): Boolean = material == Material.SNOW
+
+    fun computeScanPositions(x: Double, y: Double, z: Double, yaw: Float): Set<BlockPos> {
+        val (fx, fz) = VehiclePhysicsLogic.forwardVectorXZ(yaw)
+        val rx = -fz
+        val rz = fx
+        val baseY = floor(y).toInt()
+        val positions = linkedSetOf<BlockPos>()
+        for (fwd in forwardOffsets) {
+            for (lat in lateralOffsets) {
+                val bx = floor(x + fx * fwd + rx * lat).toInt()
+                val bz = floor(z + fz * fwd + rz * lat).toInt()
+                positions.add(BlockPos(bx, baseY, bz))
+                positions.add(BlockPos(bx, baseY + 1, bz))
+            }
+        }
+        return positions
+    }
+
+    fun tryPlowBlock(block: Block, rollback: WorldBlockRollbackService): Boolean {
+        if (!isPlowable(block.type)) return false
+        rollback.recordBeforeChange(block)
+        block.setType(Material.AIR, false)
+        return true
     }
 }
 
@@ -315,159 +406,6 @@ object VehiclePhysicsLogic {
             } else {
                 entry.setValue(next)
             }
-        }
-    }
-}
-
-/**
- * 荷台倉庫（一括積載・全取り出し・上限管理・拠点直接納品）の純粋ロジック（JUnit 5 単体テスト対象）。
- */
-object VehicleCargoLogic {
-
-    private val loadableCustomItems: Set<ItemId> = setOf(
-        ItemId.FIREWOOD,
-        ItemId.SCRAP,
-        ItemId.SNOW_VEGETABLE,
-        ItemId.FRESH_MOCHI,
-        ItemId.ROASTED_MOCHI,
-        ItemId.REPAIR_KIT
-    )
-
-    private val loadableVanillaMaterials: Set<Material> = setOf(
-        Material.OAK_LOG,
-        Material.SPRUCE_LOG,
-        Material.DARK_OAK_LOG,
-        Material.BIRCH_LOG,
-        Material.OAK_PLANKS,
-        Material.SPRUCE_PLANKS,
-        Material.DARK_OAK_PLANKS,
-        Material.BIRCH_PLANKS,
-        Material.STICK,
-        Material.CARROT,
-        Material.POTATO,
-        Material.BROWN_MUSHROOM,
-        Material.RED_MUSHROOM,
-        Material.BEETROOT,
-        Material.SWEET_BERRIES,
-        Material.IRON_NUGGET,
-        Material.IRON_INGOT
-    )
-
-    fun isLoadableCustomItem(itemId: ItemId?): Boolean = itemId != null && itemId in loadableCustomItems
-
-    fun isLoadableVanillaMaterial(material: Material): Boolean = material in loadableVanillaMaterials
-
-    fun resolveCargoKey(
-        customItemId: ItemId?,
-        vanillaMaterial: Material,
-        isSpecialNonResource: Boolean = false
-    ): CargoEntryKey? {
-        if (isSpecialNonResource) return null
-        if (customItemId != null) {
-            return if (isLoadableCustomItem(customItemId)) CargoEntryKey.custom(customItemId) else null
-        }
-        return if (isLoadableVanillaMaterial(vanillaMaterial)) CargoEntryKey.vanilla(vanillaMaterial) else null
-    }
-
-    /**
-     * 提供された資源リストを上限 [maxCapacity] まで順番に積載し、積載数と積み残しを返す。
-     */
-    fun loadIntoCargo(
-        cargo: MutableMap<CargoEntryKey, Int>,
-        offered: List<Pair<CargoEntryKey, Int>>,
-        maxCapacity: Int = VehicleBalance.MAX_CARGO_ITEMS
-    ): CargoLoadResult {
-        var remaining = (maxCapacity - cargo.values.sum()).coerceAtLeast(0)
-        var loaded = 0
-        val leftovers = mutableListOf<Pair<CargoEntryKey, Int>>()
-
-        for ((key, amount) in offered) {
-            if (amount <= 0) continue
-            if (remaining <= 0) {
-                leftovers.add(key to amount)
-                continue
-            }
-            val take = amount.coerceAtMost(remaining)
-            cargo[key] = (cargo[key] ?: 0) + take
-            loaded += take
-            remaining -= take
-            val left = amount - take
-            if (left > 0) {
-                leftovers.add(key to left)
-            }
-        }
-        return CargoLoadResult(loadedCount = loaded, remainingOffers = leftovers)
-    }
-
-    /**
-     * 荷台から最大 [maxItemsToWithdraw] 個を取り出し、取り出し分を返す（超過分は荷台に保持）。
-     */
-    fun withdrawFromCargo(
-        cargo: MutableMap<CargoEntryKey, Int>,
-        maxItemsToWithdraw: Int = Int.MAX_VALUE
-    ): Map<CargoEntryKey, Int> {
-        if (maxItemsToWithdraw <= 0 || cargo.isEmpty()) return emptyMap()
-        var budget = maxItemsToWithdraw
-        val withdrawn = linkedMapOf<CargoEntryKey, Int>()
-        val iter = cargo.entries.iterator()
-        while (iter.hasNext() && budget > 0) {
-            val entry = iter.next()
-            val avail = entry.value.coerceAtLeast(0)
-            if (avail <= 0) {
-                iter.remove()
-                continue
-            }
-            val take = avail.coerceAtMost(budget)
-            withdrawn[entry.key] = (withdrawn[entry.key] ?: 0) + take
-            budget -= take
-            val left = avail - take
-            if (left <= 0) {
-                iter.remove()
-            } else {
-                entry.setValue(left)
-            }
-        }
-        return withdrawn
-    }
-
-    /**
-     * 修復資材として換算可能な資源のみを荷台から抜き出し、総ポイントを返す。
-     * 雪中野菜・餅などの非修復資源は荷台に残す。
-     */
-    fun depositRepairMaterialsFromCargo(
-        cargo: MutableMap<CargoEntryKey, Int>
-    ): CargoDepositResult {
-        var depositedItems = 0
-        var totalPoints = 0
-        val iter = cargo.entries.iterator()
-        while (iter.hasNext()) {
-            val entry = iter.next()
-            val unitPts = entry.key.repairPoints()
-            if (unitPts <= 0) continue
-            val count = entry.value.coerceAtLeast(0)
-            depositedItems += count
-            totalPoints += count * unitPts
-            iter.remove()
-        }
-        return CargoDepositResult(depositedItemCount = depositedItems, gainedRepairPoints = totalPoints)
-    }
-
-    /**
-     * 拠点エリア内に駐車中か判定する（荷台からの直接納品可否に使用）。
-     */
-    fun isParkedInBaseArea(
-        speed: Double,
-        inExplicitBaseZone: Boolean?,
-        distanceToHearth: Double,
-        distanceToRepairDepot: Double
-    ): Boolean {
-        if (abs(speed) > VehicleBalance.PARKED_MAX_SPEED) return false
-        val nearAnchor = distanceToHearth <= VehicleBalance.BASE_PARKING_RADIUS ||
-            distanceToRepairDepot <= VehicleBalance.REPAIR_DEPOT_PARKING_RADIUS
-        return if (inExplicitBaseZone != null) {
-            inExplicitBaseZone || nearAnchor
-        } else {
-            nearAnchor
         }
     }
 }

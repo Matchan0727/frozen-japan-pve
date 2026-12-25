@@ -63,7 +63,6 @@ class DialogService(
                 "lobby" -> openLobby(actor)
                 "negotiate" -> openGateNegotiation(actor, debug = true)
                 "sos" -> openFrozenSos(actor)
-                "cargo" -> openCargoPreview(actor)
                 "clear" -> openResultPreview(actor, GamePhase.CLEAR)
                 "failed" -> openResultPreview(actor, GamePhase.FAILED)
             }
@@ -262,15 +261,5 @@ class DialogService(
 
     fun openFrozenSos(player: Player) {
         FrozenSosDialog.show(hub, player, temperatureProvider(), ::openFrozenSos)
-    }
-
-    fun openCargoPreview(player: Player) = showCargo(player, null, 0)
-
-    fun openVehicleCargo(player: Player, vehicleId: String) = showCargo(player, vehicleId, 0)
-
-    private fun showCargo(player: Player, vehicleId: String?, page: Int) {
-        VehicleCargoDialog.show(hub, player, vehicleId, page, snowVehicleProvider(), temperatureProvider()) { actor, next ->
-            showCargo(actor, vehicleId, next)
-        }
     }
 }

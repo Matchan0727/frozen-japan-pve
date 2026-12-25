@@ -169,8 +169,8 @@ class EnemyOverhaulLogicTest {
         val blocks = mutableMapOf(key to Material.OAK_PLANKS)
         val storage = object : BlockStorage {
             override fun loaded(id: UUID) = true
-            override fun restore(target: WorldBlock, snapshot: BlockSnapshot) {
-                blocks[target] = Material.matchMaterial(snapshot.data) ?: Material.AIR
+            override fun restore(key: WorldBlock, snapshot: BlockSnapshot) {
+                blocks[key] = Material.matchMaterial(snapshot.data) ?: Material.AIR
             }
             override fun save(id: UUID) = Unit
         }
@@ -326,6 +326,64 @@ class EnemyOverhaulLogicTest {
         assertTrue(s1.waveIntervalTicks <= 100L && s1.maxConcurrentBandits >= 5)
         assertTrue(s2.waveIntervalTicks <= 200L && s2.maxConcurrentBandits >= 8)
         assertTrue(s3.waveIntervalTicks <= 160L && s3.maxConcurrentBandits >= 8)
+    }
+
+    @Test
+    fun `dependent surface covers and hanging decorations are identified without registry access`() {
+        for (mat in listOf(
+            Material.SNOW,
+            Material.WHITE_CARPET,
+            Material.MOSS_CARPET,
+            Material.SHORT_GRASS,
+            Material.TORCH,
+            Material.RAIL,
+            Material.OAK_PRESSURE_PLATE,
+            Material.OAK_SIGN
+        )) {
+            assertTrue(EnemyBlockBreakRules.isDependentSurfaceCover(mat), "$mat should be dependent surface cover")
+        }
+        for (mat in listOf(Material.GRASS_BLOCK, Material.STONE_BRICKS, Material.SNOW_BLOCK, Material.OAK_WALL_SIGN)) {
+            assertFalse(EnemyBlockBreakRules.isDependentSurfaceCover(mat), "$mat should not be dependent surface cover")
+        }
+        assertTrue(EnemyBlockBreakRules.isHangingUnderCover(Material.POINTED_DRIPSTONE))
+        assertTrue(EnemyBlockBreakRules.isHangingUnderCover(Material.LANTERN, isHangingLantern = true))
+        assertFalse(EnemyBlockBreakRules.isHangingUnderCover(Material.LANTERN, isHangingLantern = false))
+    }
+
+    @Test
+    fun `climbable natural steps are protected while tall walls and fences return zero`() {
+        // 積雪付きの1段自然段差
+        val oneStep = listOf(Material.GRASS_BLOCK, Material.SNOW, Material.AIR, Material.AIR, Material.AIR)
+        val oneStepPass = listOf(false, true, true, true, true)
+        assertEquals(1, SnowOniMovementLogic.computeClimbableStepRise(oneStep, oneStepPass))
+
+        // 積雪付きの2段自然段差
+        val twoStep = listOf(Material.DIRT, Material.GRASS_BLOCK, Material.SNOW, Material.AIR, Material.AIR, Material.AIR)
+        val twoStepPass = listOf(false, false, true, true, true, true)
+        assertEquals(2, SnowOniMovementLogic.computeClimbableStepRise(twoStep, twoStepPass))
+
+        // 3段以上の壁 -> 登れない（ジャンプまたは粉砕対象）
+        val threeWall = listOf(Material.STONE, Material.STONE, Material.STONE, Material.AIR, Material.AIR, Material.AIR)
+        val threeWallPass = listOf(false, false, false, true, true, true)
+        assertEquals(0, SnowOniMovementLogic.computeClimbableStepRise(threeWall, threeWallPass))
+
+        // 1段でもフェンス等の構造バリケード -> 自然段差として保護しない
+        val fence = listOf(Material.SPRUCE_FENCE, Material.AIR, Material.AIR, Material.AIR, Material.AIR)
+        val fencePass = listOf(false, true, true, true, true)
+        assertEquals(0, SnowOniMovementLogic.computeClimbableStepRise(fence, fencePass))
+    }
+
+    @Test
+    fun `big jump trajectory computes finite arc for height differences and guards invalid inputs`() {
+        val low = SnowOniMovementLogic.computeBigJumpTrajectory(dx = 10.0, dy = 0.0, dz = 0.0, obstacleRise = 2)
+        val high = SnowOniMovementLogic.computeBigJumpTrajectory(dx = 10.0, dy = 5.0, dz = 0.0, obstacleRise = 5)
+        assertTrue(low != null && high != null)
+        assertTrue(low!!.launchVy.isFinite() && high!!.launchVy.isFinite())
+        assertTrue(high!!.launchVy > low.launchVy)
+        assertEquals(1.0, low.dirX, 1.0e-6)
+        assertEquals(0.0, low.dirZ, 1.0e-6)
+        assertTrue(SnowOniMovementLogic.computeBigJumpTrajectory(0.0, 2.0, 0.0, obstacleRise = 2) == null)
+        assertTrue(SnowOniMovementLogic.computeBigJumpTrajectory(Double.NaN, 0.0, 1.0, obstacleRise = 2) == null)
     }
 
     private data class MobProxyState<T>(

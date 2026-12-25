@@ -28,6 +28,8 @@ import org.bukkit.block.BlockFace
 import org.bukkit.block.data.Bisected
 import org.bukkit.block.data.type.Bed
 import org.bukkit.block.data.type.Door
+import org.bukkit.block.data.type.Lantern
+import jp.contest.winter.combat.EnemyBlockBreakRules
 import org.bukkit.entity.Display
 import org.bukkit.entity.Interaction
 import org.bukkit.entity.TextDisplay
@@ -303,6 +305,7 @@ class BaseDefenseServiceImpl(
         val particleData = runCatching { Bukkit.createBlockData(originalDataString) }.getOrElse { block.blockData }
         rollback.recordBeforeChange(block)
         block.setType(Material.AIR, false)
+        clearDependentAttachments(world, pos, trackInRepairQueue = true, silentEffect = false)
         val center = pos.toLocation(world).add(0.5, 0.5, 0.5)
         world.spawnParticle(Particle.BLOCK, center, 14, 0.25, 0.25, 0.25, 0.05, particleData)
         world.playSound(center, Sound.BLOCK_WOOD_BREAK, 1.0f, 0.9f)
@@ -373,6 +376,7 @@ class BaseDefenseServiceImpl(
 
         rollback.recordBeforeChange(block)
         block.setType(Material.AIR, false)
+        clearDependentAttachments(world, pos, trackInRepairQueue = trackInRepairQueue, silentEffect = silentEffect)
 
         if (!silentEffect) {
             val center = pos.toLocation(world).add(0.5, 0.5, 0.5)
@@ -389,6 +393,58 @@ class BaseDefenseServiceImpl(
             updateRepairDepotDisplayIfDirty()
         }
         return true
+    }
+
+    /**
+     * 本体ブロック破壊時に直上（積雪レイヤー・草花・カーペット等）や直下（吊りランタン・つらら等）が
+     * 宙に浮いたまま残らないよう、`rollback.recordBeforeChange` で記録してから同時に `AIR` 化する。
+     */
+    private fun clearDependentAttachments(
+        world: World,
+        pos: BlockPos,
+        trackInRepairQueue: Boolean,
+        silentEffect: Boolean
+    ) {
+        val region = hearthRegion
+        for (cy in (pos.y + 1)..(pos.y + 3)) {
+            if (cy >= world.maxHeight) break
+            if (region.containsBlock(pos.x, cy, pos.z)) break
+            val above = world.getBlockAt(pos.x, cy, pos.z)
+            if (!EnemyBlockBreakRules.isDependentSurfaceCover(above.type)) break
+            val isSnow = above.type == Material.SNOW
+            val abovePos = BlockPos(pos.x, cy, pos.z)
+            if (trackInRepairQueue) {
+                if (!repairQueue.isRegistered(abovePos)) {
+                    repairQueue.register(abovePos, above.blockData.asString)
+                }
+                repairQueue.breakBlock(abovePos)
+            }
+            rollback.recordBeforeChange(above)
+            above.setType(Material.AIR, false)
+            if (!silentEffect || isSnow) {
+                val fx = abovePos.toLocation(world).add(0.5, 0.25, 0.5)
+                if (isSnow) {
+                    world.spawnParticle(Particle.SNOWFLAKE, fx, 4, 0.25, 0.12, 0.25, 0.03)
+                }
+            }
+        }
+
+        val belowY = pos.y - 1
+        if (belowY >= world.minHeight && !region.containsBlock(pos.x, belowY, pos.z)) {
+            val below = world.getBlockAt(pos.x, belowY, pos.z)
+            val isHangingLantern = (below.blockData as? Lantern)?.isHanging == true
+            if (EnemyBlockBreakRules.isHangingUnderCover(below.type, isHangingLantern)) {
+                val belowPos = BlockPos(pos.x, belowY, pos.z)
+                if (trackInRepairQueue) {
+                    if (!repairQueue.isRegistered(belowPos)) {
+                        repairQueue.register(belowPos, below.blockData.asString)
+                    }
+                    repairQueue.breakBlock(belowPos)
+                }
+                rollback.recordBeforeChange(below)
+                below.setType(Material.AIR, false)
+            }
+        }
     }
 
     override fun markBlockBroken(pos: BlockPos): Boolean = breakBlock(pos)
@@ -411,6 +467,7 @@ class BaseDefenseServiceImpl(
             if (!block.type.isAir) {
                 rollback.beforeReplace(block)
                 block.setType(Material.AIR, false)
+                clearDependentAttachments(targetWorld, pos, trackInRepairQueue = false, silentEffect = true)
             }
         }
     }

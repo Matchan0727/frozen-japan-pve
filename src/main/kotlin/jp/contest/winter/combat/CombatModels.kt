@@ -105,9 +105,20 @@ object CombatBalance {
     const val SNOW_ONI_SUMMON_INITIAL_COOLDOWN_TICKS: Long = 100L
     const val SNOW_ONI_SUMMON_COOLDOWN_TICKS: Long = 150L
     const val SNOW_ONI_CRUSH_INTERVAL_TICKS: Long = 2L
-    const val SNOW_ONI_CRUSH_FORWARD_REACH: Double = 1.85
-    const val SNOW_ONI_CRUSH_WIDTH_MARGIN: Double = 0.95
+    const val SNOW_ONI_CRUSH_FORWARD_REACH: Double = 0.95
+    const val SNOW_ONI_CRUSH_WIDTH_MARGIN: Double = 0.65
     const val SNOW_ONI_CRUSH_MAX_BLOCKS_PER_STEP: Int = 28
+    const val SNOW_ONI_CRUSH_STALL_TICKS: Long = 10L
+    const val SNOW_ONI_MAX_STEP_CLIMB_BLOCKS: Int = 2
+    const val SNOW_ONI_JUMP_INITIAL_COOLDOWN_TICKS: Long = 30L
+    const val SNOW_ONI_JUMP_COOLDOWN_TICKS: Long = 80L
+    const val SNOW_ONI_ASSAULT_JUMP_COOLDOWN_TICKS: Long = 150L
+    const val SNOW_ONI_JUMP_WINDUP_TICKS: Long = 8L
+    const val SNOW_ONI_JUMP_MAX_HEIGHT_BLOCKS: Int = 6
+    const val SNOW_ONI_JUMP_MIN_TARGET_DISTANCE: Double = 5.5
+    const val SNOW_ONI_JUMP_MAX_TARGET_DISTANCE: Double = 28.0
+    const val SNOW_ONI_JUMP_LAND_DAMAGE: Double = 11.0
+    const val SNOW_ONI_JUMP_LAND_RADIUS: Double = 5.5
 
     // ---- 開口予備動作・餅詰まりクリティカル・大技キャンセル ----
     const val BANDIT_MOUTH_OPEN_INITIAL_MIN_TICKS: Long = 260L
@@ -187,7 +198,17 @@ data class CombatTuning(
     val snowOniCrushIntervalTicks: Long = CombatBalance.SNOW_ONI_CRUSH_INTERVAL_TICKS,
     val snowOniCrushForwardReach: Double = CombatBalance.SNOW_ONI_CRUSH_FORWARD_REACH,
     val snowOniCrushWidthMargin: Double = CombatBalance.SNOW_ONI_CRUSH_WIDTH_MARGIN,
-    val snowOniCrushMaxBlocksPerStep: Int = CombatBalance.SNOW_ONI_CRUSH_MAX_BLOCKS_PER_STEP
+    val snowOniCrushMaxBlocksPerStep: Int = CombatBalance.SNOW_ONI_CRUSH_MAX_BLOCKS_PER_STEP,
+    val snowOniCrushStallTicks: Long = CombatBalance.SNOW_ONI_CRUSH_STALL_TICKS,
+    val snowOniMaxStepClimbBlocks: Int = CombatBalance.SNOW_ONI_MAX_STEP_CLIMB_BLOCKS,
+    val snowOniJumpCooldownTicks: Long = CombatBalance.SNOW_ONI_JUMP_COOLDOWN_TICKS,
+    val snowOniAssaultJumpCooldownTicks: Long = CombatBalance.SNOW_ONI_ASSAULT_JUMP_COOLDOWN_TICKS,
+    val snowOniJumpWindupTicks: Long = CombatBalance.SNOW_ONI_JUMP_WINDUP_TICKS,
+    val snowOniJumpMaxHeightBlocks: Int = CombatBalance.SNOW_ONI_JUMP_MAX_HEIGHT_BLOCKS,
+    val snowOniJumpMinTargetDistance: Double = CombatBalance.SNOW_ONI_JUMP_MIN_TARGET_DISTANCE,
+    val snowOniJumpMaxTargetDistance: Double = CombatBalance.SNOW_ONI_JUMP_MAX_TARGET_DISTANCE,
+    val snowOniJumpLandDamage: Double = CombatBalance.SNOW_ONI_JUMP_LAND_DAMAGE,
+    val snowOniJumpLandRadius: Double = CombatBalance.SNOW_ONI_JUMP_LAND_RADIUS
 ) {
     companion object {
         const val RESOURCE_PATH = "config/combat.yml"
@@ -301,7 +322,26 @@ data class CombatTuning(
                 snowOniCrushWidthMargin = (s?.getDouble("crush-width-margin", d.snowOniCrushWidthMargin)
                     ?: d.snowOniCrushWidthMargin).coerceAtLeast(0.0),
                 snowOniCrushMaxBlocksPerStep = (s?.getInt("crush-max-blocks-per-step", d.snowOniCrushMaxBlocksPerStep)
-                    ?: d.snowOniCrushMaxBlocksPerStep).coerceAtLeast(1)
+                    ?: d.snowOniCrushMaxBlocksPerStep).coerceAtLeast(1),
+                snowOniCrushStallTicks = (s?.getLong("crush-stall-ticks", d.snowOniCrushStallTicks)
+                    ?: d.snowOniCrushStallTicks).coerceAtLeast(2L),
+                snowOniMaxStepClimbBlocks = (s?.getInt("max-step-climb-blocks", d.snowOniMaxStepClimbBlocks)
+                    ?: d.snowOniMaxStepClimbBlocks).coerceIn(0, 3),
+                snowOniJumpCooldownTicks = (s?.getLong("jump-cooldown-ticks", d.snowOniJumpCooldownTicks)
+                    ?: d.snowOniJumpCooldownTicks).coerceAtLeast(20L),
+                snowOniAssaultJumpCooldownTicks = (s?.getLong("assault-jump-cooldown-ticks", d.snowOniAssaultJumpCooldownTicks)
+                    ?: d.snowOniAssaultJumpCooldownTicks).coerceAtLeast(40L),
+                snowOniJumpWindupTicks = (s?.getLong("jump-windup-ticks", d.snowOniJumpWindupTicks)
+                    ?: d.snowOniJumpWindupTicks).coerceAtLeast(2L),
+                snowOniJumpMaxHeightBlocks = (s?.getInt("jump-max-height-blocks", d.snowOniJumpMaxHeightBlocks)
+                    ?: d.snowOniJumpMaxHeightBlocks).coerceIn(2, 10),
+                snowOniJumpMinTargetDistance = (s?.getDouble("jump-min-target-distance", d.snowOniJumpMinTargetDistance)
+                    ?: d.snowOniJumpMinTargetDistance).coerceAtLeast(2.0),
+                snowOniJumpMaxTargetDistance = (s?.getDouble("jump-max-target-distance", d.snowOniJumpMaxTargetDistance)
+                    ?: d.snowOniJumpMaxTargetDistance).coerceAtLeast(8.0),
+                snowOniJumpLandDamage = s?.getDouble("jump-land-damage", d.snowOniJumpLandDamage) ?: d.snowOniJumpLandDamage,
+                snowOniJumpLandRadius = (s?.getDouble("jump-land-radius", d.snowOniJumpLandRadius)
+                    ?: d.snowOniJumpLandRadius).coerceAtLeast(1.5)
             )
         }
     }
@@ -354,6 +394,70 @@ object EnemyBlockBreakRules {
             val base = anchor.toBlockPos()
             pos.x == base.x && pos.z == base.z && pos.y in (base.y - 1)..base.y
         }
+
+    private val exactSurfaceCovers: Set<Material> = setOf(
+        Material.SNOW,
+        Material.MOSS_CARPET,
+        Material.SHORT_GRASS,
+        Material.TALL_GRASS,
+        Material.FERN,
+        Material.LARGE_FERN,
+        Material.DEAD_BUSH,
+        Material.PINK_PETALS,
+        Material.LEAF_LITTER,
+        Material.WILDFLOWERS,
+        Material.BUSH,
+        Material.FIREFLY_BUSH,
+        Material.SHORT_DRY_GRASS,
+        Material.TALL_DRY_GRASS,
+        Material.BROWN_MUSHROOM,
+        Material.RED_MUSHROOM,
+        Material.CRIMSON_FUNGUS,
+        Material.WARPED_FUNGUS,
+        Material.CRIMSON_ROOTS,
+        Material.WARPED_ROOTS,
+        Material.NETHER_SPROUTS,
+        Material.TORCH,
+        Material.SOUL_TORCH,
+        Material.REDSTONE_TORCH,
+        Material.REDSTONE_WIRE,
+        Material.REPEATER,
+        Material.COMPARATOR,
+        Material.LEVER,
+        Material.FLOWER_POT,
+        Material.SWEET_BERRY_BUSH,
+        Material.RAIL,
+        Material.POWERED_RAIL,
+        Material.DETECTOR_RAIL,
+        Material.ACTIVATOR_RAIL
+    )
+
+    /**
+     * 下のブロックが空気になると本来崩落・脱落する接地依存ブロック（積雪・カーペット・草花・松明・レール等）。
+     * `RegistryAccess` 非依存の Enum / 名前判定のみで実装する。
+     */
+    fun isDependentSurfaceCover(material: Material): Boolean {
+        if (material in exactSurfaceCovers) return true
+        val n = material.name
+        if (n.endsWith("_CARPET")) return true
+        if (n.endsWith("_PRESSURE_PLATE")) return true
+        if (n.endsWith("_SAPLING")) return true
+        if (n.endsWith("_TULIP") || n.endsWith("_ORCHID") || n.endsWith("_DAISY")) return true
+        if (n.endsWith("_CANDLE")) return true
+        if (n.startsWith("POTTED_")) return true
+        if (n.endsWith("_SIGN") && !n.contains("_WALL_") && !n.contains("_HANGING_")) return true
+        if (n.endsWith("_BANNER") && !n.contains("_WALL_")) return true
+        return false
+    }
+
+    /**
+     * 上のブロックが空気になると浮遊する垂れ下がり装飾（つらら・吊り看板・吊りランタン等）。
+     */
+    fun isHangingUnderCover(material: Material, isHangingLantern: Boolean = false): Boolean {
+        if (material == Material.POINTED_DRIPSTONE || material == Material.VINE) return true
+        if (material.name.endsWith("_HANGING_SIGN")) return true
+        return isHangingLantern && (material == Material.LANTERN || material == Material.SOUL_LANTERN)
+    }
 
     fun canEnemyBreakBlock(
         enemyType: EnemyType,
@@ -540,6 +644,95 @@ class ZundaZoneTracker(
 }
 
 /**
+ * 雪鬼の大ジャンプ軌道計算結果（純粋ロジック）。
+ */
+data class BigJumpTrajectory(
+    val dirX: Double,
+    val dirZ: Double,
+    val horizontalSpeed: Double,
+    val launchVy: Double
+)
+
+/**
+ * 雪鬼の段差乗り越え判定・構造バリケード判定・大ジャンプ軌道計算（純粋ロジック）。
+ */
+object SnowOniMovementLogic {
+
+    /**
+     * 自然地形の段差ではなく「壊すべき構造バリケード（柵・扉・ガラス等）」かどうかを判定する。
+     */
+    fun isStructuralBarrierMaterial(material: Material): Boolean {
+        if (material == Material.IRON_BARS || material == Material.COBWEB) return true
+        val n = material.name
+        return n.endsWith("_FENCE") ||
+            n.endsWith("_FENCE_GATE") ||
+            n.endsWith("_DOOR") ||
+            n.endsWith("_TRAPDOOR") ||
+            n.endsWith("_WALL") ||
+            n.contains("GLASS") ||
+            n.endsWith("_PANE")
+    }
+
+    /**
+     * 前方1カラム（`columnMaterials[dy]` = `feetY + dy`）を見て、雪鬼が破壊せず歩いて登れる段差高さ（`1..maxStepBlocks`）を返す。
+     * 登れない壁・バリケード・すでに通過可能な平坦地は `0` を返す。
+     */
+    fun computeClimbableStepRise(
+        columnMaterials: List<Material>,
+        columnPassable: List<Boolean>,
+        maxStepBlocks: Int = CombatBalance.SNOW_ONI_MAX_STEP_CLIMB_BLOCKS,
+        requiredHeadroom: Int = 3
+    ): Int {
+        val count = minOf(columnMaterials.size, columnPassable.size)
+        if (count == 0 || maxStepBlocks <= 0) return 0
+
+        fun isClear(dy: Int): Boolean {
+            if (dy < 0 || dy >= count) return false
+            val mat = columnMaterials[dy]
+            return columnPassable[dy] ||
+                EnemyBlockBreakRules.isDependentSurfaceCover(mat) ||
+                mat == Material.AIR || mat == Material.CAVE_AIR || mat == Material.VOID_AIR
+        }
+
+        // 足元(dy=0)がすでに通れるなら段差ではない
+        if (isClear(0)) return 0
+
+        for (rise in 1..maxStepBlocks) {
+            if (rise >= count) break
+            // 途中に柵・扉などの構造バリケードが含まれる場合は自然段差として保護しない
+            if ((0 until rise).any { isStructuralBarrierMaterial(columnMaterials[it]) }) {
+                return 0
+            }
+            val hasHeadroom = (rise until minOf(count, rise + requiredHeadroom)).all(::isClear)
+            if (hasHeadroom) return rise
+        }
+        return 0
+    }
+
+    /**
+     * 目標座標・障害物高さから雪鬼の大ジャンプ軌道（方向・水平速度・上昇初速）を算出する。
+     */
+    fun computeBigJumpTrajectory(
+        dx: Double,
+        dy: Double,
+        dz: Double,
+        obstacleRise: Int,
+        maxLeapDist: Double = 14.0
+    ): BigJumpTrajectory? {
+        if (!dx.isFinite() || !dy.isFinite() || !dz.isFinite()) return null
+        val horizDist = sqrt(dx * dx + dz * dz)
+        if (!horizDist.isFinite() || horizDist < 0.25) return null
+        val dirX = dx / horizDist
+        val dirZ = dz / horizDist
+        val leapDist = horizDist.coerceIn(3.5, maxLeapDist.coerceAtLeast(3.5))
+        val desiredPeak = maxOf(dy, obstacleRise.toDouble()).coerceIn(1.5, 6.5) + 1.4
+        val launchVy = (0.42 + sqrt(2.0 * 0.085 * desiredPeak) * 0.72).coerceIn(0.92, 1.42)
+        val horizSpeed = (leapDist / 18.0).coerceIn(0.34, 0.58)
+        return BigJumpTrajectory(dirX, dirZ, horizSpeed, launchVy)
+    }
+}
+
+/**
  * 敵のアクション状態。
  */
 enum class EnemyActionState {
@@ -549,7 +742,8 @@ enum class EnemyActionState {
     BLOWN_AWAY,
     RECOVERING,
     MOUTH_OPEN,
-    MOUTH_STUFFED_STUN
+    MOUTH_STUFFED_STUN,
+    JUMPING
 }
 
 /**

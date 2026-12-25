@@ -23,6 +23,7 @@ import jp.contest.winter.world.MapStageServiceImpl
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
 import org.bukkit.Color
+import org.bukkit.GameMode
 import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.NamespacedKey
@@ -238,10 +239,22 @@ class TemperatureServiceImpl(
         return raw
     }
 
-    override fun getBodyTemperature(playerId: UUID): Double =
-        bodyTemperatures[playerId] ?: 100.0
+    private fun isCreativePlayer(playerId: UUID): Boolean =
+        Bukkit.getPlayer(playerId)?.gameMode == GameMode.CREATIVE
+
+    override fun getBodyTemperature(playerId: UUID): Double {
+        if (isCreativePlayer(playerId)) return 100.0
+        return bodyTemperatures[playerId] ?: 100.0
+    }
 
     override fun setBodyTemperature(playerId: UUID, value: Double) {
+        if (isCreativePlayer(playerId)) {
+            bodyTemperatures[playerId] = 100.0
+            lastBodyTempDeltas[playerId] = 0.0
+            warningToastSent.remove(playerId)
+            Bukkit.getPlayer(playerId)?.let { it.freezeTicks = 0 }
+            return
+        }
         val clamped = value.coerceIn(0.0, 100.0)
         val previous = bodyTemperatures[playerId] ?: 100.0
         bodyTemperatures[playerId] = clamped
@@ -381,6 +394,7 @@ class TemperatureServiceImpl(
         frozenStates[playerId]?.thawProgress?.coerceIn(0.0, 100.0) ?: 100.0
 
     override fun freezePlayer(player: Player) {
+        if (player.gameMode == GameMode.CREATIVE) return
         if (isFrozen(player.uniqueId)) return
 
         val state = FrozenState()
@@ -548,6 +562,19 @@ class TemperatureServiceImpl(
 
         for (player in Bukkit.getOnlinePlayers()) {
             val id = player.uniqueId
+
+            if (player.gameMode == GameMode.CREATIVE) {
+                if (id in frozenStates) {
+                    contributeThaw(id, 100.0, ThawSource.ADMIN_FORCE, null)
+                }
+                bodyTemperatures[id] = 100.0
+                lastBodyTempDeltas[id] = 0.0
+                warningToastSent.remove(id)
+                if (player.freezeTicks > 0) {
+                    player.freezeTicks = 0
+                }
+                continue
+            }
 
             // 1. 耐寒バフ・御神火の加護経過
             warmthBuffs[id]?.let { buff ->

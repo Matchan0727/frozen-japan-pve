@@ -58,6 +58,7 @@ import org.bukkit.event.entity.EntityCombustByBlockEvent
 import org.bukkit.event.entity.EntityCombustByEntityEvent
 import org.bukkit.event.entity.EntityCombustEvent
 import org.bukkit.event.entity.EntityDamageByEntityEvent
+import org.bukkit.event.entity.EntityDamageEvent
 import org.bukkit.event.entity.EntityDeathEvent
 import org.bukkit.event.entity.EntityTargetLivingEntityEvent
 import org.bukkit.event.entity.ProjectileHitEvent
@@ -123,7 +124,18 @@ class CombatServiceImpl(
         var quickThrowTargetLoc: Location? = null,
         var nextCrushSoundTick: Long = 0L,
         var nextHurtSoundTick: Long = 0L,
-        var nextFootstepSoundTick: Long = 0L
+        var nextFootstepSoundTick: Long = 0L,
+        var jumpCooldownTicks: Long = CombatBalance.SNOW_ONI_JUMP_INITIAL_COOLDOWN_TICKS,
+        var assaultJumpCooldownTicks: Long = CombatBalance.SNOW_ONI_ASSAULT_JUMP_COOLDOWN_TICKS,
+        var jumpPhaseTicks: Long = 0L,
+        var jumpWindupRemainingTicks: Long = 0L,
+        var jumpDirX: Double = 0.0,
+        var jumpDirZ: Double = 0.0,
+        var jumpHorizSpeed: Double = 0.0,
+        var jumpLaunchVy: Double = 0.0,
+        var stallTicks: Long = 0L,
+        var lastProgressX: Double = Double.NaN,
+        var lastProgressZ: Double = Double.NaN
     ) {
         val clock = EnemyActionClock(type == EnemyType.SNOW_ONI)
         val pursuit = EnemyPursuit()
@@ -1010,6 +1022,8 @@ class CombatServiceImpl(
                 state.mouthOpenCooldownTicks -= CombatBalance.AI_TICK_INTERVAL
                 state.boulderCooldownTicks -= CombatBalance.AI_TICK_INTERVAL
                 state.summonCooldownTicks -= CombatBalance.AI_TICK_INTERVAL
+                state.jumpCooldownTicks = (state.jumpCooldownTicks - CombatBalance.AI_TICK_INTERVAL).coerceAtLeast(0L)
+                state.assaultJumpCooldownTicks = (state.assaultJumpCooldownTicks - CombatBalance.AI_TICK_INTERVAL).coerceAtLeast(0L)
             }
             if (state.actionState != EnemyActionState.NORMAL &&
                 state.actionState != EnemyActionState.MOUTH_STUFFED_STUN && state.actionState != EnemyActionState.MOUTH_OPEN) continue
@@ -1672,6 +1686,22 @@ class CombatServiceImpl(
         mob.world.spawnParticle(Particle.CRIT, point, 4, 0.2, 0.2, 0.2, 0.05)
     }
 
+    private fun measureColumnStepRise(world: World, bx: Int, feetY: Int, bz: Int, maxHeight: Int): Int {
+        val sampleCount = (maxHeight + 3).coerceAtLeast(5)
+        val mats = ArrayList<Material>(sampleCount)
+        val passable = ArrayList<Boolean>(sampleCount)
+        for (dy in 0 until sampleCount) {
+            val block = world.getBlockAt(bx, feetY + dy, bz)
+            mats.add(block.type)
+            passable.add(block.isPassable)
+        }
+        return SnowOniMovementLogic.computeClimbableStepRise(
+            columnMaterials = mats,
+            columnPassable = passable,
+            maxStepBlocks = combatTuning.snowOniMaxStepClimbBlocks
+        )
+    }
+
     private fun crushSnowOniObstacles(mob: Mob, state: EnemyRuntimeState) {
         val world = mob.world
         val feetY = mob.location.blockY
@@ -1686,6 +1716,8 @@ class CombatServiceImpl(
         val maxFwd = mob.width * 0.5 + combatTuning.snowOniCrushForwardReach
         val minFwd = -mob.width * 0.45
         val maxHeight = kotlin.math.ceil(mob.height).toInt().coerceAtLeast(3)
+        val isJumping = state.actionState == EnemyActionState.JUMPING
+        val allowStalledWallCrush = state.stallTicks >= combatTuning.snowOniCrushStallTicks
 
         val candidates = linkedSetOf<BlockPos>()
         var fwd = minFwd
@@ -1694,9 +1726,25 @@ class CombatServiceImpl(
             while (lat <= halfWidth) {
                 val bx = kotlin.math.floor(mob.location.x + dir.x * fwd + latX * lat).toInt()
                 val bz = kotlin.math.floor(mob.location.z + dir.z * fwd + latZ * lat).toInt()
+                val stepRise = measureColumnStepRise(world, bx, feetY, bz, maxHeight)
                 for (dy in 0..maxHeight) {
                     val pos = BlockPos(bx, feetY + dy, bz)
-                    if (canEnemyBreakAt(world, EnemyType.SNOW_ONI, pos, feetY)) {
+                    val block = world.getBlockAt(pos.x, pos.y, pos.z)
+                    if (!canEnemyBreakAt(world, EnemyType.SNOW_ONI, pos, feetY)) continue
+
+                    // 1〜2ブロックの自然に歩いて登れる段差は絶対に破壊しない
+                    if (stepRise > 0 && dy < stepRise) continue
+
+                    val isStructural = SnowOniMovementLogic.isStructuralBarrierMaterial(block.type)
+                    val isOverhead = if (stepRise > 0) dy >= stepRise + 2 else dy >= 3
+                    val shouldBreak = when {
+                        isJumping -> dy >= 2 && (isOverhead || isStructural)
+                        isStructural -> fwd <= mob.width * 0.5 + 0.85
+                        isOverhead -> true
+                        allowStalledWallCrush -> stepRise == 0
+                        else -> false
+                    }
+                    if (shouldBreak) {
                         candidates.add(pos)
                     }
                 }
@@ -1733,6 +1781,150 @@ class CombatServiceImpl(
         }
     }
 
+    private fun tryStartSnowOniBigJump(mob: Mob, state: EnemyRuntimeState): Boolean {
+        if (state.actionState != EnemyActionState.NORMAL || !mob.isOnGround || isMovementRestricted(mob, state)) {
+            return false
+        }
+        val world = mob.world
+        val trackedPlayer = state.pursuit.target?.let(Bukkit::getPlayer)?.takeIf { eligibleDefender(it, mob) }
+        val targetLoc = trackedPlayer?.location
+            ?: hearthRegion.nearestOuterApproachPoint(mob.location.x, mob.location.y, mob.location.z, outwardOffset = 2.4).toLocation(world)
+        val dx = targetLoc.x - mob.location.x
+        val dy = targetLoc.y - mob.location.y
+        val dz = targetLoc.z - mob.location.z
+        val dist = sqrt(dx * dx + dz * dz)
+        if (dist < combatTuning.snowOniJumpMinTargetDistance) return false
+
+        // 頭上2ブロックが破壊不能天井なら跳躍しない
+        val ceilY = mob.location.blockY + kotlin.math.ceil(mob.height).toInt() + 1
+        if (EnemyBlockBreakRules.isUnbreakableMaterial(world.getBlockAt(mob.location.blockX, ceilY, mob.location.blockZ).type) &&
+            world.getBlockAt(mob.location.blockX, ceilY, mob.location.blockZ).type != Material.AIR) {
+            return false
+        }
+
+        val dirX = dx / dist
+        val dirZ = dz / dist
+        val feetY = mob.location.blockY
+        var detectedRise = 0
+        for (fwd in listOf(1.6, 2.6, 3.6, 4.4)) {
+            val bx = kotlin.math.floor(mob.location.x + dirX * fwd).toInt()
+            val bz = kotlin.math.floor(mob.location.z + dirZ * fwd).toInt()
+            val rise = measureColumnStepRise(world, bx, feetY, bz, combatTuning.snowOniJumpMaxHeightBlocks + 2)
+            if (rise > detectedRise) detectedRise = rise
+        }
+
+        val canTerrainJump = state.jumpCooldownTicks <= 0L && (
+            detectedRise in 2..combatTuning.snowOniJumpMaxHeightBlocks ||
+                dy >= 2.0 ||
+                state.stallTicks >= 8L
+            )
+        val canAssaultJump = state.assaultJumpCooldownTicks <= 0L &&
+            dist in 11.0..combatTuning.snowOniJumpMaxTargetDistance
+
+        if (!canTerrainJump && !canAssaultJump) return false
+
+        val obstacleRise = if (canTerrainJump) maxOf(detectedRise, if (state.stallTicks >= 8L) 3 else 2) else 2
+        val trajectory = SnowOniMovementLogic.computeBigJumpTrajectory(dx, dy, dz, obstacleRise) ?: return false
+
+        holdEnemy(mob, state)
+        state.pendingStrike = null
+        state.quickThrowFireTick = null
+        state.quickThrowTargetLoc = null
+        state.actionState = EnemyActionState.JUMPING
+        state.jumpWindupRemainingTicks = combatTuning.snowOniJumpWindupTicks
+        state.jumpPhaseTicks = 0L
+        state.jumpDirX = trajectory.dirX
+        state.jumpDirZ = trajectory.dirZ
+        state.jumpHorizSpeed = trajectory.horizontalSpeed
+        state.jumpLaunchVy = trajectory.launchVy
+        state.stallTicks = 0L
+        if (canTerrainJump) {
+            state.jumpCooldownTicks = combatTuning.snowOniJumpCooldownTicks
+        }
+        if (canAssaultJump) {
+            state.assaultJumpCooldownTicks = combatTuning.snowOniAssaultJumpCooldownTicks
+        }
+
+        faceLocation(mob, targetLoc)
+        playEnemyStateAnim(mob, state, "jump_start", loop = null, forceRestart = true, protectTicks = combatTuning.snowOniJumpWindupTicks + 4L, speed = 1.6f)
+        world.playSound(mob.location, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 1.0f, 0.45f)
+        world.spawnParticle(Particle.CLOUD, mob.location, 18, 1.4, 0.25, 1.4, 0.08)
+        world.spawnParticle(Particle.SNOWFLAKE, mob.location, 16, 1.5, 0.35, 1.5, 0.06)
+        return true
+    }
+
+    private fun tickSnowOniJump(mob: Mob, state: EnemyRuntimeState) {
+        val world = mob.world
+        mob.fallDistance = 0f
+
+        if (state.jumpWindupRemainingTicks > 0L) {
+            state.jumpWindupRemainingTicks = (state.jumpWindupRemainingTicks - 2L).coerceAtLeast(0L)
+            mob.velocity = Vector(0.0, mob.velocity.y.coerceAtMost(0.0), 0.0)
+            if (state.jumpWindupRemainingTicks == 0L) {
+                mob.velocity = Vector(
+                    state.jumpDirX * state.jumpHorizSpeed,
+                    state.jumpLaunchVy,
+                    state.jumpDirZ * state.jumpHorizSpeed
+                )
+                playEnemyStateAnim(mob, state, "jump_air", loop = null, forceRestart = true, protectTicks = 24L, speed = 1.15f)
+                world.playSound(mob.location, Sound.ENTITY_BREEZE_WIND_BURST, 1.0f, 0.65f)
+                world.playSound(mob.location, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 1.0f, 0.60f)
+                world.spawnParticle(Particle.CLOUD, mob.location, 24, 1.6, 0.3, 1.6, 0.12)
+            }
+            return
+        }
+
+        state.jumpPhaseTicks += 2L
+        crushSnowOniObstacles(mob, state)
+
+        // 上昇〜頂点付近は壁側面接触で失速しないよう水平速度を維持（大囲炉裏直前まで）
+        val hearthDist = hearthRegion.distanceToSurface(mob.location)
+        if ((state.jumpPhaseTicks <= 16L || mob.velocity.y > -0.05) && hearthDist > 2.2) {
+            mob.velocity = Vector(
+                state.jumpDirX * state.jumpHorizSpeed,
+                mob.velocity.y,
+                state.jumpDirZ * state.jumpHorizSpeed
+            )
+        }
+
+        val landed = (state.jumpPhaseTicks >= 6L && mob.isOnGround) || state.jumpPhaseTicks >= 40L
+        if (!landed) return
+
+        // 着地衝撃波
+        mob.fallDistance = 0f
+        state.actionState = EnemyActionState.NORMAL
+        state.jumpPhaseTicks = 0L
+        state.oneShotAnimTicks = 0L
+        state.nextAttackReadyTick = combatTick + combatTuning.snowOniMeleeCooldownTicks
+        state.navigation.replan()
+
+        playEnemyStateAnim(mob, state, "jump_land", loop = null, forceRestart = true, protectTicks = 16L, speed = 1.6f)
+        val center = mob.location
+        world.playSound(center, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 1.0f, 0.40f)
+        world.playSound(center, Sound.BLOCK_DEEPSLATE_BREAK, 1.0f, 0.50f)
+        world.spawnParticle(Particle.CLOUD, center, 40, 2.8, 0.25, 2.8, 0.15)
+        world.spawnParticle(Particle.SNOWFLAKE, center, 36, 2.6, 0.55, 2.6, 0.12)
+
+        val groundMat = world.getBlockAt(center.blockX, center.blockY - 1, center.blockZ)
+        if (!groundMat.type.isAir) {
+            world.spawnParticle(Particle.BLOCK, center, 24, 2.0, 0.3, 2.0, 0.15, groundMat.blockData)
+        }
+
+        kotatsuTrapService?.checkAndSmashBySnowOni(mob)
+        val radius = combatTuning.snowOniJumpLandRadius
+        val radiusSq = radius * radius
+        for (player in world.players) {
+            if (!eligibleDefender(player, mob)) continue
+            if (player.location.distanceSquared(center) > radiusSq) continue
+            val prev = player.health + player.absorptionAmount
+            damageFromEnemy(player, combatTuning.snowOniJumpLandDamage, mob)
+            if (player.health + player.absorptionAmount < prev && !player.isDead) {
+                val push = EnemyNavigation.forward(center, player.location) ?: Vector(state.jumpDirX, 0.0, state.jumpDirZ)
+                player.velocity = push.multiply(0.55).setY(0.38)
+            }
+        }
+    }
+
     internal fun tickEnemyActions() {
         val activeGame = sessionService.phase == GamePhase.ACTIVE
         for ((id, state) in enemyRuntimeStates.toList()) {
@@ -1743,6 +1935,8 @@ class CombatServiceImpl(
                 state.pendingImpulse = null
                 state.quickThrowFireTick = null
                 state.quickThrowTargetLoc = null
+                state.jumpWindupRemainingTicks = 0L
+                state.jumpPhaseTicks = 0L
                 state.actionState = EnemyActionState.NORMAL
                 continue
             }
@@ -1758,23 +1952,46 @@ class CombatServiceImpl(
                 }
             }
 
-            // 雪鬼の超高速障害物粉砕＆障害物無視直進アシスト（共有2tickフック内）
+            // 雪鬼の大ジャンプ進行
+            if (state.type == EnemyType.SNOW_ONI && state.actionState == EnemyActionState.JUMPING) {
+                tickSnowOniJump(mob, state)
+                continue
+            }
+
+            // 雪鬼の段差登り優先・賢い障害物粉砕＆大ジャンプ発動（共有2tickフック内）
             if (activeGame && state.type == EnemyType.SNOW_ONI &&
                 (state.actionState == EnemyActionState.NORMAL || state.actionState == EnemyActionState.ATTACKING)) {
+                val here = mob.location
+                if (state.actionState == EnemyActionState.NORMAL && !isMovementRestricted(mob, state)) {
+                    if (!state.lastProgressX.isNaN()) {
+                        val moveSq = (here.x - state.lastProgressX) * (here.x - state.lastProgressX) +
+                            (here.z - state.lastProgressZ) * (here.z - state.lastProgressZ)
+                        state.stallTicks = if (moveSq < 0.04) (state.stallTicks + 2L).coerceAtMost(80L) else 0L
+                    }
+                    state.lastProgressX = here.x
+                    state.lastProgressZ = here.z
+                } else {
+                    state.stallTicks = 0L
+                }
+
+                if (tryStartSnowOniBigJump(mob, state)) {
+                    continue
+                }
                 crushSnowOniObstacles(mob, state)
+
                 if (state.actionState == EnemyActionState.NORMAL && !isMovementRestricted(mob, state)) {
                     val v = mob.velocity
                     val horizSq = v.x * v.x + v.z * v.z
                     val targetLoc = state.pursuit.target?.let(Bukkit::getPlayer)?.takeIf { eligibleDefender(it, mob) }?.location
-                        ?: hearthRegion.nearestSurfacePoint(mob.location).toLocation(mob.world)
+                        ?: hearthRegion.nearestSurfacePoint(here).toLocation(mob.world)
                     val targetDist = if (state.pursuit.target != null) {
-                        mob.location.distance(targetLoc)
+                        here.distance(targetLoc)
                     } else {
-                        hearthRegion.distanceToSurface(mob.location)
+                        hearthRegion.distanceToSurface(here)
                     }
                     if (horizSq < 0.008 && targetDist > combatTuning.snowOniHearthMeleeRange) {
-                        EnemyNavigation.forward(mob.location, targetLoc)?.let { dir ->
-                            mob.velocity = Vector(dir.x * 0.22, v.y, dir.z * 0.22)
+                        EnemyNavigation.forward(here, targetLoc)?.let { dir ->
+                            mob.velocity = Vector(dir.x * 0.24, v.y, dir.z * 0.24)
                         }
                     }
                 }
@@ -1876,7 +2093,9 @@ class CombatServiceImpl(
 
     internal fun isEnemyDisplaced(id: UUID): Boolean {
         val action = enemyRuntimeStates[id]?.actionState
-        return action == EnemyActionState.KNOCKBACK || action == EnemyActionState.BLOWN_AWAY
+        return action == EnemyActionState.KNOCKBACK ||
+            action == EnemyActionState.BLOWN_AWAY ||
+            action == EnemyActionState.JUMPING
     }
 
     internal fun damageEnemy(target: LivingEntity, damage: Double, player: Player?, provoke: Boolean = true) {
@@ -2007,6 +2226,15 @@ class CombatServiceImpl(
     }
 
     // ---- イベントハンドラ ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    fun onEnemyDamage(event: EntityDamageEvent) {
+        if (event.cause == EntityDamageEvent.DamageCause.FALL &&
+            resolveEnemyType(event.entity) == EnemyType.SNOW_ONI
+        ) {
+            event.isCancelled = true
+        }
+    }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onEntityCombust(event: EntityCombustEvent) {

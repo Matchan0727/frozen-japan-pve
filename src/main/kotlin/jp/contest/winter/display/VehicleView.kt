@@ -37,6 +37,7 @@ object VehiclePdcKeys {
     const val PART_CARGO = "CARGO"
     const val PART_MODEL = "MODEL"
     const val PART_SEAT = "SEAT"
+    const val PART_PASSENGER_SEAT = "PASSENGER_SEAT"
     const val PART_LABEL = "LABEL"
 }
 
@@ -70,9 +71,11 @@ class VehicleView(
     private val partEntities = linkedMapOf<String, BlockDisplay>()
     private var cargoCrateRef: BlockDisplay? = null
     private var cargoCrateId: UUID? = null
-    private var lastSyncedCargoCount: Int = 0
+    private var lastSyncedCargoSlots: Int = 0
     private var seatRef: TextDisplay? = null
     private var seatId: UUID? = null
+    private var passengerSeatRef: TextDisplay? = null
+    private var passengerSeatId: UUID? = null
     private var driverInteractionRef: Interaction? = null
     private var driverInteractionId: UUID? = null
     private var cargoInteractionRef: Interaction? = null
@@ -160,9 +163,9 @@ class VehicleView(
         val poseLoc = Location(world, state.x, state.y, state.z, state.yaw, 0f)
         poseLoc.chunk.load(true)
 
-        // 1. 操縦席用不可視ベースエンティティ
-        val seatLoc = Location(world, state.x, state.y + 0.52, state.z, state.yaw, 0f)
-        val seat = world.spawn(seatLoc, TextDisplay::class.java) { td ->
+        // 1. 運転席（左）・助手席（右）用不可視ベースエンティティ
+        val driverSeatLoc = computeSeatLocation(world, state, isPassenger = false)
+        val seat = world.spawn(driverSeatLoc, TextDisplay::class.java) { td ->
             td.viewRange = 0.0f
             td.teleportDuration = 2
             td.isPersistent = false
@@ -171,6 +174,17 @@ class VehicleView(
         seatRef = seat
         seatId = seat.uniqueId
         allEntityIds.add(seat.uniqueId)
+
+        val passengerSeatLoc = computeSeatLocation(world, state, isPassenger = true)
+        val passengerSeat = world.spawn(passengerSeatLoc, TextDisplay::class.java) { td ->
+            td.viewRange = 0.0f
+            td.teleportDuration = 2
+            td.isPersistent = false
+            tagEntity(td, sessionId, VehiclePdcKeys.PART_PASSENGER_SEAT)
+        }
+        passengerSeatRef = passengerSeat
+        passengerSeatId = passengerSeat.uniqueId
+        allEntityIds.add(passengerSeat.uniqueId)
 
         // 2. 複合 BlockDisplay パーツ（Billboard.FIXED + 静的ローカル Transformation）
         for (spec in bodyParts) {
@@ -263,7 +277,11 @@ class VehicleView(
             // Paper 26.3 では同一ワールドの teleport はデフォルトで乗客を保持する
             val seat = getSeatEntity()
             if (seat != null && seat.world == world) {
-                seat.teleport(Location(world, state.x, state.y + 0.52, state.z, state.yaw, 0f))
+                seat.teleport(computeSeatLocation(world, state, isPassenger = false))
+            }
+            val passengerSeat = getPassengerSeatEntity()
+            if (passengerSeat != null && passengerSeat.world == world) {
+                passengerSeat.teleport(computeSeatLocation(world, state, isPassenger = true))
             }
 
             // 複合 BlockDisplay は位置・向きのみ teleport（interpolationDelay/transformation は触らない）
@@ -308,19 +326,19 @@ class VehicleView(
             }
         }
 
-        if (state.totalCargoCount() != lastSyncedCargoCount) {
+        if (state.cargoUsedSlots() != lastSyncedCargoSlots) {
             syncCargoDisplay(world, lastSessionId, state)
         }
         updateLabelIfDirty(state)
     }
 
     /**
-     * 荷台の積載数に応じて荷物ボックスをオンデマンド生成・更新・破棄する（空の時は spawn しない）。
+     * 荷台の使用スロット数に応じて荷物ボックスをオンデマンド生成・更新・破棄する（空の時は spawn しない）。
      */
     fun syncCargoDisplay(world: World, sessionId: String, state: VehicleState) {
         updateLabelIfDirty(state)
-        val count = state.totalCargoCount()
-        if (count <= 0) {
+        val usedSlots = state.cargoUsedSlots()
+        if (usedSlots <= 0) {
             cargoCrateRef?.remove()
             cargoCrateId?.let { id ->
                 Bukkit.getEntity(id)?.remove()
@@ -328,11 +346,11 @@ class VehicleView(
             }
             cargoCrateRef = null
             cargoCrateId = null
-            lastSyncedCargoCount = 0
+            lastSyncedCargoSlots = 0
             return
         }
 
-        val fillRatio = (count.toFloat() / VehicleBalance.MAX_CARGO_ITEMS.toFloat()).coerceIn(0f, 1f)
+        val fillRatio = (usedSlots.toFloat() / VehicleBalance.CARGO_INVENTORY_SIZE.toFloat()).coerceIn(0f, 1f)
         val s = 0.45f + fillRatio * 0.40f
         val crateScale = Vector3f(0.85f * s + 0.15f, 0.58f * s + 0.12f, 0.85f * s + 0.15f)
         val yOffset = 0.58f + crateScale.y * 0.5f
@@ -356,12 +374,12 @@ class VehicleView(
             cargoCrateRef = crate
             cargoCrateId = crate.uniqueId
             allEntityIds.add(crate.uniqueId)
-            lastSyncedCargoCount = count
-        } else if (count != lastSyncedCargoCount) {
+            lastSyncedCargoSlots = usedSlots
+        } else if (usedSlots != lastSyncedCargoSlots) {
             existing.interpolationDuration = 0
             existing.transformation = tf
             cargoCrateRef = existing
-            lastSyncedCargoCount = count
+            lastSyncedCargoSlots = usedSlots
         }
     }
 
@@ -419,18 +437,24 @@ class VehicleView(
     fun getSeatEntity(): TextDisplay? =
         seatRef?.takeIf { it.isValid } ?: seatId?.let { Bukkit.getEntity(it) as? TextDisplay }
 
+    fun getPassengerSeatEntity(): TextDisplay? =
+        passengerSeatRef?.takeIf { it.isValid } ?: passengerSeatId?.let { Bukkit.getEntity(it) as? TextDisplay }
+
     fun despawn() {
         clearHeadlight()
         seatRef?.eject()
         seatRef = null
         seatId = null
+        passengerSeatRef?.eject()
+        passengerSeatRef = null
+        passengerSeatId = null
         driverInteractionRef = null
         driverInteractionId = null
         cargoInteractionRef = null
         cargoInteractionId = null
         cargoCrateRef = null
         cargoCrateId = null
-        lastSyncedCargoCount = 0
+        lastSyncedCargoSlots = 0
         labelRef = null
         labelId = null
         partEntities.clear()
@@ -444,6 +468,21 @@ class VehicleView(
         lastSyncedZ = Double.NaN
         lastSyncedYaw = Float.NaN
         lastSessionId = ""
+    }
+
+    private fun computeSeatLocation(world: World, state: VehicleState, isPassenger: Boolean): Location {
+        val (fx, fz) = VehiclePhysicsLogic.forwardVectorXZ(state.yaw)
+        val rx = -fz
+        val rz = fx
+        val lat = if (isPassenger) SEAT_LATERAL_OFFSET else -SEAT_LATERAL_OFFSET
+        return Location(
+            world,
+            state.x + fx * SEAT_FORWARD_OFFSET + rx * lat,
+            state.y + SEAT_Y_OFFSET,
+            state.z + fz * SEAT_FORWARD_OFFSET + rz * lat,
+            state.yaw,
+            0f
+        )
     }
 
     private fun staticLocalTransform(offset: Vector3f, scale: Vector3f): Transformation =
@@ -461,14 +500,20 @@ class VehicleView(
     }
 
     private fun buildPlateComponent(state: VehicleState): Component {
-        val count = state.totalCargoCount()
-        val statusLine = if (state.driverId != null) {
-            "<white>${state.speedKmh()} km/h</white> <gray>|</gray> <aqua>車内防寒 +${VehicleBalance.CABIN_WARMTH_BONUS_C.toInt()}℃</aqua>"
+        val usedSlots = state.cargoUsedSlots()
+        val statusLine = if (state.hasOccupants()) {
+            "<white>${state.speedKmh()} km/h</white> <gray>| 乗車 ${state.occupantCount()}/2 |</gray> <aqua>防寒 +${VehicleBalance.CABIN_WARMTH_BONUS_C.toInt()}℃</aqua>"
         } else {
-            "<gray>駐車中 | 運転席:乗車 / 荷台:倉庫</gray>"
+            "<gray>駐車中 | キャビン:乗車(2人乗り) / 荷台:倉庫</gray>"
         }
         return Component.empty()
-            .append(mm.deserialize("<aqua><bold>【雪上軽トラ】</bold></aqua> <yellow>荷台 $count/${VehicleBalance.MAX_CARGO_ITEMS}</yellow>\n"))
+            .append(mm.deserialize("<aqua><bold>【雪上軽トラ】</bold></aqua> <yellow>荷台 $usedSlots/${VehicleBalance.CARGO_INVENTORY_SIZE}枠</yellow>\n"))
             .append(mm.deserialize(statusLine))
+    }
+
+    companion object {
+        private const val SEAT_FORWARD_OFFSET = 0.35
+        private const val SEAT_LATERAL_OFFSET = 0.32
+        private const val SEAT_Y_OFFSET = 0.52
     }
 }

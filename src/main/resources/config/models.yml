@@ -224,6 +224,9 @@ enemies:
       attack_right: attack_right
       attack_sweep: attack_sweep
       stomp: stomp
+      jump_start: roar_start
+      jump_air: attack_slam
+      jump_land: stomp
       snowball_throw: snowball_throw
       roar_start: roar_start
       roar_loop: roar_loop

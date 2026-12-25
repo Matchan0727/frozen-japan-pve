@@ -1,18 +1,32 @@
 package jp.contest.winter.world
 
+import jp.contest.winter.api.BlockPos
 import jp.contest.winter.api.EnemyType
-import jp.contest.winter.api.ItemId
 import org.bukkit.Material
+import org.bukkit.World
+import org.bukkit.block.Block
+import org.bukkit.block.BlockState
+import org.bukkit.block.data.BlockData
+import org.bukkit.entity.HumanEntity
+import org.bukkit.inventory.Inventory
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.lang.reflect.Proxy
+import java.nio.file.Path
 import java.util.UUID
 
 class SnowVehicleLogicTest {
 
+    @TempDir
+    lateinit var dir: Path
+
     @Test
-    fun `forward acceleration clamps to max speed and coasts smoothly to zero`() {
+    fun `forward acceleration clamps to raised max speed and coasts smoothly to zero`() {
+        assertTrue(VehicleBalance.MAX_FORWARD_SPEED > 0.70)
         var speed = 0.0
         val gas = VehicleInputSnapshot(forward = true)
         repeat(40) {
@@ -84,7 +98,7 @@ class SnowVehicleLogicTest {
     }
 
     @Test
-    fun `vertical step evaluation climbs snow and curbs up to 1 block and blocks fences or walls`() {
+    fun `vertical step evaluation climbs snow and curbs up to max step height and blocks walls`() {
         assertEquals(
             StepOutcome.ClearAtCurrentY,
             VehiclePhysicsLogic.evaluateVerticalStep(65.0, null, headroomClear = true)
@@ -112,7 +126,7 @@ class SnowVehicleLogicTest {
     }
 
     @Test
-    fun `bumper hit requires speed, targets bandit and minion only, and obeys cooldown`() {
+    fun `bumper hit requires speed, targets enemies only, and obeys cooldown`() {
         val banditId = UUID.randomUUID()
         val minionId = UUID.randomUUID()
         val oniId = UUID.randomUUID()
@@ -132,65 +146,241 @@ class SnowVehicleLogicTest {
     }
 
     @Test
-    fun `cargo loading enforces capacity cap and returns exact leftovers`() {
-        val cargo = linkedMapOf<CargoEntryKey, Int>()
-        val firewood = CargoEntryKey.custom(ItemId.FIREWOOD)
-        val scrap = CargoEntryKey.custom(ItemId.SCRAP)
-        val veggie = CargoEntryKey.custom(ItemId.SNOW_VEGETABLE)
+    fun `two seater seat assignment assigns driver, passenger, rejects third, and handles dismount`() {
+        val state = VehicleState("v1", 0.0, 64.0, 0.0, 0f, "world_shiwasu")
+        val p1 = UUID.randomUUID()
+        val p2 = UUID.randomUUID()
+        val p3 = UUID.randomUUID()
 
-        val result = VehicleCargoLogic.loadIntoCargo(
-            cargo = cargo,
-            offered = listOf(firewood to 100, scrap to 80, veggie to 30),
-            maxCapacity = 192
-        )
-        assertEquals(192, result.loadedCount)
-        assertEquals(100, cargo[firewood])
-        assertEquals(80, cargo[scrap])
-        assertEquals(12, cargo[veggie])
-        assertEquals(listOf(veggie to 18), result.remainingOffers)
+        assertEquals(SeatAssignmentResult.Assigned(VehicleSeat.DRIVER), VehicleSeatLogic.mount(state, p1))
+        assertEquals(SeatAssignmentResult.AlreadySeated(VehicleSeat.DRIVER), VehicleSeatLogic.mount(state, p1))
+        assertEquals(SeatAssignmentResult.Assigned(VehicleSeat.PASSENGER), VehicleSeatLogic.mount(state, p2))
+        assertEquals(SeatAssignmentResult.AlreadySeated(VehicleSeat.PASSENGER), VehicleSeatLogic.mount(state, p2))
+        assertEquals(SeatAssignmentResult.Full, VehicleSeatLogic.mount(state, p3))
+        assertEquals(2, state.occupantCount())
+
+        // 運転手降車時は速度が0になり、助手席は維持されたまま3人目が運転席へ再搭乗可能
+        state.speed = 0.60
+        assertEquals(VehicleSeat.DRIVER, VehicleSeatLogic.dismount(state, p1))
+        assertNull(state.driverId)
+        assertEquals(p2, state.passengerId)
+        assertEquals(0.0, state.speed, 1.0e-6)
+        assertEquals(SeatAssignmentResult.Assigned(VehicleSeat.DRIVER), VehicleSeatLogic.mount(state, p3))
+        assertEquals(p3, state.driverId)
+        assertEquals(p2, state.passengerId)
+
+        // 助手席降車時は運転席と速度が維持される
+        state.speed = 0.55
+        assertEquals(VehicleSeat.PASSENGER, VehicleSeatLogic.dismount(state, p2))
+        assertNull(state.passengerId)
+        assertEquals(p3, state.driverId)
+        assertEquals(0.55, state.speed, 1.0e-6)
     }
 
     @Test
-    fun `cargo withdrawal supports full and partial withdraw`() {
-        val cargo = linkedMapOf(
-            CargoEntryKey.custom(ItemId.FIREWOOD) to 10,
-            CargoEntryKey.custom(ItemId.SCRAP) to 6
-        )
+    fun `snow plow clears only Material SNOW and records before change in rollback service`() {
+        assertTrue(SnowPlowLogic.isPlowable(Material.SNOW))
+        assertFalse(SnowPlowLogic.isPlowable(Material.SNOW_BLOCK))
+        assertFalse(SnowPlowLogic.isPlowable(Material.PACKED_ICE))
+        assertFalse(SnowPlowLogic.isPlowable(Material.ICE))
+        assertFalse(SnowPlowLogic.isPlowable(Material.POWDER_SNOW))
+        assertFalse(SnowPlowLogic.isPlowable(Material.STONE))
+        assertFalse(SnowPlowLogic.isPlowable(Material.AIR))
 
-        val partial = VehicleCargoLogic.withdrawFromCargo(cargo, maxItemsToWithdraw = 12)
-        assertEquals(10, partial[CargoEntryKey.custom(ItemId.FIREWOOD)])
-        assertEquals(2, partial[CargoEntryKey.custom(ItemId.SCRAP)])
-        assertEquals(4, cargo[CargoEntryKey.custom(ItemId.SCRAP)])
+        val worldId = UUID.randomUUID()
+        val stored = mutableMapOf<WorldBlock, String>()
+        val storage = object : BlockStorage {
+            override fun loaded(id: UUID) = id == worldId
+            override fun restore(key: WorldBlock, snapshot: BlockSnapshot) {
+                stored[key] = snapshot.data
+            }
+            override fun save(id: UUID) = Unit
+        }
+        val rollback = WorldBlockRollbackService(BlockRollbackJournal(dir.resolve("plow.wal")), storage)
+        rollback.include(worldId)
 
-        val rest = VehicleCargoLogic.withdrawFromCargo(cargo)
-        assertEquals(4, rest[CargoEntryKey.custom(ItemId.SCRAP)])
-        assertTrue(cargo.isEmpty())
+        val snowBlock = fakeBlock(worldId, BlockPos(1, 65, 2), Material.SNOW, "minecraft:snow[layers=2]", stored)
+        val solidSnow = fakeBlock(worldId, BlockPos(2, 65, 2), Material.SNOW_BLOCK, "minecraft:snow_block", stored)
+        val packedIce = fakeBlock(worldId, BlockPos(3, 65, 2), Material.PACKED_ICE, "minecraft:packed_ice", stored)
+
+        assertTrue(SnowPlowLogic.tryPlowBlock(snowBlock, rollback))
+        assertEquals(Material.AIR, snowBlock.type)
+        assertTrue(stored.isEmpty())
+
+        assertFalse(SnowPlowLogic.tryPlowBlock(solidSnow, rollback))
+        assertEquals(Material.SNOW_BLOCK, solidSnow.type)
+
+        assertFalse(SnowPlowLogic.tryPlowBlock(packedIce, rollback))
+        assertEquals(Material.PACKED_ICE, packedIce.type)
+
+        rollback.finish()
+        assertEquals(1, stored.size)
+        assertEquals("minecraft:snow[layers=2]", stored[WorldBlock(worldId, BlockPos(1, 65, 2))])
+        assertFalse(WorldBlock(worldId, BlockPos(2, 65, 2)) in stored)
+        assertFalse(WorldBlock(worldId, BlockPos(3, 65, 2)) in stored)
     }
 
     @Test
-    fun `cargo direct repair deposit converts repair items and keeps non-repair items`() {
-        val firewood = CargoEntryKey.custom(ItemId.FIREWOOD)
-        val kit = CargoEntryKey.custom(ItemId.REPAIR_KIT)
-        val oakLog = CargoEntryKey.vanilla(Material.OAK_LOG)
-        val veggie = CargoEntryKey.custom(ItemId.SNOW_VEGETABLE)
-        val mochi = CargoEntryKey.custom(ItemId.FRESH_MOCHI)
+    fun `cargo inventory keeps items across world change and clears viewers on session end`() {
+        var viewerClosed = false
+        var clearedInv = false
+        val viewer = Proxy.newProxyInstance(
+            HumanEntity::class.java.classLoader,
+            arrayOf(HumanEntity::class.java)
+        ) { _, method, _ ->
+            when (method.name) {
+                "closeInventory" -> {
+                    viewerClosed = true
+                    null
+                }
+                else -> defaultValue(method.returnType)
+            }
+        } as HumanEntity
 
-        val cargo = linkedMapOf(
-            firewood to 3, // 6pt
-            kit to 1,      // 5pt
-            oakLog to 2,   // 4pt
-            veggie to 4,   // keep
-            mochi to 8     // keep
+        val fakeInv = Proxy.newProxyInstance(
+            Inventory::class.java.classLoader,
+            arrayOf(Inventory::class.java)
+        ) { proxy, method, args ->
+            when (method.name) {
+                "equals" -> proxy === args?.get(0)
+                "hashCode" -> System.identityHashCode(proxy)
+                "getSize" -> VehicleBalance.CARGO_INVENTORY_SIZE
+                "getViewers" -> listOf(viewer)
+                "clear" -> {
+                    clearedInv = true
+                    null
+                }
+                else -> defaultValue(method.returnType)
+            }
+        } as Inventory
+
+        val holder = VehicleCargoHolder("v_cargo")
+        holder.attach(fakeInv)
+        assertEquals(fakeInv, holder.inventory)
+
+        val slots = arrayOfNulls<Pair<Material, Int>>(VehicleBalance.CARGO_INVENTORY_SIZE)
+        val storage = object : VehicleCargoStorage {
+            override val size: Int get() = slots.size
+            override fun usedSlots(): Int = slots.count { it != null && it.first != Material.AIR && it.second > 0 }
+            override fun totalItemCount(): Int = slots.sumOf { if (it != null && it.first != Material.AIR && it.second > 0) it.second else 0 }
+            override fun closeViewersAndClear() {
+                viewerClosed = true
+                slots.fill(null)
+                fakeInv.clear()
+            }
+        }
+
+        val state = VehicleState(
+            vehicleId = "v_cargo",
+            x = 0.0,
+            y = 64.0,
+            z = 0.0,
+            yaw = 0f,
+            worldName = "world_shiwasu",
+            cargoInventory = fakeInv,
+            cargoStorage = storage
         )
+        assertFalse(state.hasCargo())
 
-        val deposit = VehicleCargoLogic.depositRepairMaterialsFromCargo(cargo)
-        assertEquals(6, deposit.depositedItemCount)
-        assertEquals(15, deposit.gainedRepairPoints)
-        assertEquals(mapOf(veggie to 4, mochi to 8), cargo)
+        slots[0] = Material.OAK_LOG to 12
+        slots[5] = Material.CARROT to 4
+        assertTrue(state.hasCargo())
+        assertEquals(2, state.cargoUsedSlots())
+        assertEquals(16, state.totalCargoItemCount())
 
-        assertTrue(VehicleCargoLogic.isParkedInBaseArea(0.0, true, 5.0, 5.0))
-        assertFalse(VehicleCargoLogic.isParkedInBaseArea(0.20, true, 5.0, 5.0))
-        assertFalse(VehicleCargoLogic.isParkedInBaseArea(0.0, false, 45.0, 40.0))
-        assertTrue(VehicleCargoLogic.isParkedInBaseArea(0.0, null, 20.0, 30.0))
+        // 4ワールド切替時も中身を保持
+        state.worldName = "world_shogatsu"
+        assertEquals(2, state.cargoUsedSlots())
+        assertEquals(16, state.totalCargoItemCount())
+
+        // 取り出し操作の反映
+        slots[5] = null
+        assertEquals(1, state.cargoUsedSlots())
+        assertEquals(12, state.totalCargoItemCount())
+
+        // セッション終了時のクリアで閲覧者を閉じて全スロットを空にする
+        state.clearCargo()
+        assertTrue(viewerClosed)
+        assertTrue(clearedInv)
+        assertFalse(state.hasCargo())
+        assertEquals(0, state.cargoUsedSlots())
+        assertEquals(0, state.totalCargoItemCount())
+    }
+
+    private fun fakeBlock(
+        worldId: UUID,
+        pos: BlockPos,
+        initialMaterial: Material,
+        initialDataString: String,
+        stored: MutableMap<WorldBlock, String>
+    ): Block {
+        var currentMaterial = initialMaterial
+        var currentDataString = initialDataString
+        val world = Proxy.newProxyInstance(
+            World::class.java.classLoader,
+            arrayOf(World::class.java)
+        ) { _, method, _ ->
+            when (method.name) {
+                "getUID" -> worldId
+                else -> defaultValue(method.returnType)
+            }
+        } as World
+
+        fun blockData() = Proxy.newProxyInstance(
+            BlockData::class.java.classLoader,
+            arrayOf(BlockData::class.java)
+        ) { _, method, _ ->
+            when (method.name) {
+                "getAsString" -> currentDataString
+                "getMaterial" -> currentMaterial
+                else -> defaultValue(method.returnType)
+            }
+        } as BlockData
+
+        val blockState = Proxy.newProxyInstance(
+            BlockState::class.java.classLoader,
+            arrayOf(BlockState::class.java)
+        ) { _, method, _ ->
+            when (method.name) {
+                "getBlockData" -> blockData()
+                "getType" -> currentMaterial
+                "getWorld" -> world
+                "getX" -> pos.x
+                "getY" -> pos.y
+                "getZ" -> pos.z
+                else -> defaultValue(method.returnType)
+            }
+        } as BlockState
+
+        return Proxy.newProxyInstance(
+            Block::class.java.classLoader,
+            arrayOf(Block::class.java)
+        ) { _, method, args ->
+            when (method.name) {
+                "getWorld" -> world
+                "getX" -> pos.x
+                "getY" -> pos.y
+                "getZ" -> pos.z
+                "getType" -> currentMaterial
+                "getBlockData" -> blockData()
+                "getState" -> blockState
+                "setType" -> {
+                    val mat = args[0] as Material
+                    currentMaterial = mat
+                    currentDataString = "minecraft:${mat.name.lowercase()}"
+                    null
+                }
+                else -> defaultValue(method.returnType)
+            }
+        } as Block
+    }
+
+    private fun defaultValue(type: Class<*>): Any? = when (type) {
+        Boolean::class.javaPrimitiveType -> false
+        Int::class.javaPrimitiveType -> 0
+        Long::class.javaPrimitiveType -> 0L
+        Double::class.javaPrimitiveType -> 0.0
+        Float::class.javaPrimitiveType -> 0f
+        else -> null
     }
 }

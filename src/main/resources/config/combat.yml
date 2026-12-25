@@ -51,6 +51,16 @@ snow-oni:
   mouth-open-interval-max-ticks: 420
   mouth-open-duration-ticks: 40
   crush-interval-ticks: 2
-  crush-forward-reach: 1.85
-  crush-width-margin: 0.95
+  crush-forward-reach: 0.95
+  crush-width-margin: 0.65
   crush-max-blocks-per-step: 28
+  crush-stall-ticks: 10
+  max-step-climb-blocks: 2
+  jump-cooldown-ticks: 80
+  assault-jump-cooldown-ticks: 150
+  jump-windup-ticks: 8
+  jump-max-height-blocks: 6
+  jump-min-target-distance: 5.5
+  jump-max-target-distance: 28.0
+  jump-land-damage: 11.0
+  jump-land-radius: 5.5

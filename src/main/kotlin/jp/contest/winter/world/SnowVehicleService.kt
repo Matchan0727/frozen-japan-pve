@@ -9,14 +9,12 @@ import jp.contest.winter.api.PdcKeys
 import jp.contest.winter.api.SessionService
 import jp.contest.winter.api.SkillId
 import jp.contest.winter.api.TemperatureService
-import jp.contest.winter.api.ToastPriority
 import jp.contest.winter.api.WinterService
-import jp.contest.winter.api.ZoneId
 import jp.contest.winter.display.VehiclePdcKeys
 import jp.contest.winter.display.VehicleView
-import jp.contest.winter.skill.ItemFactory
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.temp.TemperatureServiceImpl
+import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
 import org.bukkit.Color
@@ -40,11 +38,11 @@ import org.bukkit.event.block.Action
 import org.bukkit.event.block.BlockPlaceEvent
 import org.bukkit.event.entity.EntityDamageByEntityEvent
 import org.bukkit.event.entity.EntityDismountEvent
+import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.event.player.PlayerInteractEntityEvent
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.inventory.EquipmentSlot
-import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataType
 import org.bukkit.plugin.java.JavaPlugin
 import org.bukkit.scheduler.BukkitTask
@@ -55,9 +53,10 @@ import kotlin.math.max
 
 /**
  * 雪上軽トラ／除雪バギーの統括サービス。
- * - 全車両の物理演算・旋回・段差乗り越え・除雪バンパー接触を単一の 2tick 共有タスクで駆動
- * - 荷台倉庫の積載・取り出し・拠点直接納品を提供（UI は Paper Dialog API の VehicleCargoDialog）
- * - 4ワールド遷移時は preTeleportHook / blackoutHook で車両状態・荷台・乗客を安全に引き継ぐ
+ * - 二人乗り（運転席＋助手席）の搭乗・独立降車・運転権限分離に対応
+ * - 全車両の物理演算・旋回・段差乗り越え・薄い雪（Material.SNOW）除雪・バンパー接触を単一の 2tick 共有タスクで駆動
+ * - 荷台はユーザー明示仕様の標準インベントリ（27スロット「軽トラの荷台」）を保持
+ * - 4ワールド遷移時は preTeleportHook / blackoutHook で車両状態・荷台中身・乗員2名を安全に引き継ぐ
  */
 class SnowVehicleService(
     private val plugin: JavaPlugin,
@@ -72,10 +71,15 @@ class SnowVehicleService(
     private val onBumperHit: (LivingEntity, Location, Player?) -> Unit
 ) : WinterService, Listener {
 
+    private data class PendingRemount(
+        val driverId: UUID?,
+        val passengerId: UUID?
+    )
+
     private val mm = MiniMessage.miniMessage()
     private val states = linkedMapOf<String, VehicleState>()
     private val views = linkedMapOf<String, VehicleView>()
-    private val pendingRemounts = linkedMapOf<String, UUID>() // vehicleId -> driverId
+    private val pendingRemounts = linkedMapOf<String, PendingRemount>()
 
     private var driveTask: BukkitTask? = null
     private var vehicleCounter: Int = 0
@@ -86,7 +90,6 @@ class SnowVehicleService(
     private var garageLabelId: UUID? = null
     private var garageLabelRef: TextDisplay? = null
 
-    var openCargoDialogCallback: ((Player, String) -> Unit)? = null
     var chunkTickets: ChunkTicketRegistry? = null
 
     override fun onEnable() {
@@ -136,30 +139,13 @@ class SnowVehicleService(
     fun findVehicleDrivenBy(playerId: UUID): VehicleState? =
         states.values.firstOrNull { it.driverId == playerId }
 
+    fun findVehicleWithOccupant(playerId: UUID): VehicleState? =
+        states.values.firstOrNull { it.driverId == playerId || it.passengerId == playerId }
+
     fun getWarmthBonusForPlayer(playerId: UUID): Double {
-        val driven = findVehicleDrivenBy(playerId) ?: return 0.0
+        if (findVehicleWithOccupant(playerId) == null) return 0.0
         if (temperatureService.isFrozen(playerId)) return 0.0
         return VehicleBalance.CABIN_WARMTH_BONUS_C
-    }
-
-    fun isVehicleParkedInBase(state: VehicleState): Boolean {
-        val world = Bukkit.getWorld(state.worldName) ?: mapStageService.getWorld(sessionProvider().currentStage)
-            ?: return false
-        val loc = Location(world, state.x, state.y, state.z)
-        val hasExplicitBaseZone = configProvider().mapAnchors.zones.containsKey(ZoneId.BASE_TOWN)
-        val inExplicitBaseZone = if (hasExplicitBaseZone) {
-            mapStageService.resolveZone(loc) == ZoneId.BASE_TOWN
-        } else {
-            null
-        }
-        val hearthDist = baseDefenseService.hearthRegion.distanceToSurface(loc)
-        val depotDist = loc.distance(configProvider().mapAnchors.repairDepot.toLocation(world))
-        return VehicleCargoLogic.isParkedInBaseArea(
-            speed = state.speed,
-            inExplicitBaseZone = inExplicitBaseZone,
-            distanceToHearth = hearthDist,
-            distanceToRepairDepot = depotDist
-        )
     }
 
     fun resolveGarageSpawnAnchor(): AnchorPoint {
@@ -227,13 +213,23 @@ class SnowVehicleService(
         val world = location.world ?: mapStageService.getWorld(sessionProvider().currentStage) ?: return null
         val safeLoc = snapToSafeGround(location, world)
         val vehicleId = "vehicle_${++vehicleCounter}_${System.currentTimeMillis() % 10000}"
+        val holder = VehicleCargoHolder(vehicleId)
+        val cargoInventory = Bukkit.createInventory(
+            holder,
+            VehicleBalance.CARGO_INVENTORY_SIZE,
+            Component.text("軽トラの荷台")
+        )
+        holder.attach(cargoInventory)
+
         val state = VehicleState(
             vehicleId = vehicleId,
             x = safeLoc.x,
             y = safeLoc.y,
             z = safeLoc.z,
             yaw = VehiclePhysicsLogic.normalizeYaw(safeLoc.yaw),
-            worldName = world.name
+            worldName = world.name,
+            cargoInventory = cargoInventory,
+            cargoStorage = BukkitVehicleCargoStorage(cargoInventory)
         )
         val view = VehicleView(vehicleId, baseDefenseService.rollback)
         states[vehicleId] = state
@@ -250,7 +246,7 @@ class SnowVehicleService(
         summoner?.sendMessage(
             mm.deserialize(
                 "<aqua><bold>[雪上軽トラ]</bold></aqua> <green>配備完了！</green> " +
-                    "<gray>(運転席右クリックで乗車 / 荷台右クリックで倉庫)</gray>"
+                    "<gray>(キャビン右クリックで乗車［2人乗り］ / 荷台右クリックで荷台インベントリ)</gray>"
             )
         )
         return state
@@ -315,14 +311,24 @@ class SnowVehicleService(
 
     fun packVehicleToItem(player: Player, vehicleId: String): Boolean {
         val state = states[vehicleId] ?: return false
-        if (state.driverId != null) {
+        if (state.hasOccupants()) {
             player.sendMessage(mm.deserialize("<yellow>乗車中の車両は回収できません。</yellow>"))
             return false
         }
-        if (state.totalCargoCount() > 0) {
-            player.sendMessage(mm.deserialize("<yellow>荷台に資源が残っています。先にすべて取り出してください。</yellow>"))
-            return false
+
+        // 荷台の中身はロスト防止のため回収または足元ドロップする
+        val world = Bukkit.getWorld(state.worldName) ?: player.world
+        val dropLoc = Location(world, state.x, state.y + 0.5, state.z)
+        state.cargoInventory?.let { inv ->
+            inv.viewers.toList().forEach { it.closeInventory() }
+            for (stack in inv.contents) {
+                if (stack == null || stack.type.isAir || stack.amount <= 0) continue
+                val leftovers = player.inventory.addItem(stack.clone())
+                leftovers.values.forEach { world.dropItemNaturally(dropLoc, it) }
+            }
         }
+        state.clearCargo()
+
         val view = views.remove(vehicleId)
         view?.despawn()
         states.remove(vehicleId)
@@ -342,10 +348,9 @@ class SnowVehicleService(
             chunkTickets?.release("vehicle:$vehicleId")
         }
         for (state in states.values) {
-            val driverId = state.driverId
-            if (driverId != null) {
-                state.driverId = null
-            }
+            state.clearCargo()
+            state.driverId = null
+            state.passengerId = null
         }
         pendingRemounts.clear()
         views.values.forEach { it.despawn() }
@@ -354,9 +359,34 @@ class SnowVehicleService(
         return count
     }
 
-    // ---- 乗降制御 ----
+    // ---- 荷台インベントリ操作 ----
 
-    fun mountDriver(player: Player, vehicleId: String): Boolean {
+    fun openCargoInventory(player: Player, vehicleId: String) {
+        val state = states[vehicleId] ?: run {
+            player.sendMessage(mm.deserialize("<gray>この車両はすでに回収または撤去されています。</gray>"))
+            return
+        }
+        if (temperatureService.isFrozen(player.uniqueId)) {
+            player.sendMessage(mm.deserialize("<aqua>氷漬け中のため荷台を開けません。</aqua>"))
+            return
+        }
+        val world = Bukkit.getWorld(state.worldName)
+        if (world == null || player.world != world) {
+            player.sendMessage(mm.deserialize("<gray>車両が別ワールドにあるため荷台を開けません。</gray>"))
+            return
+        }
+        if (player.location.distanceSquared(Location(world, state.x, state.y, state.z)) > 64.0) {
+            player.sendMessage(mm.deserialize("<yellow>車両から離れすぎています。</yellow>"))
+            return
+        }
+        val inv = state.cargoInventory ?: return
+        player.openInventory(inv)
+        player.playSound(player.location, Sound.BLOCK_CHEST_OPEN, 0.75f, 1.05f)
+    }
+
+    // ---- 二人乗り乗降制御 ----
+
+    fun mountOccupant(player: Player, vehicleId: String): Boolean {
         val state = states[vehicleId] ?: return false
         val view = views[vehicleId] ?: return false
         if (temperatureService.isFrozen(player.uniqueId)) {
@@ -367,51 +397,82 @@ class SnowVehicleService(
             player.sendMessage(mm.deserialize("<yellow>就寝中は乗車できません。</yellow>"))
             return false
         }
-        if (state.driverId != null && state.driverId != player.uniqueId) {
-            player.sendMessage(mm.deserialize("<yellow>すでに他の隊員が運転中です。</yellow>"))
+
+        val seatCheck = VehicleSeatLogic.assignSeat(state.driverId, state.passengerId, player.uniqueId)
+        if (seatCheck is SeatAssignmentResult.Full) {
+            player.playSound(player.location, Sound.ENTITY_VILLAGER_NO, 0.9f, 1.0f)
+            player.sendMessage(mm.deserialize("<yellow>雪上軽トラは満席です（運転席・助手席とも乗車中）。</yellow>"))
             return false
         }
-        findVehicleDrivenBy(player.uniqueId)?.let { existing ->
+        if (seatCheck is SeatAssignmentResult.AlreadySeated) {
+            return true
+        }
+
+        findVehicleWithOccupant(player.uniqueId)?.let { existing ->
             if (existing.vehicleId != vehicleId) {
-                dismountDriver(existing, safeTeleport = true)
+                dismountOccupant(existing, player.uniqueId, safeTeleport = true)
             }
         }
 
-        val seat = view.getSeatEntity() ?: return false
-        seat.addPassenger(player)
-        state.driverId = player.uniqueId
-        state.mountGraceTicks = VehicleBalance.MOUNT_GRACE_TICKS
+        val assigned = (seatCheck as SeatAssignmentResult.Assigned).seat
+        val seatEntity = when (assigned) {
+            VehicleSeat.DRIVER -> view.getSeatEntity()
+            VehicleSeat.PASSENGER -> view.getPassengerSeatEntity()
+        } ?: return false
+
+        seatEntity.addPassenger(player)
+        VehicleSeatLogic.mount(state, player.uniqueId)
         view.updateLabelIfDirty(state)
 
         player.playSound(player.location, Sound.BLOCK_IRON_DOOR_CLOSE, 0.7f, 1.15f)
-        player.sendActionBar(
-            mm.deserialize(
-                "<aqua><bold>雪上軽トラに乗車！</bold></aqua> " +
-                    "<gray>WASD:運転 / Space:ブレーキ / Sneak:降車</gray> " +
-                    "<gold>(防寒+${VehicleBalance.CABIN_WARMTH_BONUS_C.toInt()}℃)</gold>"
+        when (assigned) {
+            VehicleSeat.DRIVER -> player.sendActionBar(
+                mm.deserialize(
+                    "<aqua><bold>運転席に乗車！</bold></aqua> " +
+                        "<gray>WASD:運転 / Space:ブレーキ / Sneak:降車</gray> " +
+                        "<gold>(防寒+${VehicleBalance.CABIN_WARMTH_BONUS_C.toInt()}℃)</gold>"
+                )
             )
-        )
+            VehicleSeat.PASSENGER -> player.sendActionBar(
+                mm.deserialize(
+                    "<aqua><bold>助手席に乗車！</bold></aqua> " +
+                        "<gray>周囲の警戒・アイテム操作が可能 / Sneak:降車</gray> " +
+                        "<gold>(防寒+${VehicleBalance.CABIN_WARMTH_BONUS_C.toInt()}℃)</gold>"
+                )
+            )
+        }
         return true
     }
 
     fun dismountDriver(state: VehicleState, safeTeleport: Boolean) {
         val driverId = state.driverId ?: return
-        state.driverId = null
-        state.speed = 0.0
-        state.mountGraceTicks = 0
+        dismountOccupant(state, driverId, safeTeleport)
+    }
 
+    fun dismountPassenger(state: VehicleState, safeTeleport: Boolean) {
+        val passengerId = state.passengerId ?: return
+        dismountOccupant(state, passengerId, safeTeleport)
+    }
+
+    fun dismountOccupant(state: VehicleState, playerId: UUID, safeTeleport: Boolean) {
+        val seatType = VehicleSeatLogic.dismount(state, playerId) ?: return
         val view = views[state.vehicleId]
-        val seat = view?.getSeatEntity()
-        val player = Bukkit.getPlayer(driverId)
-        if (seat != null && player != null && seat.passengers.contains(player)) {
-            seat.removePassenger(player)
+        val seatEntity = when (seatType) {
+            VehicleSeat.DRIVER -> view?.getSeatEntity()
+            VehicleSeat.PASSENGER -> view?.getPassengerSeatEntity()
         }
-        view?.clearHeadlight()
+        val player = Bukkit.getPlayer(playerId)
+        if (seatEntity != null && player != null && seatEntity.passengers.contains(player)) {
+            seatEntity.removePassenger(player)
+        }
+        if (seatType == VehicleSeat.DRIVER) {
+            view?.clearHeadlight()
+        }
         view?.updateLabelIfDirty(state)
 
-        if (safeTeleport && player != null && !temperatureService.isFrozen(driverId)) {
+        if (safeTeleport && player != null && !temperatureService.isFrozen(playerId)) {
             val world = Bukkit.getWorld(state.worldName) ?: player.world
-            val safeExit = findSafeDismountLocation(world, state)
+            val safeExit = findSafeDismountLocation(world, state, preferRightSide = seatType == VehicleSeat.PASSENGER)
             player.teleport(safeExit.apply {
                 yaw = player.location.yaw
                 pitch = player.location.pitch
@@ -420,147 +481,6 @@ class SnowVehicleService(
         }
     }
 
-    // ---- 荷台倉庫操作（VehicleCargoDialog から呼ばれる） ----
-
-    fun loadPlayerResources(player: Player, vehicleId: String): Int {
-        val state = states[vehicleId] ?: return 0
-        val offeredSlots = mutableListOf<Triple<Int, CargoEntryKey, Int>>()
-        val inv = player.inventory
-        for (slot in 0 until 36) {
-            val stack = inv.getItem(slot) ?: continue
-            if (stack.type.isAir) continue
-            val customId = skillService.identifyItem(stack)
-            val isYaminabe = ItemFactory.isYaminabe(stack)
-            val key = VehicleCargoLogic.resolveCargoKey(customId, stack.type, isSpecialNonResource = isYaminabe)
-                ?: continue
-            offeredSlots.add(Triple(slot, key, stack.amount))
-        }
-        if (offeredSlots.isEmpty()) {
-            player.sendMessage(mm.deserialize("<gray>手持ちに積載できる資源（薪・スクラップ・雪中野菜・餅・原木等）がありません。</gray>"))
-            return 0
-        }
-
-        val maxRemaining = state.remainingCargoCapacity()
-        if (maxRemaining <= 0) {
-            player.sendMessage(mm.deserialize("<yellow>荷台が満杯です（上限 ${VehicleBalance.MAX_CARGO_ITEMS} 個）。</yellow>"))
-            return 0
-        }
-
-        val result = VehicleCargoLogic.loadIntoCargo(
-            cargo = state.cargo,
-            offered = offeredSlots.map { it.second to it.third },
-            maxCapacity = VehicleBalance.MAX_CARGO_ITEMS
-        )
-
-        var toConsume = result.loadedCount
-        for ((slot, _, avail) in offeredSlots) {
-            if (toConsume <= 0) break
-            val stack = inv.getItem(slot) ?: continue
-            val take = avail.coerceAtMost(toConsume)
-            if (stack.amount <= take) {
-                inv.setItem(slot, null)
-            } else {
-                stack.amount -= take
-            }
-            toConsume -= take
-        }
-
-        Bukkit.getWorld(state.worldName)?.let { w ->
-            views[vehicleId]?.syncCargoDisplay(w, sessionProvider().sessionId, state)
-        } ?: views[vehicleId]?.updateLabelIfDirty(state)
-        player.playSound(player.location, Sound.BLOCK_CHEST_CLOSE, 0.8f, 1.15f)
-        player.sendMessage(
-            mm.deserialize(
-                "<gold>[荷台積載]</gold> 資源を <white>${result.loadedCount}個</white> 積載しました " +
-                    "<gray>(${state.totalCargoCount()}/${VehicleBalance.MAX_CARGO_ITEMS})</gray>"
-            )
-        )
-        return result.loadedCount
-    }
-
-    fun withdrawAllCargo(player: Player, vehicleId: String): Int {
-        val state = states[vehicleId] ?: return 0
-        if (state.cargo.isEmpty()) {
-            player.sendMessage(mm.deserialize("<gray>荷台は空です。</gray>"))
-            return 0
-        }
-
-        val withdrawn = VehicleCargoLogic.withdrawFromCargo(state.cargo)
-        var givenCount = 0
-        for ((key, amount) in withdrawn) {
-            var remaining = amount
-            while (remaining > 0) {
-                val baseStack = createItemStackForCargo(key, 1)
-                val chunk = remaining.coerceAtMost(baseStack.maxStackSize)
-                val stack = createItemStackForCargo(key, chunk)
-                val leftovers = player.inventory.addItem(stack)
-                val leftoverAmount = leftovers.values.sumOf { it.amount }
-                givenCount += (chunk - leftoverAmount)
-                if (leftoverAmount > 0) {
-                    // インベントリに収まらない分は荷台へ安全に戻す
-                    state.cargo[key] = (state.cargo[key] ?: 0) + leftoverAmount
-                }
-                remaining -= chunk
-            }
-        }
-
-        Bukkit.getWorld(state.worldName)?.let { w ->
-            views[vehicleId]?.syncCargoDisplay(w, sessionProvider().sessionId, state)
-        } ?: views[vehicleId]?.updateLabelIfDirty(state)
-        if (givenCount > 0) {
-            player.playSound(player.location, Sound.BLOCK_CHEST_OPEN, 0.8f, 1.15f)
-            val remainTotal = state.totalCargoCount()
-            val extra = if (remainTotal > 0) "（所持枠満杯のため ${remainTotal}個 は荷台に残留）" else ""
-            player.sendMessage(
-                mm.deserialize("<aqua>[荷台取出]</aqua> 資源を <white>${givenCount}個</white> 取り出しました$extra")
-            )
-        } else {
-            player.sendMessage(mm.deserialize("<yellow>インベントリに空きがないため取り出せません。</yellow>"))
-        }
-        return givenCount
-    }
-
-    fun depositRepairMaterialsFromCargo(player: Player, vehicleId: String): CargoDepositResult {
-        val state = states[vehicleId] ?: return CargoDepositResult(0, 0)
-        if (!isVehicleParkedInBase(state)) {
-            player.sendMessage(
-                mm.deserialize("<red>荷台からの直接納品は、拠点エリア内に駐車中のみ可能です。</red>")
-            )
-            return CargoDepositResult(0, 0)
-        }
-        val result = VehicleCargoLogic.depositRepairMaterialsFromCargo(state.cargo)
-        if (result.gainedRepairPoints <= 0) {
-            player.sendMessage(
-                mm.deserialize("<gray>荷台に納品可能な修復資材（薪・スクラップ・応急修復材・原木等）がありません。</gray>")
-            )
-            return result
-        }
-
-        val totalPool = baseDefenseService.addRepairMaterial(result.gainedRepairPoints, player.uniqueId)
-        Bukkit.getWorld(state.worldName)?.let { w ->
-            views[vehicleId]?.syncCargoDisplay(w, sessionProvider().sessionId, state)
-        } ?: views[vehicleId]?.updateLabelIfDirty(state)
-        player.playSound(player.location, Sound.BLOCK_WOOD_PLACE, 0.95f, 1.1f)
-        player.playSound(player.location, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.75f, 1.25f)
-        player.sendMessage(
-            mm.deserialize(
-                "<green>[荷台直接納品]</green> 修復資材 <white>${result.depositedItemCount}個</white> を納品 " +
-                    "<gold>(+${result.gainedRepairPoints} / 合計: $totalPool)</gold>"
-            )
-        )
-        return result
-    }
-
-    fun createPreviewItem(key: CargoEntryKey, amount: Int = 1): ItemStack =
-        createItemStackForCargo(key, amount.coerceIn(1, 64))
-
-    private fun createItemStackForCargo(key: CargoEntryKey, amount: Int): ItemStack =
-        if (key.customItemId != null) {
-            skillService.createItem(key.customItemId, amount)
-        } else {
-            ItemStack.of(key.vanillaMaterial).apply { this.amount = amount.coerceIn(1, maxStackSize) }
-        }
-
     // ---- 4ワールド切替フック ----
 
     private fun handlePreTeleport() {
@@ -568,12 +488,23 @@ class SnowVehicleService(
         pendingRemounts.clear()
         for ((vehicleId, state) in states) {
             val driverId = state.driverId
-            if (driverId != null) {
-                pendingRemounts[vehicleId] = driverId
-                val seat = views[vehicleId]?.getSeatEntity()
-                val player = Bukkit.getPlayer(driverId)
-                if (seat != null && player != null && seat.passengers.contains(player)) {
-                    seat.removePassenger(player)
+            val passengerId = state.passengerId
+            if (driverId != null || passengerId != null) {
+                pendingRemounts[vehicleId] = PendingRemount(driverId = driverId, passengerId = passengerId)
+                val view = views[vehicleId]
+                driverId?.let { id ->
+                    val seat = view?.getSeatEntity()
+                    val player = Bukkit.getPlayer(id)
+                    if (seat != null && player != null && seat.passengers.contains(player)) {
+                        seat.removePassenger(player)
+                    }
+                }
+                passengerId?.let { id ->
+                    val seat = view?.getPassengerSeatEntity()
+                    val player = Bukkit.getPlayer(id)
+                    if (seat != null && player != null && seat.passengers.contains(player)) {
+                        seat.removePassenger(player)
+                    }
                 }
             }
             state.speed = 0.0
@@ -592,35 +523,34 @@ class SnowVehicleService(
             val view = views.getOrPut(vehicleId) { VehicleView(vehicleId, baseDefenseService.rollback) }
             view.spawn(targetWorld, sessionId, state)
 
-            val savedDriverId = pendingRemounts[vehicleId]
-            val driver = savedDriverId?.let { Bukkit.getPlayer(it) }
-            if (
-                driver != null &&
-                driver.isOnline &&
-                !driver.isDead &&
-                driver.world == targetWorld &&
-                !temperatureService.isFrozen(driver.uniqueId)
-            ) {
-                val distSq = driver.location.distanceSquared(Location(targetWorld, state.x, state.y, state.z))
-                if (distSq <= 36.0) {
-                    val seat = view.getSeatEntity()
-                    if (seat != null) {
-                        seat.addPassenger(driver)
-                        state.driverId = driver.uniqueId
-                        state.mountGraceTicks = VehicleBalance.MOUNT_GRACE_TICKS + 4
-                        view.updateLabelIfDirty(state)
-                    } else {
-                        state.driverId = null
-                    }
-                } else {
-                    state.driverId = null
-                }
-            } else {
-                state.driverId = null
-            }
+            val saved = pendingRemounts[vehicleId]
+            state.driverId = remountIfEligible(targetWorld, state, saved?.driverId, view.getSeatEntity(), VehicleSeat.DRIVER)
+            state.passengerId = remountIfEligible(targetWorld, state, saved?.passengerId, view.getPassengerSeatEntity(), VehicleSeat.PASSENGER)
+            view.updateLabelIfDirty(state)
         }
         pendingRemounts.clear()
         transitionInProgress = false
+    }
+
+    private fun remountIfEligible(
+        targetWorld: World,
+        state: VehicleState,
+        playerId: UUID?,
+        seat: TextDisplay?,
+        seatType: VehicleSeat
+    ): UUID? {
+        val player = playerId?.let { Bukkit.getPlayer(it) } ?: return null
+        if (seat == null || !player.isOnline || player.isDead || player.world != targetWorld) return null
+        if (temperatureService.isFrozen(player.uniqueId)) return null
+        val distSq = player.location.distanceSquared(Location(targetWorld, state.x, state.y, state.z))
+        if (distSq > 36.0) return null
+
+        seat.addPassenger(player)
+        when (seatType) {
+            VehicleSeat.DRIVER -> state.mountGraceTicks = VehicleBalance.MOUNT_GRACE_TICKS + 4
+            VehicleSeat.PASSENGER -> state.passengerMountGraceTicks = VehicleBalance.MOUNT_GRACE_TICKS + 4
+        }
+        return player.uniqueId
     }
 
     // ---- 共有 2tick 物理＆演出ループ ----
@@ -637,6 +567,9 @@ class SnowVehicleService(
             VehiclePhysicsLogic.tickCooldowns(state.bumperCooldowns, 2L)
             if (state.collisionSoundCooldownTicks > 0) {
                 state.collisionSoundCooldownTicks = (state.collisionSoundCooldownTicks - 2).coerceAtLeast(0)
+            }
+            if (state.plowSoundCooldownTicks > 0) {
+                state.plowSoundCooldownTicks = (state.plowSoundCooldownTicks - 2).coerceAtLeast(0)
             }
 
             // 1tick サブステップを2回回してすり抜け防止＋スムーズ補間
@@ -681,9 +614,33 @@ class SnowVehicleService(
     }
 
     /**
-     * 1tick 分の物理演算。降車が発生してサブステップを打ち切る場合に true を返す。
+     * 1tick 分の物理演算。運転手降車が発生してサブステップを打ち切る場合に true を返す。
      */
     private fun stepVehiclePhysics(world: World, state: VehicleState, view: VehicleView): Boolean {
+        // 助手席の有効性確認＆独立スニーク降車（運転は継続）
+        state.passengerId?.let { passengerId ->
+            val passenger = Bukkit.getPlayer(passengerId)
+            val passengerSeat = view.getPassengerSeatEntity()
+            val invalidPassenger = passenger == null ||
+                !passenger.isOnline ||
+                passenger.isDead ||
+                passenger.world != world ||
+                temperatureService.isFrozen(passengerId) ||
+                sessionProvider().isSleeping(passengerId) ||
+                passengerSeat == null ||
+                !passengerSeat.passengers.contains(passenger)
+
+            if (invalidPassenger) {
+                state.passengerId = null
+                state.passengerMountGraceTicks = 0
+                view.updateLabelIfDirty(state)
+            } else if (state.passengerMountGraceTicks > 0) {
+                state.passengerMountGraceTicks--
+            } else if (passenger.currentInput.isSneak) {
+                dismountPassenger(state, safeTeleport = true)
+            }
+        }
+
         val driverId = state.driverId
         val driver = driverId?.let { Bukkit.getPlayer(it) }
         val inputSnapshot: VehicleInputSnapshot
@@ -732,36 +689,44 @@ class SnowVehicleService(
         state.yaw = VehiclePhysicsLogic.applySteering(state.yaw, state.speed, inputSnapshot)
         state.wheelSpinRad = (state.wheelSpinRad + (state.speed * 1.4).toFloat())
 
-        // 水平移動＋自動段差乗り越え＋衝突判定
+        // 水平移動＋薄い雪の除雪＋自動段差乗り越え＋衝突判定
         if (abs(state.speed) > 1.0e-4) {
+            val subSteps = if (abs(state.speed) > 0.45) 2 else 1
+            val stepSpeed = state.speed / subSteps
             val (fx, fz) = VehiclePhysicsLogic.forwardVectorXZ(state.yaw)
-            val nextX = state.x + fx * state.speed
-            val nextZ = state.z + fz * state.speed
             val probeDir = if (state.speed >= 0.0) 1.0 else -1.0
-            val probeX = nextX + fx * probeDir * 0.72
-            val probeZ = nextZ + fz * probeDir * 0.72
 
-            when (val outcome = evaluateTerrainStep(world, probeX, probeZ, state.y, fx, fz)) {
-                is StepOutcome.ClearAtCurrentY -> {
-                    state.x = nextX
-                    state.z = nextZ
-                }
-                is StepOutcome.Climb -> {
-                    state.x = nextX
-                    state.z = nextZ
-                    state.y = outcome.targetY
-                    state.verticalSpeed = 0.0
-                }
-                is StepOutcome.Blocked -> {
-                    if (abs(state.speed) >= VehicleBalance.COLLISION_SOUND_MIN_SPEED &&
-                        state.collisionSoundCooldownTicks <= 0
-                    ) {
-                        state.collisionSoundCooldownTicks = VehicleBalance.COLLISION_SOUND_COOLDOWN_TICKS
-                        val hitLoc = Location(world, probeX, state.y + 0.6, probeZ)
-                        world.playSound(hitLoc, Sound.BLOCK_ANVIL_LAND, 0.55f, 0.85f)
-                        world.spawnParticle(Particle.CLOUD, hitLoc, 6, 0.25, 0.2, 0.25, 0.03)
+            for (stepIdx in 0 until subSteps) {
+                plowThinSnow(world, state)
+
+                val nextX = state.x + fx * stepSpeed
+                val nextZ = state.z + fz * stepSpeed
+                val probeX = nextX + fx * probeDir * 0.72
+                val probeZ = nextZ + fz * probeDir * 0.72
+
+                when (val outcome = evaluateTerrainStep(world, probeX, probeZ, state.y, fx, fz)) {
+                    is StepOutcome.ClearAtCurrentY -> {
+                        state.x = nextX
+                        state.z = nextZ
                     }
-                    state.speed = 0.0
+                    is StepOutcome.Climb -> {
+                        state.x = nextX
+                        state.z = nextZ
+                        state.y = outcome.targetY
+                        state.verticalSpeed = 0.0
+                    }
+                    is StepOutcome.Blocked -> {
+                        if (abs(state.speed) >= VehicleBalance.COLLISION_SOUND_MIN_SPEED &&
+                            state.collisionSoundCooldownTicks <= 0
+                        ) {
+                            state.collisionSoundCooldownTicks = VehicleBalance.COLLISION_SOUND_COOLDOWN_TICKS
+                            val hitLoc = Location(world, probeX, state.y + 0.6, probeZ)
+                            world.playSound(hitLoc, Sound.BLOCK_ANVIL_LAND, 0.55f, 0.85f)
+                            world.spawnParticle(Particle.CLOUD, hitLoc, 6, 0.25, 0.2, 0.25, 0.03)
+                        }
+                        state.speed = 0.0
+                        break
+                    }
                 }
             }
         }
@@ -793,6 +758,38 @@ class SnowVehicleService(
         return false
     }
 
+    private fun plowThinSnow(world: World, state: VehicleState) {
+        if (abs(state.speed) < VehicleBalance.PLOW_MIN_SPEED) return
+        val positions = SnowPlowLogic.computeScanPositions(state.x, state.y, state.z, state.yaw)
+        var plowedCount = 0
+        for (pos in positions) {
+            if (pos.y !in world.minHeight until world.maxHeight) continue
+            val block = world.getBlockAt(pos.x, pos.y, pos.z)
+            if (SnowPlowLogic.tryPlowBlock(block, baseDefenseService.rollback)) {
+                plowedCount++
+            }
+        }
+        if (plowedCount > 0) {
+            val (fx, fz) = VehiclePhysicsLogic.forwardVectorXZ(state.yaw)
+            val fxLoc = Location(world, state.x + fx * 1.45, state.y + 0.45, state.z + fz * 1.45)
+            world.spawnParticle(Particle.SNOWFLAKE, fxLoc, (plowedCount * 2).coerceAtMost(8), 0.55, 0.2, 0.55, 0.05)
+            world.spawnParticle(
+                Particle.BLOCK,
+                fxLoc,
+                (plowedCount * 2).coerceAtMost(6),
+                0.45,
+                0.15,
+                0.45,
+                0.08,
+                Material.SNOW.createBlockData()
+            )
+            if (state.plowSoundCooldownTicks <= 0) {
+                state.plowSoundCooldownTicks = VehicleBalance.PLOW_SOUND_COOLDOWN_TICKS
+                world.playSound(fxLoc, Sound.BLOCK_SNOW_BREAK, 0.35f, 1.2f)
+            }
+        }
+    }
+
     private fun evaluateTerrainStep(
         world: World,
         probeX: Double,
@@ -822,10 +819,10 @@ class SnowVehicleService(
                 return StepOutcome.Blocked
             }
 
-            // 車両の高さ範囲と重なる衝突ボックスのみを走査（頭上のアーチ・天井を誤検知しない）
+            // 車両の高さ範囲と重なる衝突ボックスのみを走査（薄い雪は除雪対象のためスキップ）
             for (by in minScanBy..maxScanBy) {
                 val block = world.getBlockAt(bx, by, bz)
-                if (block.type.isAir || (block.isPassable && block.type != Material.SNOW)) continue
+                if (block.type.isAir || block.isPassable || SnowPlowLogic.isPlowable(block.type)) continue
                 for (box in block.collisionShape.boundingBoxes) {
                     val worldMinY = by + box.minY
                     val worldMaxY = by + box.maxY
@@ -859,7 +856,7 @@ class SnowVehicleService(
         val maxBy = floor(endCheck).toInt()
         for (by in minBy..maxBy) {
             val block = world.getBlockAt(bx, by, bz)
-            if (block.type.isAir || (block.isPassable && block.type != Material.SNOW)) continue
+            if (block.type.isAir || block.isPassable || SnowPlowLogic.isPlowable(block.type)) continue
             val boxes = block.collisionShape.boundingBoxes
             for (box in boxes) {
                 val worldMinY = by + box.minY
@@ -873,7 +870,7 @@ class SnowVehicleService(
     }
 
     private fun maxCollisionTopY(block: Block): Double? {
-        if (block.type.isAir || (block.isPassable && block.type != Material.SNOW)) return null
+        if (block.type.isAir || block.isPassable || SnowPlowLogic.isPlowable(block.type)) return null
         val boxes = block.collisionShape.boundingBoxes
         if (boxes.isEmpty()) return null
         val maxLocalY = boxes.maxOfOrNull { it.maxY } ?: return null
@@ -932,16 +929,27 @@ class SnowVehicleService(
         return runCatching { EnemyType.valueOf(raw) }.getOrNull()
     }
 
-    private fun findSafeDismountLocation(world: World, state: VehicleState): Location {
+    private fun findSafeDismountLocation(world: World, state: VehicleState, preferRightSide: Boolean): Location {
         val (fx, fz) = VehiclePhysicsLogic.forwardVectorXZ(state.yaw)
         val rx = -fz
         val rz = fx
-        val candidates = listOf(
-            Location(world, state.x + rx * 1.45, state.y, state.z + rz * 1.45),
-            Location(world, state.x - rx * 1.45, state.y, state.z - rz * 1.45),
-            Location(world, state.x - fx * 1.75, state.y, state.z - fz * 1.75),
-            Location(world, state.x, state.y + 1.85, state.z)
-        )
+        val rightCandidate = Location(world, state.x + rx * 1.45, state.y, state.z + rz * 1.45)
+        val leftCandidate = Location(world, state.x - rx * 1.45, state.y, state.z - rz * 1.45)
+        val candidates = if (preferRightSide) {
+            listOf(
+                rightCandidate,
+                leftCandidate,
+                Location(world, state.x - fx * 1.75, state.y, state.z - fz * 1.75),
+                Location(world, state.x, state.y + 1.85, state.z)
+            )
+        } else {
+            listOf(
+                leftCandidate,
+                rightCandidate,
+                Location(world, state.x - fx * 1.75, state.y, state.z - fz * 1.75),
+                Location(world, state.x, state.y + 1.85, state.z)
+            )
+        }
         for (cand in candidates) {
             val bx = cand.blockX
             val bz = cand.blockZ
@@ -1061,20 +1069,28 @@ class SnowVehicleService(
 
         when (part) {
             VehiclePdcKeys.PART_DRIVER -> {
-                // 運転席付近で氷漬けの味方がいる場合は乗車より救出操作を優先する
+                // キャビン付近で氷漬けの味方がいる場合は乗車より救出操作を優先する
                 val rescued = (temperatureService as? TemperatureServiceImpl)
                     ?.tryRescueNear(player, entity.location, isRightClick = true) == true
                 if (rescued) return
                 if (player.isSneaking) {
-                    openCargoDialogCallback?.invoke(player, vehicleId)
+                    openCargoInventory(player, vehicleId)
                 } else {
-                    mountDriver(player, vehicleId)
+                    mountOccupant(player, vehicleId)
                 }
             }
             VehiclePdcKeys.PART_CARGO -> {
-                openCargoDialogCallback?.invoke(player, vehicleId)
+                openCargoInventory(player, vehicleId)
             }
         }
+    }
+
+    @EventHandler
+    fun onCargoInventoryClose(event: InventoryCloseEvent) {
+        val holder = event.inventory.holder as? VehicleCargoHolder ?: return
+        val state = states[holder.vehicleId] ?: return
+        val world = Bukkit.getWorld(state.worldName) ?: return
+        views[holder.vehicleId]?.syncCargoDisplay(world, sessionProvider().sessionId, state)
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -1098,34 +1114,40 @@ class SnowVehicleService(
         val vehicleId = event.dismounted.persistentDataContainer.get(VehiclePdcKeys.VEHICLE_ID, PersistentDataType.STRING)
             ?: return
         val state = states[vehicleId] ?: return
-        if (state.driverId == player.uniqueId) {
-            if (state.mountGraceTicks > 0 && !temperatureService.isFrozen(player.uniqueId)) {
-                event.isCancelled = true
-                return
-            }
-            state.driverId = null
-            state.speed = 0.0
-            state.mountGraceTicks = 0
+        val seat = state.seatOf(player.uniqueId) ?: return
+
+        val graceTicks = when (seat) {
+            VehicleSeat.DRIVER -> state.mountGraceTicks
+            VehicleSeat.PASSENGER -> state.passengerMountGraceTicks
+        }
+        if (graceTicks > 0 && !temperatureService.isFrozen(player.uniqueId)) {
+            event.isCancelled = true
+            return
+        }
+
+        VehicleSeatLogic.dismount(state, player.uniqueId)
+        if (seat == VehicleSeat.DRIVER) {
             views[vehicleId]?.clearHeadlight()
-            views[vehicleId]?.updateLabelIfDirty(state)
-            if (!temperatureService.isFrozen(player.uniqueId)) {
-                val world = Bukkit.getWorld(state.worldName) ?: player.world
-                val safeExit = findSafeDismountLocation(world, state)
-                Bukkit.getScheduler().runTask(plugin, Runnable {
-                    if (player.isOnline && !player.isDead && !temperatureService.isFrozen(player.uniqueId)) {
-                        safeExit.yaw = player.location.yaw
-                        safeExit.pitch = player.location.pitch
-                        player.teleport(safeExit)
-                        player.playSound(safeExit, Sound.BLOCK_IRON_DOOR_OPEN, 0.65f, 1.1f)
-                    }
-                })
-            }
+        }
+        views[vehicleId]?.updateLabelIfDirty(state)
+
+        if (!temperatureService.isFrozen(player.uniqueId)) {
+            val world = Bukkit.getWorld(state.worldName) ?: player.world
+            val safeExit = findSafeDismountLocation(world, state, preferRightSide = seat == VehicleSeat.PASSENGER)
+            Bukkit.getScheduler().runTask(plugin, Runnable {
+                if (player.isOnline && !player.isDead && !temperatureService.isFrozen(player.uniqueId)) {
+                    safeExit.yaw = player.location.yaw
+                    safeExit.pitch = player.location.pitch
+                    player.teleport(safeExit)
+                    player.playSound(safeExit, Sound.BLOCK_IRON_DOOR_OPEN, 0.65f, 1.1f)
+                }
+            })
         }
     }
 
     @EventHandler
     fun onQuit(event: PlayerQuitEvent) {
-        val state = findVehicleDrivenBy(event.player.uniqueId) ?: return
-        dismountDriver(state, safeTeleport = false)
+        val state = findVehicleWithOccupant(event.player.uniqueId) ?: return
+        dismountOccupant(state, event.player.uniqueId, safeTeleport = false)
     }
 }

@@ -338,9 +338,6 @@ class WinterPlugin : JavaPlugin() {
             setupValidator = { mapConfigManager.validate() }
         )
         sessionImpl.onShowResult = { player, result -> dialogService.openResult(player, result) }
-        snowVehicleService.openCargoDialogCallback = { player, vehicleId ->
-            dialogService.openVehicleCargo(player, vehicleId)
-        }
         dialogStationController = DialogStationController(
             plugin = this,
             configProvider = configProvider,

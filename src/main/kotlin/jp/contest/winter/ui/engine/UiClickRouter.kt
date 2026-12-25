@@ -72,7 +72,7 @@ internal class UiClickRouter(
         views[player] = View(id, session().sessionId, "", System.nanoTime() + 5.minutes.inWholeNanoseconds,
             commandId, handle)
         player.showDialog(CanvasDialogBuilder.build(screen, fields, tips, shaders[player] != false, title,
-            heights[player] ?: 480, keepOpen = id in setOf("lobby", "vehicle_cargo", "frozen_sos", "gallery")))
+            heights[player] ?: 480, keepOpen = id in setOf("lobby", "frozen_sos", "gallery")))
     }
 
     fun height(player: Player, pixels: Int) {
@@ -195,7 +195,7 @@ internal class UiClickRouter(
         view.handle?.let { handle ->
             handle(p, action)
             // 次画面のない操作だけ閉じる。設定入力は標準 Dialog に引き継ぐ。
-            if (view.screen in setOf("lobby", "vehicle_cargo", "frozen_sos") &&
+            if (view.screen in setOf("lobby", "frozen_sos") &&
                 action != "custom" && p !in views) p.closeDialog()
             return
         }
