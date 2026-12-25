@@ -43,7 +43,7 @@ object HudLayout {
         return width
     }
 
-    // 26.3 の ascii.png / nonlatin_european.png の右端 + 1 と、専用の温度単位の送り幅。
+    // 26.3 のビットマップ・unihex フォントと専用の温度単位の送り幅。
     // Dialog は行単位で中央揃えされるため、送りの差は背景の継ぎ目にも現れる。
     fun estimateTextWidthPx(text: String): Int = text.sumOf { ch ->
         when (ch) {
@@ -53,7 +53,8 @@ object HudLayout {
             '<', '>', 'f', 'k' -> 5
             '@', '~' -> 7
             '×' -> 6
-            '∞' -> 8
+            '∞', '…' -> 8
+            '✓' -> 4 // 26.3 の unihex: 7 ドットを半分に切り捨て、送りに 1px 加算。
             '℃' -> 11
             else -> if (ch.code < 128) 6 else 9
         }

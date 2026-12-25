@@ -93,8 +93,20 @@ class UiEngineTest {
         }
         for ((screen, label) in variants) {
             val fields = when (screen.id) {
-                "craft", "ally" -> listOf(screen.field("stock", "24/18"), screen.field("material0", "薪"),
-                    screen.field("count0", "✓24/3"))
+                "craft", "ally" -> buildList {
+                    add(screen.field("stock", "24/18"))
+                    val materials = listOf("薪" to "0/2", "スクラップ" to "✓3/3", "つきたて餅" to "✓15/2")
+                    materials.forEachIndexed { i, (name, count) ->
+                        add(screen.field("material$i", name))
+                        val key = "count$i"
+                        val field = screen.field(key, count)
+                        val slot = screen.slots.getValue(key)
+                        val countWidth = count.fold(0) { width, c -> width + if (c == '✓') 4 else 6 }
+                        assertEquals(count, field.text)
+                        assertEquals(slot.x + slot.maxWidth, field.x + countWidth, "${screen.id}: $count")
+                        add(field)
+                    }
+                }
                 "lobby" -> listOf(Overlay(9, 20, "選択中  $label    参加予定 1人"),
                     Overlay(11, 20, "師走 08:00    正月 10:00    節分 無制限"))
                 "result", "defeat" -> listOf(Overlay(5, 108, "MVP   Matchaan"), Overlay(6, 35, "  惜敗"),
@@ -137,6 +149,7 @@ class UiEngineTest {
                             c == '　' -> error("全角空白の送り幅がフォントに依存しています")
                             c == '.' || c == ':' -> 2
                             c == 't' -> 4
+                            c == '✓' -> 4
                             c == '℃' -> 11
                             c.code > 127 -> 9
                             else -> 6
