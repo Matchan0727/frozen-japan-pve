@@ -59,7 +59,7 @@ class MapChunkCoverageTest {
         var prepared = 0
         var released = 0
         val storage = object : BlockStorage {
-            override fun loaded(id: UUID) = true
+            override fun heights(id: UUID) = -64 until 320
             override fun prepareChunks(keys: Collection<WorldBlock>) { prepared += keys.size }
             override fun releaseChunks() { released++ }
             override fun restore(key: WorldBlock, snapshot: BlockSnapshot) {}

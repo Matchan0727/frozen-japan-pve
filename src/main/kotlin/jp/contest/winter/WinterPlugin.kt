@@ -698,12 +698,8 @@ class WinterPlugin : JavaPlugin() {
             )
         }
 
-        fun recoverWorldChanges(notifyWhenDone: Boolean = false): Boolean {
-            if (!rollback.pendingRecovery) return true
-            if (recoveryTask != null || disabling) return false
-            sessionImpl.recoveryLock.onRecoveryStarted(notifyWhenDone)
-            rollback.beginRecovery()
-            startRecoveryHud()
+        fun scheduleRecovery() {
+            if (recoveryTask != null) return
             recoveryTask = server.scheduler.runTaskTimer(this, Runnable {
                 val count = try {
                     rollback.tickRecovery {
@@ -719,7 +715,7 @@ class WinterPlugin : JavaPlugin() {
                     stopRecoveryHud()
                     sessionImpl.recoveryLock.onRecoveryAborted()
                     logger.log(java.util.logging.Level.SEVERE,
-                        "ブロック復旧を保留しました。block-rollback.wal を保持し、復旧まで試合開始を停止します。", e)
+                        "ブロック復旧を保留しました。試合開始には復旧が必要です。/winter rollback status で確認できます。", e)
                     return@Runnable
                 } ?: return@Runnable
                 recoveryTask?.cancel()
@@ -728,7 +724,26 @@ class WinterPlugin : JavaPlugin() {
                 afterRecovery = null
                 resume?.invoke()
             }, 1L, 1L)
+        }
+
+        fun recoverWorldChanges(notifyWhenDone: Boolean = false): Boolean {
+            if (!rollback.pendingRecovery) return true
+            if (recoveryTask != null || disabling || rollback.active) return false
+            sessionImpl.recoveryLock.onRecoveryStarted(notifyWhenDone)
+            rollback.beginRecovery()
+            startRecoveryHud()
+            scheduleRecovery()
             return false
+        }
+
+        fun forceClearRollback(): Boolean {
+            if (disabling || !rollback.beginForceClear()) return false
+            afterRecovery = null
+            stopRecoveryHud()
+            sessionImpl.recoveryLock.onRecoveryAborted()
+            sessionImpl.recoveryLock.onRecoveryStarted(notifyWhenDone = false)
+            scheduleRecovery()
+            return true
         }
 
         fun finishWorldChanges() {
@@ -986,11 +1001,19 @@ class WinterPlugin : JavaPlugin() {
                 hearthTemplateManager,
                 caveGenerator,
                 itemCatalog,
-                lobbyVoteService
+                retryRollback = {
+                    if (disabling || rollback.active || rollback.isRecovering || !rollback.pendingRecovery) false
+                    else {
+                        recoverWorldChanges(notifyWhenDone = true)
+                        true
+                    }
+                },
+                forceClearRollback = ::forceClearRollback,
+                lobbyVoteService = lobbyVoteService
             )
         }
 
-        // 遅れて読み込まれるステージも UUID で照合し、復旧後にロビーを描画する。
+        // 起動時の復旧完了後、またはステージのロード後にロビーを描画する。
         fun prepareLobby() {
             if (rollback.active || !recoverWorldChanges()) return
             mapStageService.getWorld(sessionImpl.currentStage)?.let {

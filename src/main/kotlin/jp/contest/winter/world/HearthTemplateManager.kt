@@ -164,8 +164,10 @@ class HearthTemplateManager(private val plugin: JavaPlugin, private val rollback
         val origin = HearthTemplatePlacement.computeOrigin(targetRegion, tpl.sizeX, tpl.sizeY, tpl.sizeZ)
         for ((key, dataStr) in tpl.blocks) {
             val (dx, dy, dz) = HearthBlockTemplate.parseKey(key) ?: continue
+            val y = origin.y + dy
+            if (y !in world.blockHeights) continue
             val blockData = runCatching { Bukkit.createBlockData(dataStr) }.getOrNull() ?: continue
-            val block = world.getBlockAt(origin.x + dx, origin.y + dy, origin.z + dz)
+            val block = world.getBlockAt(origin.x + dx, y, origin.z + dz)
             if (block.blockData.asString != dataStr) {
                 rollback.beforeReplace(block)
                 block.setBlockData(blockData, false)

@@ -5,6 +5,7 @@ import jp.contest.winter.api.BoundingBox3i
 import jp.contest.winter.api.GamePhase
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.ZoneId
+import jp.contest.winter.core.RecoveryLockCoordinator
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.event.block.Action
@@ -50,7 +51,7 @@ class WorldBlockServiceTest {
     private var failRestore: WorldBlock? = null
     private val games = mutableListOf<WorldBlockRollbackService>()
     private val storage = object : BlockStorage {
-        override fun loaded(id: UUID) = id != unavailable
+        override fun heights(id: UUID) = if (id == unavailable) null else -64 until 320
         override fun restore(key: WorldBlock, snapshot: BlockSnapshot) {
             check(Files.exists(file))
             check(key != failRestore)
@@ -58,8 +59,8 @@ class WorldBlockServiceTest {
         }
     }
 
-    private fun service(nanoTime: () -> Long = { 0L }) =
-        WorldBlockRollbackService(BlockRollbackJournal(file), storage, nanoTime).also(games::add)
+    private fun service(warn: (String) -> Unit = {}, nanoTime: () -> Long = { 0L }) =
+        WorldBlockRollbackService(BlockRollbackJournal(file), storage, nanoTime, warn).also(games::add)
 
     @AfterEach
     fun closeJournals() = games.forEach { it.shutdown() }
@@ -121,12 +122,9 @@ class WorldBlockServiceTest {
         }
         // ワールド復元前にプラグインが停止した状態を模擬する。
         journal.close()
-        unavailable = keys.last().world
         val restart = service()
-        assertThrows(IllegalStateException::class.java) { restart.awaitRecovery() }
         assertThrows(IllegalStateException::class.java) { restart.include(key.world) }
         assertTrue(restart.pendingRecovery)
-        unavailable = null
         failRestore = keys[1]
         assertThrows(IllegalStateException::class.java) { restart.awaitRecovery() }
         assertEquals("original0", blocks[keys.first()])
@@ -137,6 +135,84 @@ class WorldBlockServiceTest {
         keys.forEachIndexed { index, at -> assertEquals("original$index", blocks[at]) }
         assertFalse(Files.exists(file))
         assertEquals(0, restart.awaitRecovery())
+    }
+
+    @Test
+    fun 高度範囲外の変更を記録せず連続警告を抑制する() {
+        val warnings = mutableListOf<String>()
+        val game = service(warn = { warnings.add(it) })
+        game.awaitRecovery()
+        game.include(key.world)
+        for (y in listOf(-65, 320)) {
+            game.remember(key.copy(pos = key.pos.copy(y = y))) {
+                error("範囲外のブロックを読み取った")
+            }
+        }
+        assertEquals(1, warnings.size)
+        assertTrue(warnings.single().contains("y=-65"))
+        game.finish()
+        assertEquals(0, game.awaitRecovery())
+        assertFalse(Files.exists(file))
+    }
+
+    @Test
+    fun 起動時に不正座標と欠落ワールドをスキップし正常座標を復元してロックを解除する() {
+        val low = key.copy(pos = key.pos.copy(y = -65))
+        val floor = key.copy(pos = key.pos.copy(y = -64))
+        val ceiling = key.copy(pos = key.pos.copy(y = 319))
+        val missing = key.copy(world = UUID.randomUUID())
+        unavailable = missing.world
+        BlockRollbackJournal(file).use {
+            it.append(low, BlockSnapshot("invalid"))
+            it.append(floor, BlockSnapshot("bedrock"))
+            it.append(missing, BlockSnapshot("missing"))
+            it.append(ceiling, BlockSnapshot("stone"))
+        }
+        val warnings = mutableListOf<String>()
+        val game = service(warn = { warnings.add(it) })
+        val lock = RecoveryLockCoordinator { game.isRecovering }
+        lock.onRecoveryStarted(notifyWhenDone = false)
+        var completed: Int? = null
+        game.onRecoveryCompleted = {
+            completed = it
+            lock.onRecoveryCompleted(it, notify = { _, _ -> }, executeDeferredLobbyReturn = {})
+        }
+        assertNotNull(lock.checkStartAllowed())
+
+        assertEquals(2, game.awaitRecovery())
+        assertEquals(mapOf(floor to "bedrock", ceiling to "stone"), blocks)
+        assertEquals(2, completed)
+        assertEquals(2, warnings.size)
+        assertTrue(warnings.any { "y=-65" in it && "高さの範囲外" in it })
+        assertTrue(warnings.any { missing.world.toString() in it && "ワールドが見つかりません" in it })
+        assertFalse(Files.exists(file))
+        assertFalse(game.pendingRecovery)
+        assertFalse(game.isRecovering)
+        assertNull(lock.checkStartAllowed())
+        game.include(key.world)
+    }
+
+    @Test
+    fun 強制解除は保留中のWALを退避し新しい記録を受け付ける() {
+        BlockRollbackJournal(file).use { it.append(key, BlockSnapshot("stone")) }
+        val saved = Files.readAllBytes(file)
+        val game = service()
+        failRestore = key
+        assertThrows(IllegalStateException::class.java) { game.awaitRecovery() }
+        assertTrue(game.recoveryStatus().contains("保留件数 1 件"))
+        assertTrue(game.beginForceClear())
+        assertEquals(0, game.awaitRecovery())
+        assertFalse(game.pendingRecovery)
+        assertFalse(Files.exists(file))
+        Files.newDirectoryStream(dir, "block-rollback.wal.discarded-*").use {
+            assertArrayEquals(saved, Files.readAllBytes(it.single()))
+        }
+        failRestore = null
+        game.include(key.world)
+        assertFalse(game.beginForceClear())
+        game.remember(key) { BlockSnapshot("dirt") }
+        game.finishAndRecover()
+        assertEquals("dirt", blocks[key])
     }
 
     @Test

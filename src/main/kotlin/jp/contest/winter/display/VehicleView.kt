@@ -451,6 +451,7 @@ class VehicleView(
         val (worldName, pos) = activeHeadlightPos ?: return
         activeHeadlightPos = null
         val world = Bukkit.getWorld(worldName) ?: return
+        if (pos.y !in world.minHeight until world.maxHeight) return
         val block = world.getBlockAt(pos.x, pos.y, pos.z)
         if (block.type == Material.LIGHT) {
             rollback.beforeReplace(block)

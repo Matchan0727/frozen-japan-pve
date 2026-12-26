@@ -11,9 +11,11 @@ import org.bukkit.block.Block
 import org.bukkit.block.BlockState
 import org.bukkit.block.TileState
 import org.bukkit.event.block.Action
+import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
+import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
 internal data class WorldBlock(val world: UUID, val pos: BlockPos) {
@@ -38,7 +40,8 @@ data class RecoveryProgress(
 class WorldBlockRollbackService internal constructor(
     private val journal: BlockRollbackJournal,
     private val storage: BlockStorage = PaperBlockStorage(),
-    private val nanoTime: () -> Long = System::nanoTime
+    private val nanoTime: () -> Long = System::nanoTime,
+    private val warn: (String) -> Unit = {}
 ) {
     private val recorded = mutableSetOf<WorldBlock>()
     private val liveTiles = mutableMapOf<WorldBlock, BlockState>()
@@ -48,9 +51,13 @@ class WorldBlockRollbackService internal constructor(
     internal var pendingRecovery = true
         private set
     private var recovery: Recovery? = null
+    private var discard: CompletableFuture<Path?>? = null
+    private var recoveryCount: Int? = null
+    private var failure: String? = null
+    private var lastRecordingWarning: Long? = null
 
     val isRecovering: Boolean
-        get() = recovery != null
+        get() = recovery != null || discard != null
 
     var onRecoveryCompleted: ((restoredCount: Int) -> Unit)? = null
 
@@ -59,8 +66,29 @@ class WorldBlockRollbackService internal constructor(
         return when {
             work.blocks == null -> RecoveryProgress(0, 0, preparing = true)
             work.deletion != null -> RecoveryProgress(work.count, work.count, preparing = false)
-            else -> RecoveryProgress(work.restored, work.count, preparing = false)
+            else -> RecoveryProgress(work.restored + work.skipped, work.count, preparing = false)
         }
+    }
+
+    internal fun recoveryStatus(): String {
+        val work = recovery
+        val state = when {
+            active -> "試合中（変更を記録中）"
+            discard != null -> "WAL 退避中"
+            work?.deletion != null -> "WAL 整理中"
+            work != null && work.blocks == null -> "WAL 読み込み中"
+            work != null -> "復旧中（復元 ${work.restored} 件、スキップ ${work.skipped} 件）"
+            pendingRecovery && failure != null -> "復旧保留（$failure）"
+            pendingRecovery -> "復旧待ち"
+            else -> "待機中"
+        }
+        val count = when {
+            active -> recorded.size
+            !pendingRecovery -> 0
+            work != null && work.blocks != null -> work.count - work.restored - work.skipped
+            else -> recoveryCount
+        }
+        return "$state / 保留件数 ${count?.let { "$it 件" } ?: "不明"}"
     }
 
     private class Recovery(val loading: CompletableFuture<RecoveryRecords>) {
@@ -68,6 +96,7 @@ class WorldBlockRollbackService internal constructor(
         var waiting: Map.Entry<WorldBlock, BlockSnapshot>? = null
         var count = 0
         var restored = 0
+        var skipped = 0
         var deletion: CompletableFuture<Unit>? = null
     }
 
@@ -79,9 +108,32 @@ class WorldBlockRollbackService internal constructor(
     internal fun tracks(world: UUID) = world in worlds
     internal fun tracks(block: Block) = active && tracks(block.world.uid)
 
-    internal fun remember(key: WorldBlock, capture: () -> BlockSnapshot) {
+    private fun invalidReason(key: WorldBlock): String? {
+        val heights = storage.heights(key.world) ?: return "対象ワールドが見つかりません"
+        return if (key.pos.y in heights) null else "高さの範囲外 (有効範囲 $heights)"
+    }
+
+    private fun warnRecording(key: WorldBlock, reason: String) {
+        val now = nanoTime()
+        val previous = lastRecordingWarning
+        if (previous == null || now - previous >= TimeUnit.SECONDS.toNanos(30)) {
+            lastRecordingWarning = now
+            warn("ブロック復旧記録をスキップしました。$key 理由: $reason")
+        }
+    }
+
+    internal fun remember(key: WorldBlock, capture: () -> BlockSnapshot?) {
         if (!tracks(key.world) || key in recorded) return
-        journal.append(key, capture())
+        val reason = invalidReason(key)
+        if (reason != null) {
+            warnRecording(key, reason)
+            return
+        }
+        val snapshot = capture() ?: run {
+            warnRecording(key, "取得元の高さが範囲外")
+            return
+        }
+        journal.append(key, snapshot)
         recorded.add(key)
     }
 
@@ -98,8 +150,9 @@ class WorldBlockRollbackService internal constructor(
         val key = WorldBlock(block)
         remember(key) {
             val state = replaced ?: block.state
+            val snapshot = PaperBlockStorage.capture(state) ?: return@remember null
             if (state is TileState) liveTiles[key] = state
-            PaperBlockStorage.capture(state)
+            snapshot
         }
     }
 
@@ -116,6 +169,7 @@ class WorldBlockRollbackService internal constructor(
     internal fun finish() {
         if (!active) return
         pendingRecovery = true
+        recoveryCount = recorded.size
         worlds.clear()
         playerPlacedBlocks.clear()
         recorded.clear()
@@ -123,27 +177,43 @@ class WorldBlockRollbackService internal constructor(
 
     internal fun beginRecovery() {
         check(!active)
-        if (pendingRecovery && recovery == null) recovery = Recovery(journal.prepareRecovery())
+        if (pendingRecovery && !isRecovering) {
+            failure = null
+            recovery = Recovery(journal.prepareRecovery())
+        }
+    }
+
+    internal fun beginForceClear(): Boolean {
+        if (!pendingRecovery || active || discard != null || recovery?.deletion != null) return false
+        discard = journal.archiveAndDiscard()
+        recovery = null
+        failure = null
+        return true
     }
 
     /** 1 tick に最大 200 ブロックを復元する。チャンクの保存は Paper の自動保存に任せる。 */
     internal fun tickRecovery(onRestoreStart: () -> Unit = {}): Int? {
-        val work = recovery ?: return null
         try {
+            discard?.let { task ->
+                if (!task.isDone) return null
+                val archive = task.join()
+                warn("管理者操作でブロック復旧保留を解除しました。退避先: ${archive ?: "WAL なし"}")
+                return completeRecovery(0)
+            }
+            val work = recovery ?: return null
             val deletion = work.deletion
             if (deletion != null) {
                 if (!deletion.isDone) return null
                 deletion.join()
-                return completeRecovery(work.count)
+                return completeRecovery(work.restored)
             }
             if (work.blocks == null) {
                 if (!work.loading.isDone) return null
                 val records = work.loading.join()
                 if (!records.exists) return completeRecovery(0)
-                val missing = records.worlds.filterNot(storage::loaded)
-                check(missing.isEmpty()) { "復元対象のワールドが未ロードです $missing" }
                 work.blocks = records.blocks.iterator()
                 work.count = records.blocks.size
+                recoveryCount = work.count
                 if (work.count > 0) {
                     storage.prepareChunks(records.blocks.keys)
                     onRestoreStart()
@@ -152,28 +222,35 @@ class WorldBlockRollbackService internal constructor(
             val blocks = checkNotNull(work.blocks)
             if (work.waiting != null || blocks.hasNext()) {
                 val start = nanoTime()
-                repeat(200) { index ->
+                for (index in 0 until 200) {
                     if (index > 0 && nanoTime() - start >= 2_000_000L) return null
-                    val next = work.waiting ?: if (blocks.hasNext()) blocks.next() else return null
+                    val next = work.waiting ?: if (blocks.hasNext()) blocks.next() else break
                     val (key, snapshot) = next
-                    if (!storage.ready(key)) {
-                        work.waiting = next
-                        return null
+                    work.waiting = next
+                    try {
+                        invalidReason(key)?.let { throw UnrestorableBlockException(it) }
+                        if (!storage.ready(key)) return null
+                        val live = liveTiles[key]
+                        if (live == null) storage.restore(key, snapshot)
+                        else check(live.update(true, false)) { "ブロックエンティティ復元失敗 $key" }
+                        work.restored++
+                    } catch (e: UnrestorableBlockException) {
+                        warn("ブロック復旧レコードをスキップしました。$key 理由: ${e.reason}")
+                        work.skipped++
                     }
                     work.waiting = null
-                    val live = liveTiles[key]
-                    if (live == null) storage.restore(key, snapshot)
-                    else check(live.update(true, false)) { "ブロックエンティティ復元失敗 $key" }
-                    work.restored++
                 }
-                return null
+                if (blocks.hasNext()) return null
             }
             work.deletion = journal.complete()
             return null
         } catch (e: Exception) {
+            val cause = if (e is CompletionException) e.cause ?: e else e
             storage.releaseChunks()
             recovery = null
-            throw if (e is CompletionException) e.cause ?: e else e
+            discard = null
+            failure = cause.message ?: cause.javaClass.simpleName
+            throw cause
         }
     }
 
@@ -181,6 +258,9 @@ class WorldBlockRollbackService internal constructor(
         storage.releaseChunks()
         liveTiles.clear()
         recovery = null
+        discard = null
+        recoveryCount = 0
+        failure = null
         pendingRecovery = false
         onRecoveryCompleted?.invoke(count)
         return count

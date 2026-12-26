@@ -28,7 +28,7 @@ internal class SnowControl(
         }
         val local = if (rollback.active) config.base(block.location) ?: return false else config.local(block.location)
         return WorldBlockRules.snowFreeColumn(config.currentConfig.mapAnchors.zones, local.blockX, local.blockZ) ||
-            WorldBlockRules.iceBelow(block.getRelative(BlockFace.DOWN).type)
+            block.relativeInBuildHeight(BlockFace.DOWN)?.type?.let(WorldBlockRules::iceBelow) == true
     }
 
     fun reset() {
@@ -71,11 +71,11 @@ internal class SnowControl(
         for (x in startX..startX + 15) for (z in startZ..startZ + 15) {
             if (!WorldBlockRules.snowFreeColumn(zones, x, z)) continue
             val y = world.getHighestBlockYAt(x, z, HeightMap.WORLD_SURFACE)
-            if (y <= world.minHeight) continue
+            if (y !in world.blockHeights) continue
             val top = world.getBlockAt(x, y, z)
             if (top.type != Material.SNOW || WorldBlock(top) in rollback.playerPlacedBlocks) continue
             snow.add(top)
-            val below = top.getRelative(BlockFace.DOWN)
+            val below = top.relativeInBuildHeight(BlockFace.DOWN) ?: continue
             val data = below.blockData as? Snowable ?: continue
             if (data.isSnowy) ground[below] = data
         }
