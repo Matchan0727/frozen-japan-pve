@@ -2,12 +2,15 @@ package jp.contest.winter.world
 
 import jp.contest.winter.api.BlockPos
 import jp.contest.winter.api.BoundingBox3i
+import jp.contest.winter.api.GamePhase
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.ZoneId
+import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.block.Block
 import org.bukkit.block.BlockState
 import org.bukkit.block.TileState
+import org.bukkit.event.block.Action
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
@@ -283,26 +286,178 @@ internal class HarvestableBlockService(private val rules: List<HarvestableBlockR
 }
 
 internal object WorldBlockRules {
+    fun canActivelyModifyWorld(
+        gameMode: GameMode,
+        phase: GamePhase,
+        isRecovering: Boolean,
+        isParticipant: Boolean,
+        worldTracked: Boolean
+    ): Boolean {
+        if (gameMode == GameMode.CREATIVE) return true
+        if (gameMode != GameMode.SURVIVAL && gameMode != GameMode.ADVENTURE) return false
+        return phase == GamePhase.ACTIVE && !isRecovering && isParticipant && worldTracked
+    }
+
     fun dropsMountainMushroom(zone: ZoneId?, material: Material, roll: Double): Boolean =
         zone == ZoneId.MOUNTAIN && HarvestableBlockRule.isLog(material) && roll < 0.25
-
-    // 他のエリアと重なっていても拠点の原木保護を優先する。
-    fun protectedLog(town: BoundingBox3i?, pos: BlockPos, material: Material) =
-        town?.contains(pos.x, pos.y, pos.z) == true && HarvestableBlockRule.isLog(material)
 
     // 気温・HUD 用の雪山は採掘可能。範囲が重なる場合は町・橋・市街地の保護を優先する。
     private val protectedZones = setOf(ZoneId.BASE_TOWN, ZoneId.BRIDGE_RIVER, ZoneId.CITY)
 
-    fun canBreak(zones: Map<ZoneId, BoundingBox3i>, pos: BlockPos, placed: Boolean, locked: Boolean) =
-        !locked && (placed || protectedZones.none { zones[it]?.contains(pos.x, pos.y, pos.z) == true })
-    fun canPlace(locked: Boolean) = !locked
-
-    // 雪は地面の上に生成される。設定の高さを超える屋根・橋面も水平範囲で保護する。
-    fun snowFreeColumn(zones: Map<ZoneId, BoundingBox3i>, x: Int, z: Int) =
+    fun inProtectedColumn(zones: Map<ZoneId, BoundingBox3i>, x: Int, z: Int): Boolean =
         protectedZones.any { zone ->
             val box = zones[zone] ?: return@any false
             x in box.minX..box.maxX && z in box.minZ..box.maxZ
         }
+
+    fun isProtectedArea(zones: Map<ZoneId, BoundingBox3i>, pos: BlockPos, zone: ZoneId? = null): Boolean =
+        inProtectedColumn(zones, pos.x, pos.z) ||
+            zone == ZoneId.CAVE ||
+            zones[ZoneId.CAVE]?.contains(pos.x, pos.y, pos.z) == true
+
+    // 他のエリアと重なっていても町・橋・市街地（高さ無制限カラム）および洞窟の原木保護を優先する。
+    fun protectedLog(
+        zones: Map<ZoneId, BoundingBox3i>,
+        pos: BlockPos,
+        material: Material,
+        zone: ZoneId? = null
+    ): Boolean = HarvestableBlockRule.isLog(material) && isProtectedArea(zones, pos, zone)
+
+    fun protectedLog(town: BoundingBox3i?, pos: BlockPos, material: Material): Boolean =
+        if (town == null) false else protectedLog(mapOf(ZoneId.BASE_TOWN to town), pos, material)
+
+    fun canBreak(
+        zones: Map<ZoneId, BoundingBox3i>,
+        pos: BlockPos,
+        placed: Boolean,
+        locked: Boolean,
+        zone: ZoneId? = null
+    ): Boolean = !locked && (placed || !isProtectedArea(zones, pos, zone))
+
+    fun canPlace(locked: Boolean) = !locked
+
+    private val shovelPathTargets = setOf(
+        Material.GRASS_BLOCK,
+        Material.DIRT,
+        Material.COARSE_DIRT,
+        Material.PODZOL,
+        Material.MYCELIUM,
+        Material.ROOTED_DIRT,
+        Material.CAMPFIRE,
+        Material.SOUL_CAMPFIRE
+    )
+
+    private val hoeTillTargets = setOf(
+        Material.GRASS_BLOCK,
+        Material.DIRT,
+        Material.COARSE_DIRT,
+        Material.DIRT_PATH,
+        Material.ROOTED_DIRT
+    )
+
+    private val mutatingItems = setOf(
+        Material.FLINT_AND_STEEL,
+        Material.FIRE_CHARGE,
+        Material.BONE_MEAL,
+        Material.HONEYCOMB,
+        Material.BRUSH,
+        Material.GLOW_INK_SAC,
+        Material.INK_SAC
+    )
+
+    private val mutatingBlocks = setOf(
+        Material.SWEET_BERRY_BUSH,
+        Material.CAVE_VINES,
+        Material.CAVE_VINES_PLANT,
+        Material.CAKE,
+        Material.DRAGON_EGG,
+        Material.RESPAWN_ANCHOR,
+        Material.TNT,
+        Material.COMPOSTER,
+        Material.CAULDRON,
+        Material.WATER_CAULDRON,
+        Material.LAVA_CAULDRON,
+        Material.POWDER_SNOW_CAULDRON,
+        Material.CHISELED_BOOKSHELF,
+        Material.DECORATED_POT,
+        Material.JUKEBOX,
+        Material.LECTERN,
+        Material.REPEATER,
+        Material.COMPARATOR,
+        Material.DAYLIGHT_DETECTOR,
+        Material.NOTE_BLOCK,
+        Material.ANVIL,
+        Material.CHIPPED_ANVIL,
+        Material.DAMAGED_ANVIL
+    )
+
+    fun isBlockMutatingInteraction(action: Action, blockType: Material, itemType: Material?): Boolean {
+        if (action == Action.PHYSICAL) {
+            return blockType == Material.FARMLAND ||
+                blockType == Material.TURTLE_EGG ||
+                blockType == Material.SNIFFER_EGG
+        }
+        if (action != Action.RIGHT_CLICK_BLOCK) return false
+
+        val blockName = blockType.name
+        if (blockType == Material.FLOWER_POT ||
+            blockName.startsWith("POTTED_") ||
+            blockName.endsWith("_CANDLE_CAKE") ||
+            blockType in mutatingBlocks ||
+            isSign(blockType)
+        ) {
+            return true
+        }
+
+        if (itemType == null) return false
+        val itemName = itemType.name
+        return when {
+            itemName.endsWith("_AXE") ->
+                HarvestableBlockRule.isLog(blockType) ||
+                    blockName.endsWith("_STEM") ||
+                    blockName.endsWith("_HYPHAE") ||
+                    blockType == Material.BAMBOO_BLOCK ||
+                    "COPPER" in blockName
+            itemName.endsWith("_SHOVEL") -> blockType in shovelPathTargets
+            itemName.endsWith("_HOE") -> blockType in hoeTillTargets
+            itemType == Material.SHEARS ->
+                blockType == Material.PUMPKIN ||
+                    blockType == Material.BEEHIVE ||
+                    blockType == Material.BEE_NEST
+            itemType in mutatingItems ||
+                itemName.endsWith("_DYE") ||
+                "BUCKET" in itemName -> true
+            else -> false
+        }
+    }
+
+    private fun isSign(material: Material): Boolean {
+        val name = material.name
+        return name.endsWith("_SIGN") || name.endsWith("_WALL_SIGN") ||
+            name.endsWith("_HANGING_SIGN") || name.endsWith("_WALL_HANGING_SIGN")
+    }
+
+    private fun isTrapdoor(material: Material): Boolean = material.name.endsWith("_TRAPDOOR")
+
+    private fun isBed(material: Material): Boolean = material.name.endsWith("_BED")
+
+    fun shouldCancelWaitingInteract(
+        action: Action,
+        blockType: Material,
+        itemType: Material?,
+        isInventoryHolder: Boolean
+    ): Boolean {
+        if (isBlockMutatingInteraction(action, blockType, itemType)) return true
+        return action == Action.RIGHT_CLICK_BLOCK && (
+            isInventoryHolder ||
+                isTrapdoor(blockType) ||
+                isBed(blockType)
+            )
+    }
+
+    // 雪は地面の上に生成される。設定の高さを超える屋根・橋面も水平範囲で保護する。
+    fun snowFreeColumn(zones: Map<ZoneId, BoundingBox3i>, x: Int, z: Int) =
+        inProtectedColumn(zones, x, z)
 
     fun snowFreeChunk(zones: Map<ZoneId, BoundingBox3i>, cx: Int, cz: Int) =
         protectedZones.any { zone ->

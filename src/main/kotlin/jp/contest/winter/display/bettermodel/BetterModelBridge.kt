@@ -10,6 +10,7 @@ import kr.toxicity.model.api.tracker.EntityTracker
 import kr.toxicity.model.api.tracker.ModelScaler
 import kr.toxicity.model.api.tracker.Tracker
 import kr.toxicity.model.api.tracker.TrackerModifier
+import kr.toxicity.model.api.tracker.TrackerUpdateAction
 import org.bukkit.Location
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
@@ -28,7 +29,8 @@ class BetterModelBridge(
         val entityId: UUID,
         val modelId: String,
         val worldName: String,
-        val tracker: EntityTracker
+        val tracker: EntityTracker,
+        var glowing: Boolean = false
     )
 
     private data class PropEntry(
@@ -68,7 +70,7 @@ class BetterModelBridge(
         return try {
             val renderer = BetterModel.modelOrNull(modelId) ?: return false
             detachModel(entity)
-            val hideBase = EntityHideOption(true, true, true, false)
+            val hideBase = EntityHideOption(true, true, true, true)
             val safeScale = scale.takeIf { it.isFinite() && it > 0f } ?: 1.0f
             val tracker = renderer.getOrCreate(BukkitAdapter.adapt(entity), trackerModifier) { created ->
                 createdTracker = created
@@ -107,6 +109,18 @@ class BetterModelBridge(
 
     override fun updateEntityScale(entityId: UUID, scale: Float) {
         entityTrackers[entityId]?.tracker?.takeUnless { it.isClosed }?.scaler(ModelScaler.value(scale))
+    }
+
+    override fun setEntityModelGlow(entityId: UUID, glowing: Boolean): Boolean {
+        val entry = entityTrackers[entityId] ?: return false
+        val tracker = entry.tracker
+        if (tracker.isClosed) return false
+        if (entry.glowing != glowing) {
+            if (tracker.bones().none { it.display != null }) return false
+            tracker.update(TrackerUpdateAction.glow(glowing))
+            entry.glowing = glowing
+        }
+        return true
     }
 
     override fun spawnPropModel(key: String, location: Location, modelId: String, yaw: Float): Boolean {

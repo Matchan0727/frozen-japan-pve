@@ -1,5 +1,6 @@
 package jp.contest.winter.skill
 
+import io.papermc.paper.datacomponent.DataComponentTypes
 import jp.contest.winter.core.SessionDrops
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.RecipeEntry
@@ -200,6 +201,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
         for ((material, amount) in StarterSupplies.vanilla) {
             val stack = ItemStack.of(material, amount)
             stack.editPersistentDataContainer { it.set(ItemFactory.KEY_STARTER_TOOL, org.bukkit.persistence.PersistentDataType.BYTE, 1.toByte()) }
+            if (material == Material.SHIELD) stack.setData(DataComponentTypes.UNBREAKABLE)
             if (material == Material.SHIELD && inv.itemInOffHand.type.isAir) inv.setItemInOffHand(stack)
             else toAdd.add(stack)
         }

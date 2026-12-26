@@ -315,6 +315,7 @@ class WinterPlugin : JavaPlugin() {
         )
         allySummonRef = allySummonService
         allySummonService.isSleepingInKotatsuProvider = { enemyId -> kotatsuTrapService.isEnemySleeping(enemyId) }
+        allySummonService.highlightScoutedEnemy = combatService::highlightScoutedEnemy
         displayFacade.isEnemyDisplaced = combatService::isEnemyDisplaced
         combatService.kotatsuTrapService = kotatsuTrapService
         combatService.allySummonService = allySummonService
@@ -586,8 +587,21 @@ class WinterPlugin : JavaPlugin() {
             harvest.restoreAll()
         }
         server.pluginManager.registerEvents(snowControl, this)
-        val blockListener = WorldBlockListener(mapConfigManager, rollback, harvest, snowControl, skillService,
-            chunkTickets, itemUseListener::canUse) { sessionImpl.sessionId }
+        val blockListener = WorldBlockListener(
+            config = mapConfigManager,
+            rollback = rollback,
+            harvest = harvest,
+            snowControl = snowControl,
+            skills = skillService,
+            chunkTickets = chunkTickets,
+            canCollectIngredients = itemUseListener::canUse,
+            sessionPhase = { sessionImpl.phase },
+            isParticipant = { playerId -> playerId in sessionImpl.getParticipants() },
+            isDestructibleBarricade = { block ->
+                baseDefenseService.isDestructibleBlock(jp.contest.winter.api.BlockPos(block.x, block.y, block.z))
+            },
+            sessionId = { sessionImpl.sessionId }
+        )
         server.pluginManager.registerEvents(blockListener, this)
         mapStageService.registerBlackoutHook("winter_item_reward_cleanup", priority = 121) { from, to, targetWorld ->
             mapStageService.getWorld(from)?.let { oldWorld ->

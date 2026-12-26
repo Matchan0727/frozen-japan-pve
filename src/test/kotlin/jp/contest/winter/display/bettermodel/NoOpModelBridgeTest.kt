@@ -23,6 +23,7 @@ class NoOpModelBridgeTest {
         assertTrue(bridge.getModelAnimationNames("yukioni").isEmpty())
         assertFalse(bridge.hasEntityModel(randomId))
         assertNull(bridge.getAttachedModelId(randomId))
+        assertFalse(bridge.setEntityModelGlow(randomId, true))
         assertFalse(bridge.spawnPropModel("test", loc, "firewood_bundle", 0f))
         assertDoesNotThrow { bridge.movePropModel("test", loc, 90f) }
         assertFalse(bridge.hasPropModel("test"))

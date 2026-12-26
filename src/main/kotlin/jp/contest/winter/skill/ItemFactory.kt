@@ -9,6 +9,7 @@ import io.papermc.paper.datacomponent.item.ItemLore
 import io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.PdcKeys
+import net.kyori.adventure.key.Key
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Color
 import org.bukkit.Material
@@ -27,8 +28,9 @@ object ItemFactory {
 
     private val mm = MiniMessage.miniMessage()
 
-    const val STARTER_BLADE_ATTACK_DAMAGE: Double = 5.5
+    const val STARTER_BLADE_ATTACK_DAMAGE: Double = 6.5
     const val STARTER_BLADE_ATTACK_SPEED: Double = 1.7
+    private val starterBladeDamageKey = NamespacedKey(PdcKeys.NAMESPACE, "starter_blade_damage")
     const val T1_COAT_COLOR_RGB: Int = 0x2B4C7E
     const val T2_COAT_COLOR_RGB: Int = 0x2899B8
 
@@ -46,7 +48,8 @@ object ItemFactory {
 
     fun createItem(itemId: ItemId, amount: Int = 1, qualityTier: Int = 1): ItemStack {
         val safeTier = qualityTier.coerceIn(1, 3)
-        val stack = ItemStack.of(itemId.baseMaterial)
+        // 雪玉は飲食コンポーネントより投擲を優先するため、表示モデルだけを引き継ぐ。
+        val stack = ItemStack.of(if (itemId == ItemId.FRESH_MOCHI) Material.CLAY_BALL else itemId.baseMaterial)
         stack.amount = amount.coerceIn(1, 64)
 
         val qualityPrefix = when (safeTier) {
@@ -126,6 +129,7 @@ object ItemFactory {
                     .build()
             )
         }
+        mochiNutrition(itemId)?.let { makeMochiEdible(stack, itemId, it) }
 
         when (itemId) {
             ItemId.RIVER_FISH, ItemId.BEAR_MEAT -> {
@@ -184,27 +188,7 @@ object ItemFactory {
             }
             ItemId.STARTER_WINTER_BLADE -> {
                 stack.setData(DataComponentTypes.UNBREAKABLE)
-                val modifiers = ItemAttributeModifiers.itemAttributes()
-                    .addModifier(
-                        Attribute.ATTACK_DAMAGE,
-                        AttributeModifier(
-                            NamespacedKey(PdcKeys.NAMESPACE, "starter_blade_damage"),
-                            STARTER_BLADE_ATTACK_DAMAGE - 1.0,
-                            AttributeModifier.Operation.ADD_NUMBER,
-                            EquipmentSlotGroup.MAINHAND
-                        )
-                    )
-                    .addModifier(
-                        Attribute.ATTACK_SPEED,
-                        AttributeModifier(
-                            NamespacedKey(PdcKeys.NAMESPACE, "starter_blade_speed"),
-                            STARTER_BLADE_ATTACK_SPEED - 4.0,
-                            AttributeModifier.Operation.ADD_NUMBER,
-                            EquipmentSlotGroup.MAINHAND
-                        )
-                    )
-                    .build()
-                stack.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, modifiers)
+                setStarterBladeAttributes(stack)
             }
             ItemId.WINTER_COAT_T1,
             ItemId.WINTER_COAT_T1_HEAD,
@@ -252,6 +236,67 @@ object ItemFactory {
             }
         }
         return stack
+    }
+
+    internal fun mochiNutrition(itemId: ItemId?): Int? = when (itemId) {
+        ItemId.FRESH_MOCHI -> 3
+        ItemId.ROASTED_MOCHI -> 5
+        ItemId.ZUNDA_MOCHI -> 4
+        else -> null
+    }
+
+    private fun makeMochiEdible(stack: ItemStack, itemId: ItemId, nutrition: Int) {
+        if (itemId == ItemId.FRESH_MOCHI) {
+            stack.setData(DataComponentTypes.ITEM_MODEL, Key.key("minecraft", "snowball"))
+            stack.setData(DataComponentTypes.MAX_STACK_SIZE, 16)
+        }
+        stack.setData(
+            DataComponentTypes.FOOD,
+            FoodProperties.food().nutrition(nutrition).saturation(0.4f).canAlwaysEat(true).build()
+        )
+        stack.setData(
+            DataComponentTypes.CONSUMABLE,
+            Consumable.consumable().consumeSeconds(1.2f).animation(ItemUseAnimation.EAT).build()
+        )
+    }
+
+    private fun setStarterBladeAttributes(stack: ItemStack) {
+        stack.setData(
+            DataComponentTypes.ATTRIBUTE_MODIFIERS,
+            ItemAttributeModifiers.itemAttributes()
+                .addModifier(Attribute.ATTACK_DAMAGE, AttributeModifier(
+                    starterBladeDamageKey, STARTER_BLADE_ATTACK_DAMAGE - 1.0,
+                    AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND
+                ))
+                .addModifier(Attribute.ATTACK_SPEED, AttributeModifier(
+                    NamespacedKey(PdcKeys.NAMESPACE, "starter_blade_speed"), STARTER_BLADE_ATTACK_SPEED - 4.0,
+                    AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND
+                ))
+                .build()
+        )
+    }
+
+    /** 旧個体の個数・品質・セッションタグを保ったまま、変更した部品のみを更新する。 */
+    internal fun upgradeCombatItem(stack: ItemStack): ItemStack? {
+        val itemId = identifyItem(stack) ?: return null
+        val nutrition = mochiNutrition(itemId)
+        val legacyFreshMochi = itemId == ItemId.FRESH_MOCHI && stack.type == Material.SNOWBALL
+        val upgraded = when {
+            nutrition != null && (legacyFreshMochi || !stack.hasData(DataComponentTypes.CONSUMABLE)) -> {
+                val copy = if (legacyFreshMochi) stack.withType(Material.CLAY_BALL) else stack.clone()
+                makeMochiEdible(copy, itemId, nutrition)
+                copy
+            }
+            itemId == ItemId.STARTER_WINTER_BLADE && stack.getData(DataComponentTypes.ATTRIBUTE_MODIFIERS)
+                ?.modifiers()?.any { it.modifier().key == starterBladeDamageKey &&
+                    it.modifier().amount == STARTER_BLADE_ATTACK_DAMAGE - 1.0 } != true -> {
+                stack.clone().also(::setStarterBladeAttributes)
+            }
+            else -> return null
+        }
+        val lore = buildLore(itemId, getQualityTier(upgraded)).map { mm.deserialize("<!italic>$it") }
+        upgraded.setData(DataComponentTypes.LORE, ItemLore.lore(lore))
+        return upgraded
     }
 
     /**
@@ -380,15 +425,17 @@ object ItemFactory {
                 "<aqua>耐寒 +18℃ (240秒) / 体温全快 / HP大幅回復</aqua>"
             )
             ItemId.FRESH_MOCHI -> listOf(
-                "<gray>お餅ランチャーの弾薬</gray>"
+                "<gray>右クリックで食べる / お餅ランチャーの弾薬</gray>"
             )
             ItemId.ROASTED_MOCHI -> listOf(
                 "<gold>熱々の焼き餅弾（上位弾薬）</gold>",
+                "<gray>手に持って右クリックで食べる</gray>",
                 "<gray>命中時: 追加ダメージ・野盗から資材1個確定ドロップ・雪鬼に高火力</gray>",
                 "<gray>ランチャーでスニーク右クリックすると弾種を切替できます</gray>"
             )
             ItemId.ZUNDA_MOCHI -> listOf(
                 "<green>黄緑のずんだ餡が絡んだお餅弾</green>",
+                "<gray>手に持って右クリックで食べる</gray>",
                 "<gray>着弾地点にずんだエリアを展開（半径3.8m / 7秒）</gray>",
                 "<gray>範囲内の敵を強スロウ足止め＋持続ダメージ</gray>",
                 "<gray>※餅詰まりクリティカル・大技キャンセルは発動しません</gray>",

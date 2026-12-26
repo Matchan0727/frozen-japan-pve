@@ -4,6 +4,7 @@ import jp.contest.winter.core.SessionDrops
 import jp.contest.winter.api.ItemCategory
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.SkillId
+import jp.contest.winter.combat.MochiAmmoType
 import jp.contest.winter.cooking.NabeState
 import jp.contest.winter.temp.ColdItemValues
 import org.bukkit.Material
@@ -15,6 +16,14 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class SharedItemContractTest {
+    @Test
+    fun `餅の三種はランチャーの弾薬と食料を兼ねる`() {
+        val edibleMochi = ItemId.entries.filter { ItemFactory.mochiNutrition(it) != null }
+        assertEquals(MochiAmmoType.entries.map { it.itemId }.toSet(), edibleMochi.toSet())
+        assertTrue(edibleMochi.all { it.category == ItemCategory.AMMO && NabeIngredients.protectsVanillaUse(it) })
+        assertNull(ItemFactory.mochiNutrition(ItemId.ROASTED_BEANS))
+    }
+
     @Test
     fun `洞窟素材の技術レシピからカイロを二個作れる`() {
         val stream = requireNotNull(javaClass.classLoader.getResourceAsStream("config/recipes.yml"))

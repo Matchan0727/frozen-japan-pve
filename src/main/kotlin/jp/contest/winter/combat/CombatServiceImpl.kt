@@ -176,6 +176,8 @@ class CombatServiceImpl(
         var shockwaveAt: Long? = null
         var shockwaveZundaUntilTick = 0L
         var shockwaveZundaOwner: UUID? = null
+        var waveHighlighted = false
+        var scoutHighlightUntil = Long.MIN_VALUE
         var actionState: EnemyActionState
             get() = clock.state
             set(value) { clock.set(value) }
@@ -1059,9 +1061,9 @@ class CombatServiceImpl(
         if (reconcileWave(rules, living::containsKey)) return
         val glow = wave.highlight(now)
         for ((id, entity) in living) {
-            if (glow && !entity.isGlowing) entity.isGlowing = true
             val mob = entity as? Mob ?: continue
             val state = enemyRuntimeStates[id] ?: continue
+            if (glow) state.waveHighlighted = true
             if (!wave.stuck(id, now, hearthRegion.distanceToSurface(mob.location)) || now % 20L != 0L ||
                 isEnemyDisplaced(id) || kotatsuTrapService?.isEnemySleeping(id) == true) continue
             val anchors = wavePoints(state.type).sortedBy { hearthRegion.horizontalDistanceToSurface(it.x, it.z) }
@@ -1076,6 +1078,12 @@ class CombatServiceImpl(
                 }
             }
         }
+    }
+
+    internal fun highlightScoutedEnemy(entity: LivingEntity): Boolean {
+        val state = enemyRuntimeStates[entity.uniqueId] ?: return false
+        state.scoutHighlightUntil = combatTick + AllySummonBalance.DOG_GLOW_DURATION_TICKS
+        return modelBridge.setEntityModelGlow(entity.uniqueId, true)
     }
 
     private fun tickWaveSpawning(activeWorld: World?, activeEnemies: List<LivingEntity>) {
@@ -1201,6 +1209,10 @@ class CombatServiceImpl(
             val state = enemyRuntimeStates.getOrPut(entity.uniqueId) {
                 restoredRuntimeState(entity, type)
             }
+            val inWave = entity.uniqueId in wave
+            if (!inWave) state.waveHighlighted = false
+            val highlighted = allowBaseAttack && (state.waveHighlighted || combatTick < state.scoutHighlightUntil)
+            modelBridge.setEntityModelGlow(entity.uniqueId, highlighted)
 
             if (type == EnemyType.SNOW_ONI && !entity.isSilent) {
                 entity.isSilent = true

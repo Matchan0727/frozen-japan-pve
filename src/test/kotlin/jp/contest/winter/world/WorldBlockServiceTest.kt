@@ -2,9 +2,12 @@ package jp.contest.winter.world
 
 import jp.contest.winter.api.BlockPos
 import jp.contest.winter.api.BoundingBox3i
+import jp.contest.winter.api.GamePhase
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.ZoneId
+import org.bukkit.GameMode
 import org.bukkit.Material
+import org.bukkit.event.block.Action
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -419,5 +422,73 @@ class WorldBlockServiceTest {
         assertEquals(2, service().awaitRecovery())
         assertEquals("snow[layers=3]", blocks[key])
         assertEquals("grass_block[snowy=true]", blocks[ground])
+    }
+
+    @Test
+    fun waitingAndNonActiveStatesBlockSurvivalAndAdventureWhileCreativeRemainsAllowed() {
+        for (phase in listOf(GamePhase.LOBBY, GamePhase.TRANSITIONING, GamePhase.CLEAR, GamePhase.FAILED)) {
+            assertFalse(WorldBlockRules.canActivelyModifyWorld(GameMode.SURVIVAL, phase, false, true, true))
+            assertFalse(WorldBlockRules.canActivelyModifyWorld(GameMode.ADVENTURE, phase, false, true, true))
+            assertFalse(WorldBlockRules.canActivelyModifyWorld(GameMode.SPECTATOR, phase, false, true, true))
+            assertTrue(WorldBlockRules.canActivelyModifyWorld(GameMode.CREATIVE, phase, false, false, false))
+        }
+        // ACTIVE でも修復中・非参加者・非追跡ワールドなら不可
+        assertFalse(WorldBlockRules.canActivelyModifyWorld(GameMode.SURVIVAL, GamePhase.ACTIVE, true, true, true))
+        assertFalse(WorldBlockRules.canActivelyModifyWorld(GameMode.SURVIVAL, GamePhase.ACTIVE, false, false, true))
+        assertFalse(WorldBlockRules.canActivelyModifyWorld(GameMode.SURVIVAL, GamePhase.ACTIVE, false, true, false))
+        assertTrue(WorldBlockRules.canActivelyModifyWorld(GameMode.SURVIVAL, GamePhase.ACTIVE, false, true, true))
+        assertTrue(WorldBlockRules.canActivelyModifyWorld(GameMode.ADVENTURE, GamePhase.ACTIVE, false, true, true))
+    }
+
+    @Test
+    fun protectedColumnsAndLogsCoverFullHeightAndCityBridgeAndCaveWhileMountainStaysHarvestable() {
+        val zones = linkedMapOf(
+            ZoneId.MOUNTAIN to BoundingBox3i(72, 12, 148, 179, 154, 305),
+            ZoneId.BASE_TOWN to BoundingBox3i(0, 2, 201, 76, 55, 372),
+            ZoneId.BRIDGE_RIVER to BoundingBox3i(29, 3, 373, 39, 18, 496),
+            ZoneId.CITY to BoundingBox3i(-120, 3, 485, 179, 156, 612)
+        )
+        // BASE_TOWN / BRIDGE_RIVER の選択箱 Y 範囲外（屋根・橋面・地下基礎）も保護
+        for (pos in listOf(
+            BlockPos(20, 80, 250),
+            BlockPos(20, 1, 250),
+            BlockPos(34, 25, 420),
+            BlockPos(40, 20, 550)
+        )) {
+            assertFalse(WorldBlockRules.canBreak(zones, pos, placed = false, locked = false))
+            assertTrue(WorldBlockRules.canBreak(zones, pos, placed = true, locked = false))
+            assertTrue(WorldBlockRules.protectedLog(zones, pos, Material.SPRUCE_LOG))
+            assertTrue(WorldBlockRules.protectedLog(zones, pos, Material.STRIPPED_SPRUCE_WOOD))
+        }
+        // 裏山の原木は引き続き伐採可能
+        val mountainLog = BlockPos(100, 30, 220)
+        assertFalse(WorldBlockRules.protectedLog(zones, mountainLog, Material.OAK_LOG, ZoneId.MOUNTAIN))
+        assertTrue(WorldBlockRules.canBreak(zones, mountainLog, placed = false, locked = false, zone = ZoneId.MOUNTAIN))
+        // 洞窟は壁・支柱保護を維持しつつ鉱石採取を許可
+        val cavePos = BlockPos(100, 25, 220)
+        assertFalse(WorldBlockRules.canBreak(zones, cavePos, placed = false, locked = false, zone = ZoneId.CAVE))
+        assertTrue(WorldBlockRules.protectedLog(zones, cavePos, Material.SPRUCE_LOG, ZoneId.CAVE))
+        val oreService = HarvestableBlockService(HarvestableBlockRule.ores())
+        assertEquals(
+            HarvestBreak.HARVEST,
+            oreService.breakDecision(Material.IRON_ORE, ZoneId.CAVE, waterAbove = false, protected = true)
+        )
+    }
+
+    @Test
+    fun mutatingAndWaitingInteractionsAreBlockedWhileDoorsRemainUsable() {
+        assertTrue(WorldBlockRules.isBlockMutatingInteraction(Action.RIGHT_CLICK_BLOCK, Material.SPRUCE_LOG, Material.STONE_AXE))
+        assertTrue(WorldBlockRules.isBlockMutatingInteraction(Action.RIGHT_CLICK_BLOCK, Material.GRASS_BLOCK, Material.STONE_SHOVEL))
+        assertTrue(WorldBlockRules.isBlockMutatingInteraction(Action.RIGHT_CLICK_BLOCK, Material.CAMPFIRE, Material.STONE_SHOVEL))
+        assertTrue(WorldBlockRules.isBlockMutatingInteraction(Action.RIGHT_CLICK_BLOCK, Material.DIRT, Material.STONE_HOE))
+        assertTrue(WorldBlockRules.isBlockMutatingInteraction(Action.RIGHT_CLICK_BLOCK, Material.FLOWER_POT, null))
+        assertTrue(WorldBlockRules.isBlockMutatingInteraction(Action.RIGHT_CLICK_BLOCK, Material.OAK_SIGN, null))
+        assertTrue(WorldBlockRules.isBlockMutatingInteraction(Action.PHYSICAL, Material.FARMLAND, null))
+        assertFalse(WorldBlockRules.isBlockMutatingInteraction(Action.RIGHT_CLICK_BLOCK, Material.OAK_DOOR, null))
+
+        assertTrue(WorldBlockRules.shouldCancelWaitingInteract(Action.RIGHT_CLICK_BLOCK, Material.CHEST, null, isInventoryHolder = true))
+        assertTrue(WorldBlockRules.shouldCancelWaitingInteract(Action.RIGHT_CLICK_BLOCK, Material.OAK_TRAPDOOR, null, isInventoryHolder = false))
+        assertTrue(WorldBlockRules.shouldCancelWaitingInteract(Action.RIGHT_CLICK_BLOCK, Material.RED_BED, null, isInventoryHolder = false))
+        assertFalse(WorldBlockRules.shouldCancelWaitingInteract(Action.RIGHT_CLICK_BLOCK, Material.OAK_DOOR, null, isInventoryHolder = false))
     }
 }

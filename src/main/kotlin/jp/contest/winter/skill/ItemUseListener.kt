@@ -1,6 +1,11 @@
 package jp.contest.winter.skill
 
 import com.destroystokyo.paper.event.player.PlayerArmorChangeEvent
+import io.papermc.paper.datacomponent.DataComponentTypes
+import io.papermc.paper.event.player.PlayerInventorySlotChangeEvent
+import io.papermc.paper.event.player.PlayerItemCooldownEvent
+import io.papermc.paper.event.player.PlayerItemGroupCooldownEvent
+import io.papermc.paper.event.player.PlayerShieldDisableEvent
 import jp.contest.winter.core.SessionDrops
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.ItemCategory
@@ -29,6 +34,7 @@ import org.bukkit.event.inventory.InventoryType
 import org.bukkit.event.player.PlayerChangedWorldEvent
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.event.player.PlayerItemConsumeEvent
+import org.bukkit.event.player.PlayerItemDamageEvent
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.inventory.EquipmentSlot
@@ -62,10 +68,27 @@ class ItemUseListener(
     fun validateConsumption(event: PlayerItemConsumeEvent) {
         val item = ItemFactory.identifyItem(event.item)
         if (NabeIngredients.isProtectedRaw(item) ||
-            ((item?.category == ItemCategory.FOOD || ItemFactory.isYaminabe(event.item)) &&
+            ((item?.category == ItemCategory.FOOD || ItemFactory.mochiNutrition(item) != null ||
+                ItemFactory.isYaminabe(event.item)) &&
                 (!canUse(event.player) || !skillService.isCurrentSessionItem(event.item)))) {
             event.isCancelled = true
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    fun onShieldDamage(event: PlayerItemDamageEvent) {
+        if (event.item.type == Material.SHIELD && playingInStage(event.player)) event.isCancelled = true
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    fun onShieldDisabled(event: PlayerShieldDisableEvent) {
+        if (event.player.activeItem.type == Material.SHIELD && playingInStage(event.player)) event.isCancelled = true
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    fun onShieldCooldown(event: PlayerItemGroupCooldownEvent) {
+        if ((event.cooldownGroup == Material.SHIELD.key || (event as? PlayerItemCooldownEvent)?.type == Material.SHIELD) &&
+            playingInStage(event.player)) event.isCancelled = true
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -197,10 +220,24 @@ class ItemUseListener(
 
     @EventHandler
     fun onJoin(event: PlayerJoinEvent) {
-        val data = event.player.persistentDataContainer
-        val previous = data.get(quitSessionKey, PersistentDataType.STRING) ?: return
-        data.remove(quitSessionKey)
-        if (previous != sessionService.sessionId) skillService.removeSessionItems(event.player)
+        val player = event.player
+        val data = player.persistentDataContainer
+        data.get(quitSessionKey, PersistentDataType.STRING)?.let { previous ->
+            data.remove(quitSessionKey)
+            if (previous != sessionService.sessionId) skillService.removeSessionItems(player)
+        }
+        for (slot in 0 until player.inventory.size) upgradeCombatSlot(player, slot)
+    }
+
+    @EventHandler
+    fun onCombatItemSlotChanged(event: PlayerInventorySlotChangeEvent) {
+        if (event.slot in 0 until event.player.inventory.size) upgradeCombatSlot(event.player, event.slot)
+    }
+
+    private fun upgradeCombatSlot(player: Player, slot: Int) {
+        val stack = player.inventory.getItem(slot) ?: return
+        val upgraded = ItemFactory.upgradeCombatItem(stack) ?: return
+        player.inventory.setItem(slot, upgraded)
     }
 
     @EventHandler
@@ -222,7 +259,12 @@ class ItemUseListener(
         if (item == ItemId.HAND_WARMER) return
         if (item != ItemId.FUKUBUKURO) {
             if (NabeIngredients.protectsVanillaUse(item)) {
-                if (item?.category != ItemCategory.FOOD) event.setUseItemInHand(Event.Result.DENY)
+                val holdingLauncher = hand == EquipmentSlot.OFF_HAND &&
+                    skillService.identifyItem(event.player.inventory.itemInMainHand) == ItemId.MOCHI_LAUNCHER
+                val edibleMochi = ItemFactory.mochiNutrition(item) != null &&
+                    !holdingLauncher && held.hasData(DataComponentTypes.CONSUMABLE) && canUse(event.player) &&
+                    skillService.isCurrentSessionItem(held)
+                if (item?.category != ItemCategory.FOOD && !edibleMochi) event.setUseItemInHand(Event.Result.DENY)
                 when (event.clickedBlock?.type) {
                     Material.COMPOSTER, Material.FLOWER_POT, Material.CAMPFIRE, Material.SOUL_CAMPFIRE,
                     Material.CAULDRON, Material.WATER_CAULDRON, Material.LAVA_CAULDRON,
@@ -264,9 +306,11 @@ class ItemUseListener(
         player.isDead || player.gameMode == GameMode.SPECTATOR ||
             temperatureService.isFrozen(player.uniqueId) || isDownedProvider(player.uniqueId)
 
+    private fun playingInStage(player: Player): Boolean =
+        sessionService.phase == GamePhase.ACTIVE && inStageWorld(player) && player.uniqueId in sessionService.getParticipants()
+
     internal fun canUse(player: Player): Boolean =
-        sessionService.phase == GamePhase.ACTIVE && player.gameMode != GameMode.CREATIVE &&
-            inStageWorld(player) && player.uniqueId in sessionService.getParticipants() && !isIncapacitated(player)
+        playingInStage(player) && player.gameMode != GameMode.CREATIVE && !isIncapacitated(player)
 
     @EventHandler(priority = EventPriority.HIGH)
     fun onUseWinterCoat(event: PlayerInteractEvent) {

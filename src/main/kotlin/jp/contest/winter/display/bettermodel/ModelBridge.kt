@@ -20,6 +20,7 @@ interface ModelBridge {
     fun hasEntityModel(entityId: UUID): Boolean
     fun getAttachedModelId(entityId: UUID): String?
     fun updateEntityScale(entityId: UUID, scale: Float) {}
+    fun setEntityModelGlow(entityId: UUID, glowing: Boolean): Boolean = false
 
     fun spawnPropModel(key: String, location: Location, modelId: String, yaw: Float = location.yaw): Boolean
     fun movePropModel(key: String, location: Location, yaw: Float = location.yaw)

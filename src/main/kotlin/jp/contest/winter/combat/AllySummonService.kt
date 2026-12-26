@@ -51,8 +51,6 @@ import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataType
-import org.bukkit.potion.PotionEffect
-import org.bukkit.potion.PotionEffectType
 import org.bukkit.util.Vector
 import java.util.UUID
 import kotlin.math.abs
@@ -82,6 +80,7 @@ class AllySummonService(
     private var allyCounter: Int = 0
 
     var isSleepingInKotatsuProvider: (UUID) -> Boolean = { false }
+    internal var highlightScoutedEnemy: (LivingEntity) -> Boolean = { false }
     var downedService: jp.contest.winter.temp.PlayerDownedService? = null
     var chunkTickets: ChunkTicketRegistry? = null
 
@@ -571,21 +570,11 @@ class AllySummonService(
                 world.playSound(dogLoc, Sound.ENTITY_WOLF_AMBIENT, 1.0f, 0.85f)
                 world.playSound(dogLoc, Sound.ENTITY_WOLF_AMBIENT, 0.9f, 1.25f)
                 world.spawnParticle(Particle.NOTE, dogLoc.clone().add(0.0, 1.3, 0.0), 5, 0.4, 0.3, 0.4, 0.1)
-                for (enemy in nearbyEnemies) {
-                    enemy.addPotionEffect(
-                        PotionEffect(
-                            PotionEffectType.GLOWING,
-                            AllySummonBalance.DOG_GLOW_DURATION_TICKS,
-                            0,
-                            false,
-                            false,
-                            true
-                        )
-                    )
-                }
+                val highlighted = nearbyEnemies.count(highlightScoutedEnemy)
+                val detail = if (highlighted > 0) "（$highlighted 体を4秒間強調）" else ""
                 for (p in world.players) {
                     p.sendActionBar(
-                        mm.deserialize("<gold>ワン！救助犬の索敵吠え！</gold> <yellow>周囲の敵 ${nearbyEnemies.size}体 が4秒間発光</yellow>")
+                        mm.deserialize("<gold>ワン！救助犬の索敵吠え！</gold> <yellow>周囲に敵 ${nearbyEnemies.size}体$detail</yellow>")
                     )
                 }
             }

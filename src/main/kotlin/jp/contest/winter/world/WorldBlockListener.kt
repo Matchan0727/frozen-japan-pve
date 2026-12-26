@@ -3,6 +3,7 @@ package jp.contest.winter.world
 import com.destroystokyo.paper.event.block.BlockDestroyEvent
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.BlockPos
+import jp.contest.winter.api.GamePhase
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.SkillId
 import jp.contest.winter.api.ZoneId
@@ -17,7 +18,10 @@ import org.bukkit.Sound
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
 import org.bukkit.block.BlockState
+import org.bukkit.entity.ArmorStand
+import org.bukkit.entity.Hanging
 import org.bukkit.entity.Player
+import org.bukkit.entity.Projectile
 import org.bukkit.event.Cancellable
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority.HIGHEST
@@ -25,10 +29,16 @@ import org.bukkit.event.EventPriority.MONITOR
 import org.bukkit.event.Listener
 import org.bukkit.event.block.*
 import org.bukkit.event.entity.EntityChangeBlockEvent
+import org.bukkit.event.entity.EntityDamageByEntityEvent
 import org.bukkit.event.entity.EntityExplodeEvent
+import org.bukkit.event.hanging.HangingBreakByEntityEvent
+import org.bukkit.event.hanging.HangingPlaceEvent
+import org.bukkit.event.player.PlayerArmorStandManipulateEvent
 import org.bukkit.event.player.PlayerBucketEmptyEvent
 import org.bukkit.event.player.PlayerBucketFillEvent
+import org.bukkit.event.player.PlayerInteractEntityEvent
 import org.bukkit.event.player.PlayerInteractEvent
+import org.bukkit.inventory.InventoryHolder
 import org.bukkit.block.data.Bisected
 import org.bukkit.block.data.Waterlogged
 import org.bukkit.block.data.type.Door
@@ -46,6 +56,9 @@ internal class WorldBlockListener(
     private val skills: SkillServiceImpl,
     private val chunkTickets: ChunkTicketRegistry,
     private val canCollectIngredients: (Player) -> Boolean,
+    private val sessionPhase: () -> GamePhase = { GamePhase.ACTIVE },
+    private val isParticipant: (UUID) -> Boolean = { true },
+    private val isDestructibleBarricade: (Block) -> Boolean = { false },
     private val sessionId: () -> String
 ) : Listener {
     private val placed get() = rollback.playerPlacedBlocks
@@ -53,18 +66,50 @@ internal class WorldBlockListener(
 
     fun resetDefensePlacementXp() = defensePlacementXp.clear()
 
-    private fun Player.restricted() = gameMode == GameMode.SURVIVAL || gameMode == GameMode.ADVENTURE
+    private fun canActivelyModify(player: Player, block: Block): Boolean =
+        WorldBlockRules.canActivelyModifyWorld(
+            gameMode = player.gameMode,
+            phase = sessionPhase(),
+            isRecovering = rollback.isRecovering,
+            isParticipant = isParticipant(player.uniqueId),
+            worldTracked = rollback.tracks(block)
+        )
 
     private fun locked(block: Block): Boolean {
         val key = WorldBlock(block)
         val local = config.base(block.location) ?: return true
-        if (harvest.waiting(key) || config.hearthRegion.containsBlock(local.blockX, local.blockY, local.blockZ)) return true
+        if (harvest.waiting(key) ||
+            isDestructibleBarricade(block) ||
+            config.hearthRegion.containsBlock(local.blockX, local.blockY, local.blockZ)
+        ) return true
         fun supports(point: AnchorPoint): Boolean {
             val pos = point.toBlockPos()
             return local.blockX == pos.x && local.blockZ == pos.z && local.blockY in pos.y - 1..pos.y
         }
-        return config.currentConfig.mapAnchors.nabePots.any { supports(it.point) } ||
-            config.mochiUsus.any(::supports) || config.shrineBoxes.any(::supports)
+        val anchors = config.currentConfig.mapAnchors
+        return anchors.nabePots.any { supports(it.point) } ||
+            anchors.gateThermometers.any { supports(it.point) } ||
+            anchors.futons.any { supports(it.point) } ||
+            supports(anchors.repairDepot) ||
+            config.dashboardAnchor?.let(::supports) == true ||
+            config.garageAnchor?.let(::supports) == true ||
+            config.mochiUsus.any(::supports) ||
+            config.shrineBoxes.any(::supports)
+    }
+
+    private fun canBreakOrMutateActiveBlock(block: Block): Boolean {
+        val key = WorldBlock(block)
+        val playerPlaced = key in placed
+        val pos = config.base(block.location)?.let(BlockPos::from) ?: return false
+        val zones = config.currentConfig.mapAnchors.zones
+        val zone = config.zoneAt(block.location.add(0.5, 0.5, 0.5))
+        return WorldBlockRules.canBreak(zones, pos, playerPlaced, locked(block), zone)
+    }
+
+    private fun resolveActingPlayer(damager: Any?): Player? = when (damager) {
+        is Player -> damager
+        is Projectile -> damager.shooter as? Player
+        else -> null
     }
 
     private fun inZone(block: Block) = config.zoneAt(block.location) != null
@@ -81,9 +126,12 @@ internal class WorldBlockListener(
 
     private fun checkBreak(event: BlockBreakEvent) {
         val block = event.block
-        if (!rollback.tracks(block)) return
-        val key = WorldBlock(block)
         if (event.player.gameMode == GameMode.CREATIVE) return
+        if (!canActivelyModify(event.player, block)) {
+            event.isCancelled = true
+            return
+        }
+        val key = WorldBlock(block)
         if (harvest.waiting(key)) {
             event.isCancelled = true
             if (harvest.shouldNotifyWaiting(key)) {
@@ -91,14 +139,15 @@ internal class WorldBlockListener(
             }
             return
         }
-        if (!event.player.restricted()) return
         val playerPlaced = key in placed
         val zones = config.currentConfig.mapAnchors.zones
-        val pos = config.base(block.location)?.let(jp.contest.winter.api.BlockPos::from) ?: return
-        val town = zones[ZoneId.BASE_TOWN]
-        val protected = locked(block) || WorldBlockRules.protectedLog(town, pos, block.type)
+        val pos = config.base(block.location)?.let(BlockPos::from) ?: run {
+            event.isCancelled = true
+            return
+        }
+        val zone = config.zoneAt(block.location.add(0.5, 0.5, 0.5))
+        val protected = locked(block) || WorldBlockRules.protectedLog(zones, pos, block.type, zone)
         if (!playerPlaced) {
-            val zone = config.zoneAt(block.location.add(0.5, 0.5, 0.5))
             val waterAbove = block.type == Material.MAGMA_BLOCK && zone == ZoneId.CAVE &&
                 block.getRelative(BlockFace.UP).type == Material.WATER
             when (harvest.breakDecision(block.type, zone, waterAbove, protected)) {
@@ -110,7 +159,7 @@ internal class WorldBlockListener(
                 HarvestBreak.NORMAL -> Unit
             }
         }
-        if (!WorldBlockRules.canBreak(zones, pos, playerPlaced, protected)) event.isCancelled = true
+        if (!WorldBlockRules.canBreak(zones, pos, playerPlaced, protected, zone)) event.isCancelled = true
     }
 
     private fun tryHarvest(event: BlockBreakEvent, key: WorldBlock, zone: ZoneId?): Boolean {
@@ -195,8 +244,12 @@ internal class WorldBlockListener(
         if (this is BlockMultiPlaceEvent) replacedBlockStates else listOf(blockReplacedState)
 
     private fun checkPlace(event: BlockPlaceEvent) {
-        if (rollback.tracks(event.block) && event.player.restricted() &&
-            event.previous().any { !WorldBlockRules.canPlace(locked(it.block)) }) event.isCancelled = true
+        if (event.player.gameMode == GameMode.CREATIVE) return
+        if (!canActivelyModify(event.player, event.block)) {
+            event.isCancelled = true
+            return
+        }
+        if (event.previous().any { !WorldBlockRules.canPlace(locked(it.block)) }) event.isCancelled = true
     }
 
     @EventHandler(priority = HIGHEST, ignoreCancelled = true)
@@ -215,7 +268,8 @@ internal class WorldBlockListener(
     fun awardDefensePlacement(event: BlockPlaceEvent) {
         val block = event.block
         val player = event.player
-        if (!event.canBuild() || !rollback.tracks(block) || !player.restricted() ||
+        if (!event.canBuild() || !rollback.tracks(block) ||
+            (player.gameMode != GameMode.SURVIVAL && player.gameMode != GameMode.ADVENTURE) ||
             !canCollectIngredients(player) || event.blockReplacedState.type == block.type ||
             BaseStructureCategory.classify(block.type) != BaseStructureCategory.BARRICADE
         ) return
@@ -272,10 +326,28 @@ internal class WorldBlockListener(
     fun fluid(event: FluidLevelChangeEvent) = event.persist { rollback.record(event.block) }
 
     @EventHandler(priority = HIGHEST, ignoreCancelled = true)
-    fun empty(event: PlayerBucketEmptyEvent) = event.persist { rollback.record(event.block) }
+    fun empty(event: PlayerBucketEmptyEvent) = event.persist {
+        if (event.player.gameMode != GameMode.CREATIVE &&
+            (!canActivelyModify(event.player, event.block) ||
+                locked(event.block) ||
+                (event.block == event.blockClicked && !canBreakOrMutateActiveBlock(event.blockClicked)))
+        ) {
+            event.isCancelled = true
+            return@persist
+        }
+        rollback.record(event.block)
+    }
 
     @EventHandler(priority = HIGHEST, ignoreCancelled = true)
-    fun fill(event: PlayerBucketFillEvent) = event.persist { changed(event.block) }
+    fun fill(event: PlayerBucketFillEvent) = event.persist {
+        if (event.player.gameMode != GameMode.CREATIVE &&
+            (!canActivelyModify(event.player, event.block) || !canBreakOrMutateActiveBlock(event.block))
+        ) {
+            event.isCancelled = true
+            return@persist
+        }
+        changed(event.block)
+    }
 
     @EventHandler(priority = HIGHEST, ignoreCancelled = true)
     fun entity(event: EntityChangeBlockEvent) = event.persist {
@@ -309,12 +381,83 @@ internal class WorldBlockListener(
     @EventHandler(priority = HIGHEST, ignoreCancelled = true)
     fun interact(event: PlayerInteractEvent) = event.persist {
         val block = event.clickedBlock ?: return@persist
-        if (!rollback.tracks(block)) return@persist
         // 樹皮剥ぎ・耕作・道作りやスイッチの操作は BlockBreakEvent を経由しない。
         if (event.action != Action.RIGHT_CLICK_BLOCK && event.action != Action.PHYSICAL) return@persist
+        if (event.player.gameMode != GameMode.CREATIVE) {
+            if (!canActivelyModify(event.player, block)) {
+                if (WorldBlockRules.shouldCancelWaitingInteract(
+                        event.action,
+                        block.type,
+                        event.item?.type,
+                        block.state is InventoryHolder
+                    )
+                ) {
+                    event.isCancelled = true
+                }
+                return@persist
+            }
+            if (!canBreakOrMutateActiveBlock(block) &&
+                WorldBlockRules.isBlockMutatingInteraction(event.action, block.type, event.item?.type)
+            ) {
+                event.isCancelled = true
+                return@persist
+            }
+        }
+        if (!rollback.tracks(block)) return@persist
         rollback.record(block)
         val door = block.blockData as? Door ?: return@persist
         rollback.record(block.getRelative(if (door.half == Bisected.Half.TOP) BlockFace.DOWN else BlockFace.UP))
+    }
+
+    @EventHandler(priority = HIGHEST, ignoreCancelled = true)
+    fun hangingBreak(event: HangingBreakByEntityEvent) {
+        val player = resolveActingPlayer(event.remover) ?: return
+        if (player.gameMode == GameMode.CREATIVE) return
+        val block = event.entity.location.block
+        if (!canActivelyModify(player, block) || !canBreakOrMutateActiveBlock(block)) {
+            event.isCancelled = true
+        }
+    }
+
+    @EventHandler(priority = HIGHEST, ignoreCancelled = true)
+    fun hangingPlace(event: HangingPlaceEvent) {
+        val player = event.player ?: return
+        if (player.gameMode == GameMode.CREATIVE) return
+        if (!canActivelyModify(player, event.block) || locked(event.block)) {
+            event.isCancelled = true
+        }
+    }
+
+    @EventHandler(priority = HIGHEST, ignoreCancelled = true)
+    fun interactEntity(event: PlayerInteractEntityEvent) {
+        val entity = event.rightClicked
+        if (entity !is Hanging && entity !is ArmorStand) return
+        if (event.player.gameMode == GameMode.CREATIVE) return
+        val block = entity.location.block
+        if (!canActivelyModify(event.player, block) || !canBreakOrMutateActiveBlock(block)) {
+            event.isCancelled = true
+        }
+    }
+
+    @EventHandler(priority = HIGHEST, ignoreCancelled = true)
+    fun armorStandManipulate(event: PlayerArmorStandManipulateEvent) {
+        if (event.player.gameMode == GameMode.CREATIVE) return
+        val block = event.rightClicked.location.block
+        if (!canActivelyModify(event.player, block) || !canBreakOrMutateActiveBlock(block)) {
+            event.isCancelled = true
+        }
+    }
+
+    @EventHandler(priority = HIGHEST, ignoreCancelled = true)
+    fun entityDamageDecoration(event: EntityDamageByEntityEvent) {
+        val target = event.entity
+        if (target !is Hanging && target !is ArmorStand) return
+        val player = resolveActingPlayer(event.damager) ?: return
+        if (player.gameMode == GameMode.CREATIVE) return
+        val block = target.location.block
+        if (!canActivelyModify(player, block) || !canBreakOrMutateActiveBlock(block)) {
+            event.isCancelled = true
+        }
     }
 
     @EventHandler(priority = HIGHEST, ignoreCancelled = true)
