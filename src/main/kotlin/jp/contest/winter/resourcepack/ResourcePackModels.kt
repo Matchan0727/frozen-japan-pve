@@ -36,7 +36,7 @@ data class ResourcePackSettings(
 ) {
     companion object {
         const val DEFAULT_PROMPT =
-            "<gold><bold>極寒ニッポン防衛記</bold></gold>\n<gray>専用UI・演出用リソースパックを適用しますか？</gray>"
+            "<gold><bold>DEMON BUSTERS</bold></gold>\n<gray>専用UI・演出用リソースパックを適用しますか？</gray>"
     }
 }
 

@@ -168,26 +168,26 @@ data class HearthUpgradeConfig(
             1 to HearthLevelSpec(
                 level = 1,
                 displayName = "素朴な囲炉裏",
-                maxHp = 1000.0
+                maxHp = 800.0
             ),
             2 to HearthLevelSpec(
                 level = 2,
                 displayName = "堅牢な囲炉裏",
-                maxHp = 1350.0,
+                maxHp = 1100.0,
                 healOnUpgrade = 250.0,
                 heatRadiusBonus = 3.0,
                 heatRadiusResistBonus = 2.0,
                 townWideResistBonus = 1.5,
                 autoRepairSpeedMultiplier = 1.2,
                 cost = linkedMapOf(
-                    HearthCostCategory.FIREWOOD to 8,
-                    HearthCostCategory.SCRAP to 4
+                    HearthCostCategory.FIREWOOD to 6,
+                    HearthCostCategory.SCRAP to 3
                 )
             ),
             3 to HearthLevelSpec(
                 level = 3,
                 displayName = "賑わいの大囲炉裏",
-                maxHp = 1750.0,
+                maxHp = 1450.0,
                 healOnUpgrade = 350.0,
                 heatRadiusBonus = 6.0,
                 heatRadiusResistBonus = 4.0,
@@ -196,16 +196,16 @@ data class HearthUpgradeConfig(
                 thawSpeedMultiplier = 1.5,
                 allyWarmthDecayMultiplier = 0.8,
                 cost = linkedMapOf(
-                    HearthCostCategory.FIREWOOD to 12,
-                    HearthCostCategory.SCRAP to 10,
-                    HearthCostCategory.DROP_RESOURCE to 4,
+                    HearthCostCategory.FIREWOOD to 9,
+                    HearthCostCategory.SCRAP to 6,
+                    HearthCostCategory.DROP_RESOURCE to 3,
                     HearthCostCategory.WARM_FOOD to 2
                 )
             ),
             4 to HearthLevelSpec(
                 level = 4,
                 displayName = "不滅の御神火",
-                maxHp = 2250.0,
+                maxHp = 1850.0,
                 healOnUpgrade = 500.0,
                 passiveRegenPerSec = 3.0,
                 passiveRegenCombatDelaySec = 10,
@@ -220,9 +220,9 @@ data class HearthUpgradeConfig(
                 upgradeBlessingDurationSec = 60,
                 upgradeBlessingResistBonus = 5.0,
                 cost = linkedMapOf(
-                    HearthCostCategory.FIREWOOD to 16,
-                    HearthCostCategory.SCRAP to 14,
-                    HearthCostCategory.DROP_RESOURCE to 8,
+                    HearthCostCategory.FIREWOOD to 12,
+                    HearthCostCategory.SCRAP to 9,
+                    HearthCostCategory.DROP_RESOURCE to 5,
                     HearthCostCategory.ROASTED_MOCHI_OR_FOOD to 3
                 )
             )
@@ -320,6 +320,20 @@ data class HearthUpgradeConfig(
                     upgradeBlessingResistBonus = finiteOr(sub.getDouble("upgrade-blessing-resist-bonus", fb.upgradeBlessingResistBonus), fb.upgradeBlessingResistBonus).coerceAtLeast(0.0),
                     cost = costMap
                 )
+            }
+
+            // 旧版の全レベルが配布時のままなら、HP と必要数のみ更新する。
+            if (!section.contains("balance-version")) {
+                val legacyHp = listOf(1000.0, 1350.0, 1750.0, 2250.0)
+                val legacyCosts = listOf(emptyMap(), mapOf("firewood" to 8, "scrap" to 4),
+                    mapOf("firewood" to 12, "scrap" to 10, "drop_resource" to 4, "warm_food" to 2),
+                    mapOf("firewood" to 16, "scrap" to 14, "drop_resource" to 8, "roasted_mochi_or_food" to 3))
+                val oldHp = levels.values.map { it.maxHp } == legacyHp
+                val oldCosts = levels.values.map { spec -> spec.cost.mapKeys { it.key.key } } == legacyCosts
+                levels.replaceAll { lv, spec ->
+                    val current = DEFAULT_LEVELS.getValue(lv)
+                    spec.copy(maxHp = if (oldHp) current.maxHp else spec.maxHp, cost = if (oldCosts) current.cost else spec.cost)
+                }
             }
 
             return HearthUpgradeConfig(

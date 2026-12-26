@@ -18,13 +18,14 @@ class EnemySettingsTest {
         val settings = EnemySettings.parse(yaml)
         assertEquals(EnemyProfile.entries.map { it.key }.toSet() + "spawning-scaling", yaml.getKeys(false))
         assertEquals(PlayerCountScaler(), settings.spawning)
+        assertEquals(WaveRules.defaults, settings.waves)
         for (profile in EnemyProfile.entries) {
             assertEquals(profile.defaults, settings[profile])
             assertEquals(profile.defaults.maxHp, settings[profile].maxHp * settings[profile].hpMultiplier(0))
         }
         val boss = settings[EnemyProfile.SNOW_ONI]
-        assertEquals(600.0, boss.maxHp)
-        assertEquals(1008.0, boss.maxHp * boss.hpMultiplier(4), 1e-6)
+        assertEquals(300.0, boss.maxHp)
+        assertEquals(975.0, boss.maxHp * boss.hpMultiplier(5), 1e-6)
         assertEquals(EnemyProfile.BANDIT_FIREWOOD, EnemyProfile.resolve(EnemyType.BANDIT, "winter_bandit_firewood"))
         assertEquals(EnemyProfile.BANDIT_FOOD, EnemyProfile.resolve(EnemyType.BANDIT, "winter_bandit_food"))
     }

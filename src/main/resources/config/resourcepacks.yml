@@ -1,4 +1,4 @@
-# 『極寒ニッポン防衛記』リソースパック配信設定
+# 『DEMON BUSTERS』リソースパック配信設定
 # 複数のリソースパックを上から順に同時配信できます。
 # 設定変更後は `/winter rp reload` で再読込＆オンライン全員へ反映できます。
 
@@ -19,7 +19,7 @@ replace-existing: false
 required: false
 
 # クライアントに表示する確認メッセージ（MiniMessage形式）
-prompt: "<gold><bold>極寒ニッポン防衛記</bold></gold>\n<gray>専用UI・演出用リソースパックを適用しますか？</gray>"
+prompt: "<gold><bold>DEMON BUSTERS</bold></gold>\n<gray>専用UI・演出用リソースパックを適用しますか？</gray>"
 
 # SHA-1自動取得・計算のタイムアウト（秒）
 hash-timeout-seconds: 15

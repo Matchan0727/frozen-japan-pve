@@ -9,6 +9,7 @@ import jp.contest.winter.api.SkillProgress
 import jp.contest.winter.api.SkillService
 import jp.contest.winter.api.ToastPriority
 import net.kyori.adventure.text.minimessage.MiniMessage
+import org.bukkit.Material
 import org.bukkit.Sound
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.entity.Player
@@ -182,7 +183,7 @@ class SkillServiceImpl(
         player.inventory.contents.sumOf { if (it != null && identify(it) == itemId) it.amount else 0 }
 
     /**
-     * セッション開始時の初期装備（オリジナル武器「雪国の石鉈」＋バニラ石ツール3種）を重複なく付与する。
+     * 開始・途中参加時に石鉈、石ツール、盾と食料を配布する。
      */
     fun grantStarterKit(player: Player) {
         val inv = player.inventory
@@ -190,6 +191,13 @@ class SkillServiceImpl(
         if (countItem(player, ItemId.STARTER_WINTER_BLADE) == 0) {
             toAdd.add(createItem(ItemId.STARTER_WINTER_BLADE, 1))
         }
+        for ((material, amount) in StarterSupplies.vanilla) {
+            val stack = ItemStack.of(material, amount)
+            stack.editPersistentDataContainer { it.set(ItemFactory.KEY_STARTER_TOOL, org.bukkit.persistence.PersistentDataType.BYTE, 1.toByte()) }
+            if (material == Material.SHIELD && inv.itemInOffHand.type.isAir) inv.setItemInOffHand(stack)
+            else toAdd.add(stack)
+        }
+        StarterSupplies.custom.forEach { (id, amount) -> toAdd.add(createItem(id, amount)) }
         val existingMaterials = inv.contents
             .filterNotNull()
             .filter { !it.type.isAir }
@@ -477,4 +485,9 @@ class SkillServiceImpl(
             )
         )
     }
+}
+
+internal object StarterSupplies {
+    val vanilla = mapOf(Material.SHIELD to 1, Material.COOKED_SALMON to 6)
+    val custom = mapOf(ItemId.ROASTED_MOCHI to 2)
 }

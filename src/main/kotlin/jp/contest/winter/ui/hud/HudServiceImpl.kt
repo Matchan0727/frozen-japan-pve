@@ -491,6 +491,8 @@ class HudServiceImpl(
         state.lastActionBarSentTick = tickCounter
     }
 
+    internal var waveStatus: () -> String? = { null }
+
     private fun renderSidebar(
         state: PlayerHudState,
         session: SessionService,
@@ -504,7 +506,7 @@ class HudServiceImpl(
 
         val (snow, dog) = allyCountProvider()
         sidebar(state, listOf("$pool/${HudLayout.REPAIR_POOL_DISPLAY_CAP}", broken.toString(), "$snow/2", "$dog/1",
-            "${sleep.sleepingCount}/${sleep.requiredCount}人", stageObjectiveText(stage)), sleepNotice)
+            "${sleep.sleepingCount}/${sleep.requiredCount}人", waveStatus() ?: stageObjectiveText(stage)), sleepNotice)
     }
 
     private fun sidebar(state: PlayerHudState, lines: List<String>, notice: Boolean) {

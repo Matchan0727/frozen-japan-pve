@@ -2,55 +2,56 @@
 # 参加者数はオンラインかつ非観戦の試合参加者を数え、最低1人として計算します。
 # scale はモデル表示倍率。fallback-scale は省略時、標準のバニラ倍率に scale の変更比を適用します。
 spawning-scaling:
-  wave-size-per-extra-player: 1.5
-  spawn-interval-reduction-per-player: 0.10
-  min-spawn-interval-multiplier: 0.55
-  max-concurrent-base: 10
+  waves:
+    shiwasu: {grace-seconds: 45, intermission-seconds: 30, min: 2, max: 4, per-extra-player: 1.0}
+    shogatsu: {grace-seconds: 30, intermission-seconds: 25, min: 4, max: 6, per-extra-player: 1.25}
+    setsubun: {grace-seconds: 25, intermission-seconds: 25, min: 5, max: 7, per-extra-player: 1.5}
+  max-concurrent-base: 8
   max-concurrent-per-extra-player: 2
-  max-concurrent-hard-cap: 22
+  max-concurrent-hard-cap: 18
   snow-oni-minion-extra-per-two-players: 1
 
 winter_bandit:
-  max-hp: 28
+  max-hp: 24
   player-count-hp-step: 0.25
-  attack-damage: 5.5
-  hearth-damage: 5.5
+  attack-damage: 4.5
+  hearth-damage: 4.5
   walk-speed: 0.31
   run-speed: 0.43
   knockback-resistance: 0.0
   scale: 1.0
 winter_bandit_firewood:
-  max-hp: 34
+  max-hp: 30
   player-count-hp-step: 0.25
-  attack-damage: 6.0
-  hearth-damage: 6.0
+  attack-damage: 5
+  hearth-damage: 5
   walk-speed: 0.29
   run-speed: 0.40
   knockback-resistance: 0.12
   scale: 1.0
 winter_bandit_food:
-  max-hp: 24
+  max-hp: 20
   player-count-hp-step: 0.25
-  attack-damage: 5.0
-  hearth-damage: 5.0
+  attack-damage: 4
+  hearth-damage: 4
   walk-speed: 0.33
   run-speed: 0.45
   knockback-resistance: 0.0
   scale: 1.0
 oni_minion:
-  max-hp: 18
+  max-hp: 16
   player-count-hp-step: 0.25
-  attack-damage: 3.8
-  hearth-damage: 4.5
+  attack-damage: 3.5
+  hearth-damage: 4
   walk-speed: 0.39
   run-speed: 0.46
   knockback-resistance: 0.0
   scale: 0.85
 snow_oni:
-  max-hp: 600
-  player-count-hp-step: 0.17
-  attack-damage: 13.0
-  hearth-damage: 20.0
+  max-hp: 300
+  player-count-hp-step: 0.45
+  attack-damage: 10
+  hearth-damage: 16
   walk-speed: 0.29
   run-speed: 0.38
   knockback-resistance: 0.80

@@ -2,9 +2,7 @@ package jp.contest.winter.combat
 
 import jp.contest.winter.api.EnemyType
 import jp.contest.winter.api.ItemId
-import jp.contest.winter.api.PlayerScalingConfig
 import jp.contest.winter.api.RecipeEntry
-import jp.contest.winter.api.SeasonStage
 import jp.contest.winter.api.SkillId
 import jp.contest.winter.api.SkillProgress
 import jp.contest.winter.api.SkillService
@@ -24,16 +22,6 @@ import java.util.UUID
 import kotlin.math.sqrt
 
 class CombatAndMochiLogicTest {
-
-    private val defaultScaling = PlayerScalingConfig(
-        minPlayers = 1,
-        maxPlayers = 5,
-        hearthHpPerExtraPlayer = 0.20,
-        enemyHpPerExtraPlayer = 0.25,
-        enemyCountPerExtraPlayer = 0.35,
-        repairCostPerExtraPlayer = 0.15,
-        sleepRatioRequired = 1.0
-    )
 
     private class FakeSkillService : SkillService {
         override fun getSkillLevel(playerId: UUID, skillId: SkillId): Int = 1
@@ -132,30 +120,6 @@ class CombatAndMochiLogicTest {
         assertTrue(bossPull!!.x < 0f)
         // ボスのほうが引き戻し強度が軽い
         assertTrue(kotlin.math.abs(bossPull.x) < kotlin.math.abs(normalPull.x))
-    }
-
-    @Test
-    fun `wave spawn plan scales by player count and stage`() {
-        val stage1Solo = CombatLogic.computeStageSpawnPlan(SeasonStage.SHIWASU, 1, 10, 90, defaultScaling)
-        val stage1Party = CombatLogic.computeStageSpawnPlan(SeasonStage.SHIWASU, 5, 10, 90, defaultScaling)
-        assertEquals(0, stage1Solo.maxConcurrentMinions)
-        assertTrue(stage1Party.maxConcurrentBandits > stage1Solo.maxConcurrentBandits)
-
-        val stage2Grace = CombatLogic.computeStageSpawnPlan(SeasonStage.SHOGATSU, 2, 30, 90, defaultScaling)
-        val stage2Raid = CombatLogic.computeStageSpawnPlan(SeasonStage.SHOGATSU, 2, 120, 90, defaultScaling)
-        assertEquals(0, stage2Grace.escalationTier)
-        assertEquals(1, stage2Raid.escalationTier)
-        assertTrue(stage2Raid.waveBanditCount > stage2Grace.waveBanditCount)
-
-        val stage3Early = CombatLogic.computeStageSpawnPlan(SeasonStage.SETSUBUN, 3, 0, 90, defaultScaling)
-        val stage3Late = CombatLogic.computeStageSpawnPlan(SeasonStage.SETSUBUN, 3, 180, 90, defaultScaling)
-        assertTrue(stage3Late.escalationTier > stage3Early.escalationTier)
-        assertTrue(stage3Late.maxConcurrentBandits > stage3Early.maxConcurrentBandits)
-        assertTrue(stage3Late.waveIntervalTicks < stage3Early.waveIntervalTicks)
-
-        val risshun = CombatLogic.computeStageSpawnPlan(SeasonStage.RISSHUN, 5, 0, 90, defaultScaling)
-        assertEquals(0, risshun.maxConcurrentBandits)
-        assertEquals(0, risshun.maxConcurrentMinions)
     }
 
     @Test
@@ -409,11 +373,6 @@ class CombatAndMochiLogicTest {
         val (_, evicted7) = tracker.addZone("world_shiwasu", 100.0, 64.0, 0.0, durationTicks = 140L)
         assertEquals(listOf(z1.id), evicted7.map { it.id })
         assertEquals(6, tracker.size)
-
-        // ワールド切替マイグレーション
-        val migrated = tracker.migrateWorld("world_shogatsu")
-        assertEquals(6, migrated.size)
-        assertTrue(migrated.all { it.worldName == "world_shogatsu" })
 
         // 寿命経過による自動消滅
         assertTrue(tracker.tick(130L).isEmpty())

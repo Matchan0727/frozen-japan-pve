@@ -32,10 +32,10 @@ class MochiShockwaveTest {
         assertEquals(0.0, zunda.fireDamage)
         assertEquals(0, fresh.zundaTicks)
         val forward = Vector(0.0, 0.0, 1.0)
-        assertEquals(Vector(0.0, 0.68, 2.2), roasted.velocity(forward))
+        assertEquals(Vector(0.0, 0.88, 2.8), roasted.velocity(forward))
         assertEquals(roasted.velocity(forward), zunda.velocity(forward))
-        assertEquals(2.53, fresh.velocity(forward).z, 1e-6)
-        assertEquals(0.782, fresh.velocity(forward).y, 1e-6)
+        assertEquals(3.22, fresh.velocity(forward).z, 1e-6)
+        assertEquals(1.012, fresh.velocity(forward).y, 1e-6)
     }
 
     @Test
@@ -49,16 +49,16 @@ class MochiShockwaveTest {
     }
 
     @Test
-    fun `雪鬼のアニメ再生待ちでも16tickの吹き飛ばしを適用する`() {
+    fun `雪鬼のアニメ再生待ちでも20tickの吹き飛ばしを適用する`() {
         val clock = EnemyActionClock(boss = true)
         assertTrue(clock.shockwave(0))
         clock.tick(88)
         clock.attack(EnemyStrike.LEFT, 110)
         assertFalse(clock.shockwave(120))
         assertEquals(EnemyActionState.KNOCKBACK, clock.state)
-        clock.tick(135)
+        clock.tick(139)
         assertEquals(EnemyActionState.KNOCKBACK, clock.state)
-        clock.tick(136)
+        clock.tick(140)
         assertEquals(EnemyActionState.NORMAL, clock.state)
         assertTrue(clock.shockwave(240))
     }

@@ -189,6 +189,16 @@ internal class EnemyNavigation(private val type: EnemyType) {
         return true
     }
 
+    fun relocate(mob: Mob, anchor: Location, allowed: (Location) -> Boolean): Boolean {
+        val land = ground(mob, anchor, 3, airOnly = true) ?: return false
+        if (!allowed(land) || !mob.teleport(land, TeleportFlag.EntityState.RETAIN_PASSENGERS)) return false
+        stop(mob)
+        mob.velocity = Vector()
+        mob.fallDistance = 0f
+        replan()
+        return true
+    }
+
     fun warp(mob: Mob, destination: Location, insideTown: (Location) -> Boolean): Boolean {
         val origin = mob.location
         if (insideTown(origin)) return false

@@ -4,8 +4,6 @@ import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.BlockPos
 import jp.contest.winter.api.BoundingBox3i
 import jp.contest.winter.api.EnemyType
-import jp.contest.winter.api.PlayerScalingConfig
-import jp.contest.winter.api.SeasonStage
 import jp.contest.winter.display.bettermodel.EnemyModelDefinition
 import jp.contest.winter.world.BlockRollbackJournal
 import jp.contest.winter.world.BlockSnapshot
@@ -307,7 +305,6 @@ class EnemyOverhaulLogicTest {
 
     @Test
     fun `overhauled combat tempo spawn rate damage and mouth open cooldowns are consistent`() {
-        val scaling = PlayerScalingConfig(1, 5, 0.20, 0.25, 0.35, 0.15, 1.0)
         val file = File("src/main/resources/config/combat.yml")
         assertTrue(file.exists(), "combat.yml must exist at ${file.absolutePath}")
         val tuning = file.reader(StandardCharsets.UTF_8).use {
@@ -326,10 +323,10 @@ class EnemyOverhaulLogicTest {
         assertTrue(tuning.snowOniBoulderCooldownTicks <= 60L)
         assertTrue(tuning.snowOniBoulderWindupTicks <= 15L)
 
-        // 雪鬼の攻撃力（大幅強化）
-        assertTrue(EnemyProfile.SNOW_ONI.defaults.attackDamage >= 12.0)
+        // 雪鬼の通常攻撃と大技
+        assertEquals(10.0, EnemyProfile.SNOW_ONI.defaults.attackDamage)
         assertTrue(tuning.snowOniAttackDamageSweep >= 14.0)
-        assertTrue(EnemyProfile.SNOW_ONI.defaults.hearthDamage >= 18.0)
+        assertEquals(16.0, EnemyProfile.SNOW_ONI.defaults.hearthDamage)
         assertTrue(tuning.snowOniBoulderPlayerDamage >= 10.0)
         assertTrue(tuning.snowOniBoulderHearthDamage >= 14.0)
 
@@ -338,13 +335,8 @@ class EnemyOverhaulLogicTest {
         assertTrue(tuning.banditMouthOpenDurationTicks <= 35L)
         assertTrue(tuning.snowOniMouthOpenIntervalMinTicks >= 300L)
 
-        // スポーン速度・同時上限アップ
-        val s1 = CombatLogic.computeStageSpawnPlan(SeasonStage.SHIWASU, 1, 0, 90, scaling)
-        val s2 = CombatLogic.computeStageSpawnPlan(SeasonStage.SHOGATSU, 1, 120, 90, scaling)
-        val s3 = CombatLogic.computeStageSpawnPlan(SeasonStage.SETSUBUN, 1, 120, 90, scaling)
-        assertTrue(s1.waveIntervalTicks <= 100L && s1.maxConcurrentBandits >= 5)
-        assertTrue(s2.waveIntervalTicks <= 200L && s2.maxConcurrentBandits >= 8)
-        assertTrue(s3.waveIntervalTicks <= 160L && s3.maxConcurrentBandits >= 8)
+        assertEquals(8, PlayerCountScaler().concurrentLimit(1))
+        assertEquals(18, PlayerCountScaler().concurrentLimit(6))
     }
 
     @Test

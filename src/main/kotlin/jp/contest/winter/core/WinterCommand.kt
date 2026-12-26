@@ -592,7 +592,7 @@ object WinterCommand {
                         val target = resolveTargetPlayer(ctx, null) ?: return@executes 0
                         val rescued = temperatureImpl.triggerRescue(target)
                         val msg = if (rescued) "<yellow>${target.name} に町内会レスキューを実行しました。</yellow>" else "<gray>${target.name} は氷漬けではありません。</gray>"
-                        ctx.source.sender.sendMessage(miniMessage.deserialize(msg))
+                        if (!rescued || ctx.source.sender != target) ctx.source.sender.sendMessage(miniMessage.deserialize(msg))
                         Command.SINGLE_SUCCESS
                     }
                     .then(
@@ -601,7 +601,7 @@ object WinterCommand {
                                 val target = resolveTargetPlayer(ctx, StringArgumentType.getString(ctx, "player")) ?: return@executes 0
                                 val rescued = temperatureImpl.triggerRescue(target)
                                 val msg = if (rescued) "<yellow>${target.name} に町内会レスキューを実行しました。</yellow>" else "<gray>${target.name} は氷漬けではありません。</gray>"
-                                ctx.source.sender.sendMessage(miniMessage.deserialize(msg))
+                                if (!rescued || ctx.source.sender != target) ctx.source.sender.sendMessage(miniMessage.deserialize(msg))
                                 Command.SINGLE_SUCCESS
                             }
                     )
@@ -1297,7 +1297,7 @@ object WinterCommand {
             )
             .build()
 
-        commands.register(root, "極寒ニッポン防衛記 コマンド")
+        commands.register(root, "DEMON BUSTERS コマンド")
     }
 
     private fun gateToggle(command: String, enabled: Boolean, configManager: MapConfigManager) =
@@ -1370,7 +1370,7 @@ object WinterCommand {
 
         sender.sendMessage(
             miniMessage.deserialize(
-                "<gold><bold>[極寒ニッポン防衛記 ステータス]</bold></gold>\n" +
+                "<gold><bold>[DEMON BUSTERS ステータス]</bold></gold>\n" +
                     "<gray>セッションID:</gray> <white>${session.sessionId}</white>\n" +
                     "<gray>フェーズ:</gray> <aqua>$phaseText</aqua> / <gray>ステージ:</gray> <yellow>${session.currentStage.displayName}</yellow> <gray>(残り: $remainingText)</gray>\n" +
                     "<gray>プリセット:</gray> <white>${session.selectedPreset.displayName}</white> / <gray>就寝:</gray> <white>${sleep.sleepingCount}/${sleep.requiredCount}</white>\n" +
@@ -1848,7 +1848,7 @@ object WinterCommand {
         ctx.source.sender.sendMessage(
             miniMessage.deserialize(
                 "<gold><bold>[戦闘ステータス]</bold></gold>\n" +
-                    "<gray>ステージ:</gray> <yellow>${snap.activeStage.displayName}</yellow> / <gray>湧き:</gray> $spawningText <gray>(圧力Lv.${snap.escalationTier})</gray>\n" +
+                    "<gray>ステージ:</gray> <yellow>${snap.activeStage.displayName}</yellow> / <gray>湧き:</gray> $spawningText <gray>${snap.waveStatus.orEmpty()}</gray>\n" +
                     "<gray>敵数:</gray> <white>合計 ${snap.totalEnemies}</white> <gray>(野盗: ${snap.banditCount} / 雪鬼: ${snap.snowOniCount} / 子分: ${snap.minionCount} / 冬熊: ${snap.bearCount})</gray>\n" +
                     "<gray>雪鬼HP:</gray> $bossText\n" +
                     "<gray>伸びる餅稼働数:</gray> <white>${snap.activeStretchingMochiCount}</white>"

@@ -551,7 +551,7 @@ def export_offline_3d_html(grid: BlockGrid, html_path: Path) -> None:
 <html lang="ja">
 <head>
 <meta charset="utf-8" />
-<title>極寒ニッポン防衛記 — 3D マッププレビュー</title>
+<title>DEMON BUSTERS — 3D マッププレビュー</title>
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   body {{ background: #141826; color: #eef2ff; font-family: "Segoe UI", "Yu Gothic UI", sans-serif; overflow: hidden; }}
@@ -576,7 +576,7 @@ def export_offline_3d_html(grid: BlockGrid, html_path: Path) -> None:
 </head>
 <body>
 <div id="ui">
-  <h1>極寒ニッポン防衛記 3Dマッププレビュー</h1>
+  <h1>DEMON BUSTERS 3Dマッププレビュー</h1>
   <p>左ドラッグ：回転 ／ 右ドラッグ・Shift+ドラッグ：平行移動 ／ ホイール：ズーム<br>原点 (0, 65, 0) = 大囲炉裏中心</p>
   <div class="btns">
     <button onclick="setCam(32, 22, 2.5, -10, 82, 68)">全景（参考画視点）</button>

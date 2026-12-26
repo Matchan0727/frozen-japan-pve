@@ -27,10 +27,10 @@ class HearthUpgradeAndInteractionTest {
         assertEquals(0.25, config.scaling.playerCountStep, 1.0e-6)
         assertTrue(config.visual.clearRegionBlocksForDisplay)
         assertEquals(2.05, config.visual.textHeightOffset, 1.0e-6)
-        assertEquals(1000.0, config.levelSpec(1).maxHp, 1.0e-6)
-        assertEquals(1350.0, config.levelSpec(2).maxHp, 1.0e-6)
-        assertEquals(1750.0, config.levelSpec(3).maxHp, 1.0e-6)
-        assertEquals(2250.0, config.levelSpec(4).maxHp, 1.0e-6)
+        assertEquals(800.0, config.levelSpec(1).maxHp, 1.0e-6)
+        assertEquals(1100.0, config.levelSpec(2).maxHp, 1.0e-6)
+        assertEquals(1450.0, config.levelSpec(3).maxHp, 1.0e-6)
+        assertEquals(1850.0, config.levelSpec(4).maxHp, 1.0e-6)
         assertFalse(config.levelSpec(1).townWideColdImmunity)
         assertFalse(config.levelSpec(3).townWideColdImmunity)
         assertTrue(config.levelSpec(4).townWideColdImmunity)
@@ -38,18 +38,18 @@ class HearthUpgradeAndInteractionTest {
 
         // ソロ・標準: Lv.2 = { firewood: 8, scrap: 4 }
         val soloStd = config.computeScaledCostsForNextLevel(1, TimePreset.STANDARD, 1)
-        assertEquals(8, soloStd[HearthCostCategory.FIREWOOD])
-        assertEquals(4, soloStd[HearthCostCategory.SCRAP])
+        assertEquals(6, soloStd[HearthCostCategory.FIREWOOD])
+        assertEquals(3, soloStd[HearthCostCategory.SCRAP])
 
         // ソロ・サクッと (0.6): ceil(8*0.6)=5, ceil(4*0.6)=3
         val soloQuick = config.computeScaledCostsForNextLevel(1, TimePreset.QUICK, 1)
-        assertEquals(5, soloQuick[HearthCostCategory.FIREWOOD])
-        assertEquals(3, soloQuick[HearthCostCategory.SCRAP])
+        assertEquals(4, soloQuick[HearthCostCategory.FIREWOOD])
+        assertEquals(2, soloQuick[HearthCostCategory.SCRAP])
 
         // 5人・じっくり (1.3 * (1 + 0.25 * 4) = 2.6): ceil(8*2.6)=21, ceil(4*2.6)=11
         val fiveLong = config.computeScaledCostsForNextLevel(1, TimePreset.LONG, 5)
-        assertEquals(21, fiveLong[HearthCostCategory.FIREWOOD])
-        assertEquals(11, fiveLong[HearthCostCategory.SCRAP])
+        assertEquals(16, fiveLong[HearthCostCategory.FIREWOOD])
+        assertEquals(8, fiveLong[HearthCostCategory.SCRAP])
     }
 
     @Test

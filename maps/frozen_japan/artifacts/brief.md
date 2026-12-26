@@ -1,4 +1,4 @@
-# 『極寒ニッポン防衛記』マップ設計ブリーフ
+# 『DEMON BUSTERS』マップ設計ブリーフ
 
 - **対象マップ:** コンセプトアート（`input/reference.jpg`）の完全再現（冬・夜ベース：師走/正月/節分用）
 - **出力形式:** Sponge Schematic v2 (`.schem`, WorldEdit / FAWE 互換, DataVersion 4189 / Minecraft 1.21+〜26.3対応)

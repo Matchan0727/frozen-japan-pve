@@ -93,7 +93,7 @@ internal object LobbyDialog {
             }, DialogLayout.freshOptions()))
             .build()
 
-        router.show(player, "lobby", "極寒ニッポン防衛記", fields, tips,
+        router.show(player, "lobby", "DEMON BUSTERS", fields, tips,
             selectedAction = selected.name.lowercase(),
             extraButtons = listOf(readyBtn)) { actor, action ->
             if (session.phase != GamePhase.LOBBY) {

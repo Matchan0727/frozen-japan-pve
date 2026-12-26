@@ -533,12 +533,12 @@ class TemperatureServiceImpl(
         }
 
         if (state.thawProgress >= 100.0) {
+            if (!frozenStates.remove(targetId, state)) return false
             when (source) {
                 ThawSource.HOT_FOOD_SHARE, ThawSource.ALLY_INTERACT, ThawSource.ALLY_DOG ->
                     stats?.rescue(targetId, contributor)
                 else -> Unit
             }
-            frozenStates.remove(targetId)
             despawnFrozenVisuals(targetId)
             warningToastSent.remove(targetId)
 
@@ -604,7 +604,7 @@ class TemperatureServiceImpl(
     override fun requestTownAssociationRescue(player: Player): Boolean {
         if (!isFrozen(player.uniqueId)) return false
         val targetWorld = mapStageService.getWorld(sessionService.currentStage) ?: player.world
-        contributeThaw(player.uniqueId, 100.0, ThawSource.TOWN_ASSOCIATION_RESCUE, null)
+        if (!contributeThaw(player.uniqueId, 100.0, ThawSource.TOWN_ASSOCIATION_RESCUE, null)) return false
         stats?.rescue(player.uniqueId, null)
 
         val safeLoc = (baseDefenseService as? BaseDefenseServiceImpl)?.hearthRegion?.safeRespawnPoint()
@@ -818,28 +818,12 @@ class TemperatureServiceImpl(
     private fun handleWorldBlackout(targetStage: SeasonStage, targetWorld: World) {
         clearHandWarmers()
         if (targetStage != SeasonStage.RISSHUN) emitGeothermalSteam(targetWorld)
-        val frozenIds = frozenStates.keys.toList()
-        if (frozenIds.isEmpty()) return
-
-        for (id in frozenIds) {
+        for (id in frozenStates.keys.toList()) {
+            frozenStates.remove(id)
             despawnFrozenVisuals(id)
-            val player = Bukkit.getPlayer(id)
-            if (targetStage == SeasonStage.RISSHUN) {
-                contributeThaw(id, 100.0, ThawSource.HEARTH_HEAT, null)
-            } else if (player != null) {
-                contributeThaw(id, 100.0, ThawSource.TOWN_ASSOCIATION_RESCUE, null)
-                val safeLoc = (baseDefenseService as? BaseDefenseServiceImpl)?.hearthRegion?.safeRespawnPoint()
-                    ?.toLocation(targetWorld)
-                    ?: Location(targetWorld, config.mapAnchors.hearth.x, config.mapAnchors.hearth.y, config.mapAnchors.hearth.z + 1.8, 180f, 0f)
-                player.teleport(safeLoc)
-                sneezeDebuffs[id] = SneezeDebuff(
-                    remainingTicks = TemperatureLogic.SNEEZE_DEBUFF_TICKS,
-                    ticksUntilNextSneeze = TemperatureLogic.SNEEZE_INTERVAL_TICKS
-                )
-            } else {
-                frozenStates.remove(id)
-                bodyTemperatures[id] = TemperatureLogic.RESCUE_BODY_TEMP
-            }
+            warningToastSent.remove(id)
+            bodyTemperatures[id] = TemperatureLogic.NORMAL_THAW_BODY_TEMP
+            lastBodyTempDeltas[id] = 0.0
         }
     }
 

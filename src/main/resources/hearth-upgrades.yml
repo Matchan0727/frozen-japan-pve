@@ -1,4 +1,5 @@
-# 『極寒ニッポン防衛記』大囲炉裏 強化・恩恵・スケーリング設定
+balance-version: 2
+# 『DEMON BUSTERS』大囲炉裏 強化・恩恵・スケーリング設定
 # 変更後は /winter hearth reload で実行中に即時反映できます。
 
 scaling:
@@ -31,7 +32,7 @@ visual:
 levels:
   "1":
     display-name: "素朴な囲炉裏"
-    max-hp: 1000.0
+    max-hp: 800.0
     heal-on-upgrade: 0.0
     passive-regen-per-sec: 0.0
     passive-regen-combat-delay-sec: 10
@@ -49,7 +50,7 @@ levels:
 
   "2":
     display-name: "堅牢な囲炉裏"
-    max-hp: 1350.0
+    max-hp: 1100.0
     heal-on-upgrade: 250.0
     passive-regen-per-sec: 0.0
     passive-regen-combat-delay-sec: 10
@@ -64,12 +65,12 @@ levels:
     upgrade-blessing-duration-sec: 0
     upgrade-blessing-resist-bonus: 0.0
     cost:
-      firewood: 8
-      scrap: 4
+      firewood: 6
+      scrap: 3
 
   "3":
     display-name: "賑わいの大囲炉裏"
-    max-hp: 1750.0
+    max-hp: 1450.0
     heal-on-upgrade: 350.0
     passive-regen-per-sec: 0.0
     passive-regen-combat-delay-sec: 10
@@ -84,14 +85,14 @@ levels:
     upgrade-blessing-duration-sec: 0
     upgrade-blessing-resist-bonus: 0.0
     cost:
-      firewood: 12
-      scrap: 10
-      drop_resource: 4
+      firewood: 9
+      scrap: 6
+      drop_resource: 3
       warm_food: 2
 
   "4":
     display-name: "不滅の御神火"
-    max-hp: 2250.0
+    max-hp: 1850.0
     heal-on-upgrade: 500.0
     passive-regen-per-sec: 3.0
     passive-regen-combat-delay-sec: 10
@@ -106,7 +107,7 @@ levels:
     upgrade-blessing-duration-sec: 60
     upgrade-blessing-resist-bonus: 5.0
     cost:
-      firewood: 16
-      scrap: 14
-      drop_resource: 8
+      firewood: 12
+      scrap: 9
+      drop_resource: 5
       roasted_mochi_or_food: 3

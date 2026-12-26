@@ -1,6 +1,5 @@
 package jp.contest.winter.combat
 
-import jp.contest.winter.world.stageDelta
 import io.papermc.paper.event.entity.EntityKnockbackEvent
 
 import jp.contest.winter.api.BossHud
@@ -116,8 +115,6 @@ class CombatServiceImpl(
     internal var stats: SessionStatsTracker? = null
     internal val gateNegotiation = GateNegotiation(enabled = true)
 
-    private data class Survivor(val type: EnemyType, val point: AnchorPoint, val home: AnchorPoint, val hp: Double)
-
     private data class EnemyRuntimeState(
         val type: EnemyType,
         val homeLocation: Location,
@@ -174,6 +171,7 @@ class CombatServiceImpl(
         var pendingImpulse: Vector? = null
         var landingSlowTicks = 0
         var landingCheckTick = 0L
+        var shockwaveAt: Long? = null
         var shockwaveZundaUntilTick = 0L
         var shockwaveZundaOwner: UUID? = null
         var actionState: EnemyActionState
@@ -278,11 +276,8 @@ class CombatServiceImpl(
     private var initialPlayerCount = 1
     internal var activePlayerCountProvider: () -> Int = { initialPlayerCount }
     private val activePlayerCount get() = activePlayerCountProvider().coerceAtLeast(1)
-    private var lastWaveTick: Long? = null
-    private var stageElapsedTicks: Long = 0L
-    private var nextWaveTick: Long = 20L
-    private var lastAnnouncedEscalationTier: Int = 0
-    private var snowOniSpawnedThisStage: Boolean = false
+    private val wave = WaveDirector()
+    private var stageElapsedTicks = 0L
     private var nextSpawnWarningTick = 0L
     private var pendingSpawnStats: EnemyStats? = null
     private var enemySettings = EnemySettings()
@@ -299,38 +294,10 @@ class CombatServiceImpl(
         mapStageService.registerBlackoutHook(
             id = "winter_combat_cleanup",
             priority = 120
-        ) { from, to, targetWorld ->
+        ) { _, to, targetWorld ->
             stopSpawning()
-            val delta = mapStageService.stageDelta(from, to)
-            val survivors = if (to == SeasonStage.RISSHUN) emptyList() else
-                mapStageService.getWorld(from)?.livingEntities.orEmpty().mapNotNull { mob ->
-                    val type = resolveEnemyType(mob) ?: return@mapNotNull null
-                    if (mob.isDead || mob.persistentDataContainer.get(PdcKeys.SESSION_ID, PersistentDataType.STRING) != sessionService.sessionId)
-                        return@mapNotNull null
-                    val loc = mob.location
-                    val point = AnchorPoint(loc.x, loc.y, loc.z, loc.yaw, loc.pitch)
-                    val home = enemyRuntimeStates[mob.uniqueId]?.homeLocation?.toAnchor() ?: point
-                    Survivor(type, delta.shift(point), delta.shift(home), mob.health)
-                }
-            val preservedZones = if (to != SeasonStage.RISSHUN) {
-                zundaZoneTracker.migrateWorld(targetWorld.name, delta)
-            } else {
-                zundaZoneTracker.clear()
-                emptyList()
-            }
-            if (to != SeasonStage.RISSHUN) {
-                defeatedBears.keys.toList().forEach { finishBear(it, targetWorld) }
-            }
-            clearAllCombatEntities(sessionService.sessionId, clearZones = (to == SeasonStage.RISSHUN), clearDrops = false)
-            survivors.forEach { (type, point, home, hp) ->
-                createEnemy(type, point.toLocation(targetWorld), mode = SpawnMode.STAGE_TRANSFER, home = home)?.let {
-                    it.health = minOf(it.health, hp)
-                }
-            }
-            preservedZones.forEach { zone ->
-                val loc = Location(targetWorld, zone.x, zone.y, zone.z)
-                displayFacade.spawnZundaZoneVisual(zone.id, loc, zone.radius, zone.sessionId)
-            }
+            if (to != SeasonStage.RISSHUN) defeatedBears.keys.toList().forEach { finishBear(it, targetWorld) }
+            clearAllCombatEntities(sessionService.sessionId, clearDrops = false)
         }
         displayFacade.addTwoTickHook(::tickEnemyActions)
         startAiScheduler()
@@ -433,21 +400,21 @@ class CombatServiceImpl(
         return bear
     }
 
-    private enum class SpawnMode { NORMAL, STAGE_TRANSFER, DEBUG }
+    private enum class SpawnMode { NORMAL, DEBUG }
 
     private fun createEnemy(
         type: EnemyType,
         location: Location,
-        mode: SpawnMode = SpawnMode.NORMAL,
-        home: AnchorPoint? = null
+        mode: SpawnMode = SpawnMode.NORMAL
     ): LivingEntity? {
         val bear = type == EnemyType.WINTER_BEAR
-        val enforceSpawnExclusion = mode != SpawnMode.DEBUG && (mode == SpawnMode.NORMAL || bear)
+        val enforceSpawnExclusion = mode == SpawnMode.NORMAL
         if (enforceSpawnExclusion &&
             spawnPoints().exclusion(location.toAnchor(), config.mapAnchors, hearthRegion, bear) != null) {
             return null
         }
         if (!location.isWorldLoaded) return null
+        if (bear && !allowsIndividualSpawn()) return null
         if (bear && ((enforceSpawnExclusion && !inBearTerritory(location)) || bearCount() >= BearTuning.HARD_CAP)) {
             return null
         }
@@ -490,7 +457,7 @@ class CombatServiceImpl(
         }
         val state = EnemyRuntimeState(
             type = type,
-            homeLocation = home?.toLocation(world) ?: Location(world, spawnLoc.x, spawnLoc.y, spawnLoc.z),
+            homeLocation = Location(world, spawnLoc.x, spawnLoc.y, spawnLoc.z),
             profile = profile,
             desiredModel = modelDef
         )
@@ -546,6 +513,7 @@ class CombatServiceImpl(
             EnemySettings.parse(yaml)
         }.onSuccess { loaded ->
             enemySettings = loaded
+            if (spawningActive && wave.phase == WavePhase.INITIAL_GRACE) wave.reset(loaded.waves.getValue(activeSpawningStage).grace)
             for ((id, state) in enemyRuntimeStates) {
                 val mob = Bukkit.getEntity(id) as? LivingEntity ?: continue
                 if (mob.isDead || !mob.isValid) continue
@@ -694,8 +662,7 @@ class CombatServiceImpl(
         gateNegotiation.syncSession(sessionService.sessionId)
         gateNegotiation.leaveStage()
         stageElapsedTicks = 0L
-        lastAnnouncedEscalationTier = 0
-        snowOniSpawnedThisStage = false
+        wave.reset(enemySettings.waves[stage]?.grace ?: 0)
         blockBreakHits.clear()
 
         if (stage == SeasonStage.RISSHUN) {
@@ -708,15 +675,8 @@ class CombatServiceImpl(
         activeSpawningStage = stage
         if (stage == SeasonStage.SHOGATSU) gateNegotiation.enterShogatsu(stageElapsedTicks)
         initialPlayerCount = playerCount.coerceAtLeast(1)
-        lastWaveTick = null
         spawningActive = true
         nextSpawnWarningTick = 0L
-        nextWaveTick = when (stage) {
-            SeasonStage.SHIWASU -> 20L
-            SeasonStage.SHOGATSU -> 30L
-            SeasonStage.SETSUBUN -> 30L
-            SeasonStage.RISSHUN -> 0L
-        }
     }
 
     override fun stopSpawning() {
@@ -751,9 +711,6 @@ class CombatServiceImpl(
         gateNegotiation.reset()
         if (isShogatsuRaidActive()) {
             gateNegotiation.enterShogatsu(stageElapsedTicks)
-            if (gateNegotiation.enabled) {
-                nextWaveTick = min(nextWaveTick, stageElapsedTicks + GateNegotiation.START_DELAY)
-            }
         }
     }
 
@@ -825,6 +782,7 @@ class CombatServiceImpl(
                     if (taggedSession != sessionId) continue
                 }
                 enemyRuntimeStates.remove(entity.uniqueId)
+                kotatsuTrapService?.onEnemyRemoved(entity.uniqueId)
                 displayFacade.removeEnemyNameplate(entity.uniqueId)
                 modelBridge.detachModel(entity.uniqueId)
                 entity.remove()
@@ -842,6 +800,7 @@ class CombatServiceImpl(
      * 設置物を残したまま、セッション内の全敵・戦闘飛び道具・伸びるお餅 Display・敵ドロップアイテムを一括削除する。
      */
     fun clearAllCombatEntities(sessionId: String? = null, clearZones: Boolean = true, clearDrops: Boolean = true): Int {
+        wave.reset(0)
         var removed = despawnAllEnemies(sessionId)
         for (world in Bukkit.getWorlds()) {
             for (entity in world.entities) {
@@ -902,18 +861,10 @@ class CombatServiceImpl(
             }
         }
 
-        val elapsedSeconds = (stageElapsedTicks / 20L).toInt()
-        val plan = CombatLogic.computeStageSpawnPlan(
-            stage = sessionService.currentStage,
-            playerCount = activePlayerCount,
-            elapsedSeconds = elapsedSeconds,
-            raidGraceSeconds = sessionService.activePresetEntry.raidGraceSeconds,
-            scaling = config.presets.playerScaling
-        )
         return CombatStatusSnapshot(
             activeStage = sessionService.currentStage,
             spawningActive = spawningActive,
-            escalationTier = plan.escalationTier,
+            waveStatus = waveStatus(),
             totalEnemies = bandits + snowOnis + minions + bears,
             bearCount = bears,
             banditCount = bandits,
@@ -1063,8 +1014,54 @@ class CombatServiceImpl(
         CombatBalance.ZUNDA_ZONE_DOT_DAMAGE_NORMAL
     }
 
-    private fun countInSnapshot(enemies: List<LivingEntity>, type: EnemyType): Int =
-        enemies.count { !it.isDead && resolveEnemyType(it) == type }
+    internal fun waveStatus(): String? {
+        if (!spawningActive) return null
+        if (wave.phase == WavePhase.WAVE_ACTIVE) return "第${wave.number}波 残り${wave.remaining}体"
+        val seconds = maxOf(wave.secondsLeft(stageElapsedTicks), gateNegotiation.delaySeconds(stageElapsedTicks))
+        return when {
+            seconds > 0 -> "次の襲撃まで${seconds}秒"
+            isShogatsuRaidActive() && !gateNegotiation.allowsWave(stageElapsedTicks) -> "門前交渉中・襲撃待機"
+            else -> "襲撃準備中"
+        }
+    }
+
+    private fun wavePoints(type: EnemyType): List<AnchorPoint> {
+        val points = candidates(type)
+        if (activeSpawningStage != SeasonStage.SHIWASU) return points
+        val city = config.mapAnchors.zones[ZoneId.CITY] ?: return emptyList()
+        return points.filter { p -> p.toBlockPos().let { city.contains(it.x, it.y, it.z) } }
+    }
+
+    private fun reconcileWave(rules: WaveRules, alive: (UUID) -> Boolean): Boolean {
+        if (!wave.reconcile(stageElapsedTicks, rules.rest, alive)) return false
+        hudService.pushToast(mm.deserialize("<green>第${wave.number}波 撃退！</green>"), ToastPriority.EVENT, 60L)
+        return true
+    }
+
+    private fun updateWave(world: World, enemies: List<LivingEntity>, rules: WaveRules) {
+        val now = stageElapsedTicks
+        val living = enemies.filter { it.uniqueId in wave && it.isValid }.associateBy { it.uniqueId }
+        if (reconcileWave(rules, living::containsKey)) return
+        val glow = wave.highlight(now)
+        for ((id, entity) in living) {
+            if (glow && !entity.isGlowing) entity.isGlowing = true
+            val mob = entity as? Mob ?: continue
+            val state = enemyRuntimeStates[id] ?: continue
+            if (!wave.stuck(id, now, hearthRegion.distanceToSurface(mob.location)) || now % 20L != 0L ||
+                isEnemyDisplaced(id) || kotatsuTrapService?.isEnemySleeping(id) == true) continue
+            val anchors = wavePoints(state.type).sortedBy { hearthRegion.horizontalDistanceToSurface(it.x, it.z) }
+            for (anchor in anchors) {
+                val loc = anchor.toLocation(world)
+                if (!isSpawnChunkReady(world, loc)) continue
+                if (state.navigation.relocate(mob, loc) {
+                        spawnPoints().exclusion(it.toAnchor(), config.mapAnchors, hearthRegion) == null
+                    }) {
+                    wave.relocated(id, now)
+                    break
+                }
+            }
+        }
+    }
 
     private fun tickWaveSpawning(activeWorld: World?, activeEnemies: List<LivingEntity>) {
         if (!spawningActive || sessionService.phase != GamePhase.ACTIVE) return
@@ -1072,6 +1069,10 @@ class CombatServiceImpl(
         val world = mapStageService.getWorld(activeSpawningStage)
         if (world == null && !shogatsuRaid) return
         stageElapsedTicks += CombatBalance.AI_TICK_INTERVAL
+        val rules = enemySettings.waves.getValue(activeSpawningStage)
+        if (wave.phase == WavePhase.WAVE_ACTIVE && world != null && world == activeWorld) {
+            updateWave(world, activeEnemies, rules)
+        }
         if (shogatsuRaid) {
             when (gateNegotiation.advance(stageElapsedTicks)) {
                 GateStatus.OPEN -> {
@@ -1090,144 +1091,65 @@ class CombatServiceImpl(
             if (!gateNegotiation.allowsWave(stageElapsedTicks)) return
         }
         if (world == null) return
-        val useSnapshot = activeWorld == world
-
+        if (!wave.ready(stageElapsedTicks) || activeWorld != world) return
         val players = activePlayerCount
         val scaler = enemySettings.spawning
-        val elapsedSeconds = (stageElapsedTicks / 20L).toInt()
-        val plan = CombatLogic.computeStageSpawnPlan(
-            stage = activeSpawningStage,
-            playerCount = 1,
-            elapsedSeconds = elapsedSeconds,
-            raidGraceSeconds = sessionService.activePresetEntry.raidGraceSeconds,
-            scaling = config.presets.playerScaling.copy(minPlayers = 1)
-        )
-
-        // 第3節: 雪鬼ボス出現（1体のみ）
-        if (activeSpawningStage == SeasonStage.SETSUBUN && !snowOniSpawnedThisStage && stageElapsedTicks >= 20L) {
-            val spawned = spawnRegistered(EnemyType.SNOW_ONI, world)
-            if (spawned != null) {
-                snowOniSpawnedThisStage = true
-                val bossLoc = spawned.location
-                plugin.logger.info(
-                    "[CombatService] 雪鬼出現: loc=(${bossLoc.blockX},${bossLoc.blockY},${bossLoc.blockZ}) world=${world.name}"
-                )
-                hudService.pushToast(
-                    mm.deserialize("<aqua><bold>極寒の元凶『雪鬼』が現れた！</bold></aqua>"),
-                    ToastPriority.CRITICAL,
-                    100L
-                )
-                for (player in Bukkit.getOnlinePlayers()) {
-                    player.playSound(player.location, Sound.ENTITY_WARDEN_ROAR, 1.0f, 0.75f)
-                    player.playSound(player.location, Sound.ENTITY_WITHER_SPAWN, 0.65f, 0.8f)
+        val available = scaler.concurrentLimit(players) - getActiveEnemyCount()
+        if (available <= 0) return
+        val finalStage = activeSpawningStage == SeasonStage.SETSUBUN
+        val bossWave = finalStage && wave.number >= 1
+        val spawned = mutableListOf<UUID>()
+        val ambush = shogatsuRaid && gateNegotiation.firstWaveAmbush
+        // いずれかの部隊のチャンクが未準備なら、全員揃うまで開始しない。
+        fun prepared(type: EnemyType): List<AnchorPoint>? {
+            val points = wavePoints(type)
+            if (points.isEmpty()) return emptyList()
+            val ready = points.filter { point ->
+                val block = point.toBlockPos()
+                world.isChunkLoaded(block.x shr 4, block.z shr 4)
+            }
+            if (ready.isNotEmpty()) return ready
+            isSpawnChunkReady(world, points.random().toLocation(world))
+            return null
+        }
+        fun deploy(type: EnemyType, ready: List<AnchorPoint>, count: Int) {
+            repeat(count) {
+                val point = ready.drawSpawn() ?: return
+                val mob = createEnemy(type, point.toLocation(world)) ?: return@repeat
+                spawned.add(mob.uniqueId)
+                if (ambush && mob is Mob) enemyRuntimeStates[mob.uniqueId]?.let {
+                    enterMouthOpen(mob, type, it, durationTicks = 70L)
                 }
             }
         }
-
-        val waveDue = lastWaveTick?.let { it + scaler.intervalTicks(plan.waveIntervalTicks, players) } ?: nextWaveTick
-        if (stageElapsedTicks < waveDue) return
-        lastWaveTick = stageElapsedTicks
-        val available = (scaler.concurrentLimit(players) - getActiveEnemyCount()).coerceAtLeast(0)
-        if (available == 0) return
-
-        when (activeSpawningStage) {
-            SeasonStage.SHIWASU -> {
-                val safeLocs = candidates(EnemyType.BANDIT)
-                if (safeLocs.isEmpty()) return
-                val toSpawn = min(scaler.waveSize(plan.waveBanditCount, players), available)
-                if (toSpawn > 0) {
-                    var spawnedCount = 0
-                    var lastLoc: Location? = null
-                    repeat(toSpawn) {
-                        val loc = safeLocs.drawSpawn()?.toLocation(world) ?: return@repeat
-                        if (createEnemy(EnemyType.BANDIT, loc) != null) {
-                            spawnedCount++
-                            lastLoc = loc
-                        }
-                    }
-                    lastLoc?.let {
-                        plugin.logger.info("[CombatService] ウェーブ出現: stage=SHIWASU type=BANDIT count=$spawnedCount loc=(${it.blockX},${it.blockY},${it.blockZ})")
-                    }
-                }
+        if (bossWave) {
+            val boss = prepared(EnemyType.SNOW_ONI) ?: return
+            if (boss.isEmpty()) return
+            val guard = prepared(EnemyType.ONI_MINION) ?: return
+            deploy(EnemyType.SNOW_ONI, boss, 1)
+            if (spawned.isEmpty()) return
+            deploy(EnemyType.ONI_MINION, guard, min(available - 1, scaler.summonCount(2, players)))
+        } else {
+            val sizes = rules.sizes(players)
+            val count = min(available, if (shogatsuRaid && gateNegotiation.bonusBandits) sizes.last else sizes.random())
+            val bandits = prepared(EnemyType.BANDIT) ?: return
+            val minions = if (finalStage) prepared(EnemyType.ONI_MINION) ?: return else emptyList()
+            val share = when {
+                minions.isEmpty() -> 0
+                bandits.isEmpty() -> count
+                else -> count / 2
             }
-            SeasonStage.SHOGATSU -> {
-                val safeLocs = candidates(EnemyType.BANDIT)
-                if (safeLocs.isEmpty()) return
-                val extraBandits = if (gateNegotiation.bonusBandits) 1 else 0
-                val toSpawn = min(scaler.waveSize(plan.waveBanditCount + extraBandits, players), available)
-                val ambush = gateNegotiation.firstWaveAmbush
-                if (toSpawn > 0) {
-                    var spawnedCount = 0
-                    var lastLoc: Location? = null
-                    repeat(toSpawn) {
-                        val loc = safeLocs.drawSpawn()?.toLocation(world) ?: return@repeat
-                        val enemy = createEnemy(EnemyType.BANDIT, loc)
-                        if (enemy != null) {
-                            spawnedCount++
-                            lastLoc = loc
-                            if (ambush && enemy is Mob) {
-                                enemyRuntimeStates[enemy.uniqueId]?.let {
-                                    enterMouthOpen(enemy, EnemyType.BANDIT, it, durationTicks = 70L)
-                                }
-                            }
-                        }
-                    }
-                    lastLoc?.let {
-                        plugin.logger.info("[CombatService] ウェーブ出現: stage=SHOGATSU type=BANDIT count=$spawnedCount loc=(${it.blockX},${it.blockY},${it.blockZ})")
-                    }
-                    if (spawnedCount > 0) {
-                        gateNegotiation.markFirstWaveSpawned()
-                        hudService.pushToast(
-                            mm.deserialize("<yellow>野盗の一団が接近！（${spawnedCount}体）</yellow>"),
-                            ToastPriority.EVENT,
-                            70L
-                        )
-                        for (player in world.players) {
-                            player.playSound(player.location, Sound.EVENT_RAID_HORN, 0.8f, 1.1f)
-                        }
-                    }
-                }
-            }
-            SeasonStage.SETSUBUN -> {
-                val bossAlive = if (useSnapshot) countInSnapshot(activeEnemies, EnemyType.SNOW_ONI) > 0 else isBossAlive()
-                if (!bossAlive) return
-                if (plan.escalationTier > lastAnnouncedEscalationTier) {
-                    lastAnnouncedEscalationTier = plan.escalationTier
-                    hudService.pushToast(
-                        mm.deserialize("<gold>吹雪が激化し、敵の攻勢が強まっている！（圧力 Lv.${plan.escalationTier}）</gold>"),
-                        ToastPriority.EVENT,
-                        70L
-                    )
-                }
-
-                val banditLocs = candidates(EnemyType.BANDIT)
-                val minionLocs = candidates(EnemyType.ONI_MINION)
-                val total = min(scaler.waveSize(plan.waveBanditCount + plan.waveMinionCount, players), available)
-                val minionShare = when {
-                    minionLocs.isEmpty() -> 0
-                    banditLocs.isEmpty() -> min(plan.waveMinionCount, total)
-                    else -> min(plan.waveMinionCount, total / 2)
-                }
-                val banditsToSpawn = total - minionShare
-                if (banditLocs.isNotEmpty() && banditsToSpawn > 0) {
-                    var spawned = 0
-                    repeat(banditsToSpawn) {
-                        val loc = banditLocs.drawSpawn()?.toLocation(world) ?: return@repeat
-                        if (createEnemy(EnemyType.BANDIT, loc) != null) spawned++
-                    }
-                    if (spawned > 0) plugin.logger.info("[CombatService] ウェーブ出現: stage=SETSUBUN type=BANDIT count=$spawned")
-                }
-
-                if (minionShare > 0) {
-                    var spawned = 0
-                    repeat(minionShare) {
-                        val loc = minionLocs.drawSpawn()?.toLocation(world) ?: return@repeat
-                        if (createEnemy(EnemyType.ONI_MINION, loc) != null) spawned++
-                    }
-                    if (spawned > 0) plugin.logger.info("[CombatService] ウェーブ出現: stage=SETSUBUN type=ONI_MINION count=$spawned")
-                }
-            }
-            SeasonStage.RISSHUN -> Unit
+            deploy(EnemyType.BANDIT, bandits, count - share)
+            deploy(EnemyType.ONI_MINION, minions, share)
+        }
+        if (spawned.isEmpty()) return
+        wave.start(stageElapsedTicks, spawned)
+        if (shogatsuRaid) gateNegotiation.markFirstWaveSpawned()
+        if (bossWave) {
+            hudService.pushToast(mm.deserialize("<aqua><bold>極寒の元凶『雪鬼』が現れた！</bold></aqua>"), ToastPriority.CRITICAL, 100L)
+            world.players.forEach { it.playSound(it.location, Sound.ENTITY_WARDEN_ROAR, 1.0f, 0.75f) }
+        } else {
+            hudService.pushToast(mm.deserialize("<yellow>第${wave.number}波 到来！（${spawned.size}体）</yellow>"), ToastPriority.EVENT, 60L)
         }
     }
 
@@ -1243,7 +1165,12 @@ class CombatServiceImpl(
         }
         for (id in stale) {
             if (enemyRuntimeStates[id]?.bear != null) forgetBear(id)
-            else enemyRuntimeStates.remove(id)
+            else {
+                enemyRuntimeStates.remove(id)
+                modelBridge.detachModel(id)
+                displayFacade.removeEnemyNameplate(id)
+                kotatsuTrapService?.onEnemyRemoved(id)
+            }
         }
 
         val currentStage = sessionService.currentStage
@@ -1542,7 +1469,9 @@ class CombatServiceImpl(
             if (isSpawnChunkReady(world, spawnLoc) &&
                 spawnLoc.block.type.isAir && spawnLoc.clone().add(0.0, 1.0, 0.0).block.type.isAir
             ) {
-                createEnemy(EnemyType.ONI_MINION, spawnLoc)
+                createEnemy(EnemyType.ONI_MINION, spawnLoc)?.let {
+                    wave.summon(mob.uniqueId, it.uniqueId, stageElapsedTicks)
+                }
             }
         }
     }
@@ -2414,9 +2343,19 @@ class CombatServiceImpl(
     private fun canReceiveImpact(mob: Mob) =
         mob.isValid && !mob.isDead && mob.health > 0.0 && mob.uniqueId !in defeatedBears && kotatsuTrapService?.isEnemySleeping(mob.uniqueId) != true
 
+    private fun pushProjectile(mob: Mob, origin: Location, kind: ProjectileImpulse) {
+        val state = enemyRuntimeStates[mob.uniqueId] ?: return
+        if (!canReceiveImpact(mob) || state.actionState == EnemyActionState.BLOWN_AWAY ||
+            state.shockwaveAt?.let { combatTick - it < MochiShockwave.STEERING_LOCK_TICKS } == true) return
+        val forward = EnemyNavigation.forward(origin, mob.location) ?: return
+        val impulse = kind.velocity(forward, state.type == EnemyType.SNOW_ONI)
+        if (kind == ProjectileImpulse.BEAN && !mob.isOnGround) impulse.y = mob.velocity.y
+        mob.velocity = impulse
+    }
+
     private fun applyImpact(
         mob: Mob, state: EnemyRuntimeState, origin: Location, blownAway: Boolean, deferVelocity: Boolean = false,
-        shockwave: MochiShockwave? = null, fallbackDirection: Vector = Vector(0.0, 0.0, 1.0)
+        projectile: ProjectileImpulse? = null, shockwave: MochiShockwave? = null, fallbackDirection: Vector = Vector(0.0, 0.0, 1.0)
     ) {
         holdEnemy(mob, state)
         state.pendingStrike = null
@@ -2440,7 +2379,8 @@ class CombatServiceImpl(
         val direction = EnemyNavigation.forward(origin, mob.location) ?: fallbackDirection.clone()
         val boss = state.type == EnemyType.SNOW_ONI
         val scale = if (boss) { if (blownAway) 0.75 else 0.60 } else 1.0
-        val impulse = shockwave?.velocity(direction) ?: direction.multiply((if (blownAway) 1.45 else 0.85) * scale)
+        if (shockwave != null) state.shockwaveAt = combatTick
+        val impulse = shockwave?.velocity(direction) ?: projectile?.velocity(direction, boss) ?: direction.multiply((if (blownAway) 1.45 else 0.85) * scale)
             .setY((if (blownAway) 0.48 else 0.28) * scale)
         state.pendingImpulse = impulse.takeIf { deferVelocity }
         if (!deferVelocity) mob.velocity = impulse
@@ -2607,6 +2547,7 @@ class CombatServiceImpl(
         val state = enemyRuntimeStates[mob.uniqueId] ?: return
         val player = ((event.damager as? Projectile)?.shooter ?: event.damager) as? Player ?: return
         if (event.finalDamage <= 0.0) return
+        wave.hit(mob.uniqueId, stageElapsedTicks)
         if (weaponDamageProvokes != false || state.bear != null) acquireDefender(mob, state, player, attacked = true)
         val directMelee = event.damager == player && event.cause == org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK
         if (weaponDamageProvokes == null && directMelee && (player.isSprinting || event.damage >= 6.0) &&
@@ -2928,7 +2869,8 @@ class CombatServiceImpl(
             return
         }
         if (event.cause == EntityDamageEvent.DamageCause.FALL &&
-            resolveEnemyType(event.entity) == EnemyType.SNOW_ONI
+            (resolveEnemyType(event.entity) == EnemyType.SNOW_ONI ||
+                enemyRuntimeStates[event.entity.uniqueId]?.shockwaveAt?.let { combatTick - it < 80L } == true)
         ) {
             event.isCancelled = true
         }
@@ -3070,8 +3012,10 @@ class CombatServiceImpl(
                 val state = enemyRuntimeStates[target.uniqueId]
                 if (mob != null && state != null && canReceiveImpact(mob) &&
                     state.bear?.brain?.canTakeImpact(false, combatTick) != false && state.clock.beanImpact(combatTick)) {
-                    applyImpact(mob, state, shooter?.location ?: impactLoc.clone().subtract(proj.velocity), blownAway = false)
+                    applyImpact(mob, state, shooter?.location ?: impactLoc.clone().subtract(proj.velocity),
+                        blownAway = false, projectile = ProjectileImpulse.BEAN)
                 } else {
+                    if (mob != null) pushProjectile(mob, shooter?.location ?: impactLoc.clone().subtract(proj.velocity), ProjectileImpulse.BEAN)
                     state?.bear?.react(BearAction.HURT, combatTick)
                 }
                 target.noDamageTicks = CombatBalance.BEAN_HIT_NO_DAMAGE_TICKS
@@ -3175,6 +3119,7 @@ class CombatServiceImpl(
                 } else {
                     target.damage(directDamage)
                 }
+                if (target is Mob) pushProjectile(target, shooter?.location ?: impactLoc.clone().subtract(proj.velocity), ProjectileImpulse.MOCHI)
                 if (target.isValid && !target.isDead) {
                     updateNameplate(target, targetType)
                 }
@@ -3361,6 +3306,7 @@ class CombatServiceImpl(
                 damageEnemy(target, damage, shooter)
                 if (shooter != null) kotatsuTrapService?.onEnemyDamagedByPlayer(target, damage)
             }
+            val hitOrigin = shooter?.location ?: impactLoc.clone().subtract(proj.velocity)
             if (ammoType == MochiAmmoType.ROASTED && target is Mob && state != null) {
                 val flinched = state.clock.roastedHit(combatTick) {
                     target.noDamageTicks = 0
@@ -3368,21 +3314,19 @@ class CombatServiceImpl(
                     canReceiveImpact(target)
                 }
                 if (flinched) {
-                    val origin = shooter?.location ?: impactLoc.clone().subtract(proj.velocity)
-                    applyImpact(target, state, origin, blownAway = false)
+                    applyImpact(target, state, hitOrigin, blownAway = false, projectile = ProjectileImpulse.MOCHI)
+                } else {
+                    pushProjectile(target, hitOrigin, ProjectileImpulse.MOCHI)
                 }
             } else {
                 dealDamage()
+                if (target is Mob) pushProjectile(target, hitOrigin, ProjectileImpulse.MOCHI)
             }
             updateNameplate(target, targetType)
             if (target.uniqueId in defeatedBears) {
                 proj.remove()
                 return
             }
-            if (ammoType == MochiAmmoType.ROASTED && bear == null) {
-                applyEnemyImpact(target, shooter?.location ?: impactLoc.clone().subtract(proj.velocity), blownAway = false)
-            }
-
             if (bear == null && ammoType == MochiAmmoType.FRESH && !target.isDead && target.health > 0.0 &&
                 (isCrit || state?.clock?.resistsFlinch(combatTick) != true) &&
                 kotatsuTrapService?.isEnemySleeping(target.uniqueId) != true) {
@@ -3479,6 +3423,9 @@ class CombatServiceImpl(
 
         event.drops.clear()
         event.droppedExp = 0
+        if (spawningActive && entity.uniqueId in wave) {
+            reconcileWave(enemySettings.waves.getValue(activeSpawningStage)) { it != entity.uniqueId }
+        }
         val deadState = enemyRuntimeStates.remove(entity.uniqueId)
         if (deadState?.modelDef != null && modelBridge.hasEntityModel(entity.uniqueId)) {
             // トラッカーは死亡モーションの終了後、エンティティ消滅時に破棄する。

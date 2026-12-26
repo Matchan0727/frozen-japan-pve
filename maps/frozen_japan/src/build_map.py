@@ -48,7 +48,7 @@ def write_materials_csv(grid: BlockGrid, path: Path) -> None:
 
 
 def write_suggested_anchors_yml(path: Path) -> None:
-    yml = """# 『極寒ニッポン防衛記』4ワールド共通アンカー座標設定（v3 忠実再現マップ用）
+    yml = """# 『DEMON BUSTERS』4ワールド共通アンカー座標設定（v3 忠実再現マップ用）
 # frozen_japan_winter.schem (271x140x361) を //paste -o または (0, 65, 0) で //paste した場合の対応座標です。
 
 worlds:

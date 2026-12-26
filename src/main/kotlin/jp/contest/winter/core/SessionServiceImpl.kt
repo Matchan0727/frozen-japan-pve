@@ -185,6 +185,7 @@ class SessionServiceImpl(
             baseDefenseService.moveRegistrations(mapStageService.mapper.delta(from, to))
             if (baseDefenseService.rollback.active) baseDefenseService.rollback.include(targetWorld.uid)
             targetWorld.players.forEach(::syncMiningMode)
+            activeParticipants().forEach(::resetPlayerVitals)
             // 立春は破損を転写せず、クリア時の一括掃除後に設備を設置する。
             if (to == SeasonStage.RISSHUN) return@registerBlackoutHook
             baseDefenseService.syncBrokenBlocksToActiveWorld(targetWorld)
@@ -295,7 +296,7 @@ class SessionServiceImpl(
         }
 
         val scaledMaxHp = config.presets.playerScaling.scaleHearthHp(
-            activePresetEntry.hearthMaxHp,
+            baseDefenseService.hearthUpgradeConfig.levelSpec(1).maxHp,
             activePlayerCount()
         )
         baseDefenseService.resetForNewSession(scaledMaxHp)
@@ -343,7 +344,7 @@ class SessionServiceImpl(
         combatService.startStageSpawning(SeasonStage.SHIWASU, activePlayerCount())
         startTickScheduler()
 
-        broadcast("<gold><bold>[極寒ニッポン防衛記]</bold></gold> <yellow>${currentStage.displayName}</yellow> が開始されました！（プリセット: ${selectedPreset.displayName}）")
+        broadcast("<gold><bold>[DEMON BUSTERS]</bold></gold> <yellow>${currentStage.displayName}</yellow> が開始されました！（プリセット: ${selectedPreset.displayName}）")
         return true
     }
 
@@ -816,7 +817,9 @@ class SessionServiceImpl(
         if (!arrival.reconnecting) {
             resetPlayerForMatch(player)
         }
-        if (arrival.recoveryPenalty && !player.isDead) {
+        if (arrival.reconnecting && arrival.previousStage != currentStage) {
+            resetPlayerVitals(player)
+        } else if (arrival.recoveryPenalty && !player.isDead) {
             val maxHealth = player.getAttribute(Attribute.MAX_HEALTH)?.value ?: 20.0
             player.health = maxHealth * 0.5
             player.addPotionEffect(PotionEffect(PotionEffectType.SLOWNESS, 100, 0))
@@ -1106,10 +1109,14 @@ class SessionServiceImpl(
     private fun resetPlayerVitals(player: Player) {
         if (player.isDead) return
         val maxHealth = player.getAttribute(Attribute.MAX_HEALTH)?.value ?: 20.0
-        player.health = maxHealth
-        player.foodLevel = 20
-        player.saturation = 5.0f
-        player.exhaustion = 0.0f
+        val restored = RestoredVitals(maxHealth)
+        player.health = restored.health
+        player.foodLevel = restored.food
+        player.saturation = restored.saturation
+        player.exhaustion = restored.exhaustion
+        player.fireTicks = 0
+        player.freezeTicks = 0
+        player.fallDistance = 0f
     }
 
     private fun resetAllPlayersVitals() {
@@ -1120,3 +1127,5 @@ class SessionServiceImpl(
 
     private fun newSessionId(): String = "session-${UUID.randomUUID().toString().take(8)}"
 }
+
+internal data class RestoredVitals(val health: Double, val food: Int = 20, val saturation: Float = 10f, val exhaustion: Float = 0f)

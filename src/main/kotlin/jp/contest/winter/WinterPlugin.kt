@@ -286,6 +286,7 @@ class WinterPlugin : JavaPlugin() {
             onSnowOniDefeated = { sessionRef.onSnowOniDefeated() }
         )
         bossHud = combatService::snowOniHud
+        hudService.waveStatus = combatService::waveStatus
         kotatsuTrapService = KotatsuTrapService(
             sessionProvider = { sessionRef },
             mapStageService = mapStageService,
@@ -550,6 +551,9 @@ class WinterPlugin : JavaPlugin() {
         }
         sessionImpl.onExpiredParticipant = { player -> skillService.removeSessionItems(player) }
         displayFacade.addTwoTickHook(beanMachineGunHandler::tickTwoTick)
+        mapStageService.registerBlackoutHook("winter_bean_cleanup", 125) { _, _, _ ->
+            beanMachineGunHandler.resetAll()
+        }
         val launcherConfig = loadLauncherConfig()
         WeaponDebug.enabled = launcherConfig.getBoolean("debug-log", false)
         WeaponDebug.sink = logger::info

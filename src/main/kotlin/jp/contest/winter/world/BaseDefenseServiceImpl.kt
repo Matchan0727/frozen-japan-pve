@@ -86,6 +86,7 @@ class BaseDefenseServiceImpl(
     private val defaultMaxHp: Double
         get() = hearthUpgradeConfig.levelSpec(1).maxHp
 
+    private var sessionHpMultiplier = 1.0
     private val hearthModel = HearthModel(hearthUpgradeConfig.levelSpec(1).maxHp)
     private val repairQueue = RepairQueueModel<String>()
 
@@ -141,7 +142,7 @@ class BaseDefenseServiceImpl(
     fun reloadHearthUpgrades(notify: Boolean = true): HearthUpgradeConfig {
         hearthUpgradeConfig = HearthUpgradeConfig.load(plugin)
         val spec = currentLevelSpec
-        hearthModel.updateMaxHp(spec.maxHp, healBonus = 0.0)
+        hearthModel.updateMaxHp(spec.maxHp * sessionHpMultiplier, healBonus = 0.0)
         if (autoRepairTask != null) {
             startAutoRepairTask()
         }
@@ -292,7 +293,7 @@ class BaseDefenseServiceImpl(
 
     private fun applyLevelSpecAfterChange(level: Int, heal: Boolean, isDebug: Boolean): HearthLevelSpec {
         val spec = hearthUpgradeConfig.levelSpec(level)
-        hearthModel.updateMaxHp(spec.maxHp, healBonus = if (heal) spec.healOnUpgrade else 0.0)
+        hearthModel.updateMaxHp(spec.maxHp * sessionHpMultiplier, healBonus = if (heal) spec.healOnUpgrade else 0.0)
         if (autoRepairTask != null) {
             startAutoRepairTask()
         }
@@ -709,6 +710,7 @@ class BaseDefenseServiceImpl(
         lastBarricadeToastMillis = 0L
         lastHearthDamagedMillis = 0L
         hearthUpgradeTracker.reset()
+        sessionHpMultiplier = 1.0
         hearthModel.reset(defaultMaxHp)
     }
 
@@ -719,6 +721,7 @@ class BaseDefenseServiceImpl(
         lastHearthDamagedMillis = 0L
         hearthUpgradeTracker.reset()
         val initialMaxHp = hearthUpgradeConfig.levelSpec(1).maxHp.coerceAtLeast(1.0)
-        hearthModel.reset(initialMaxHp)
+        sessionHpMultiplier = maxHp.coerceAtLeast(1.0) / initialMaxHp
+        hearthModel.reset(maxHp.coerceAtLeast(1.0))
     }
 }

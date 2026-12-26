@@ -19,9 +19,9 @@ internal enum class MochiShockwave(
 
     companion object {
         const val RANGE = 6.5
-        const val HORIZONTAL_SPEED = 2.2
-        const val LIFT = 0.68
-        const val STEERING_LOCK_TICKS = 16L
+        const val HORIZONTAL_SPEED = 2.80
+        const val LIFT = 0.88
+        const val STEERING_LOCK_TICKS = 20L
         const val ZUNDA_DISTANCE = 4.0
         private const val CONE_COS = 0.65
         private val coneSin = sqrt(1.0 - CONE_COS * CONE_COS)
@@ -53,4 +53,12 @@ internal enum class MochiShockwave(
                 box.rayTrace(origin, axis.subtract(side), range) != null
         }
     }
+}
+
+internal enum class ProjectileImpulse(val horizontal: Double, val lift: Double, val bossScale: Double) {
+    BEAN(0.20, 0.05, 0.30),
+    MOCHI(0.85, 0.30, 0.60);
+
+    fun velocity(direction: Vector, boss: Boolean): Vector =
+        direction.clone().multiply(horizontal).setY(lift).multiply(if (boss) bossScale else 1.0)
 }

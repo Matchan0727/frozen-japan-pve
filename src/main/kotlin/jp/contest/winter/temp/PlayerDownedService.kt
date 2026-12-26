@@ -105,8 +105,8 @@ class PlayerDownedService(
         mapStageService.registerBlackoutHook(
             id = BLACKOUT_HOOK_ID,
             priority = 45
-        ) { _, to, targetWorld ->
-            handleWorldBlackout(to, targetWorld)
+        ) { _, _, _ ->
+            resetAll()
         }
         startScheduler()
     }
@@ -248,8 +248,7 @@ class PlayerDownedService(
         }
 
         if (completed) {
-            revivePlayer(targetId, source, helper, contributorId)
-            return true
+            return revivePlayer(targetId, source, helper, contributorId)
         }
 
         if (targetPlayer != null) {
@@ -272,8 +271,7 @@ class PlayerDownedService(
         source: ReviveSource,
         helper: Player?,
         contributorId: UUID?
-    ) {
-        downedStates.remove(targetId)
+    ): Boolean = downedStates.completeRescue(targetId) {
         despawnVisuals(targetId)
 
         when (source) {
@@ -285,7 +283,7 @@ class PlayerDownedService(
         reviveInvulnerableUntilTick[targetId] =
             Bukkit.getCurrentTick().toLong() + DownedBalance.POST_REVIVE_INVULNERABLE_TICKS
 
-        val player = Bukkit.getPlayer(targetId) ?: return
+        val player = Bukkit.getPlayer(targetId) ?: return@completeRescue
         val maxHp = player.getAttribute(Attribute.MAX_HEALTH)?.value ?: 20.0
         player.setPose(Pose.STANDING, false)
         player.health = DownedLogic.computeRevivedHealth(maxHp, source)
@@ -309,15 +307,15 @@ class PlayerDownedService(
                 "<yellow><bold>[町内会の救急搬送]</bold> ${player.name} が大囲炉裏前へ搬送・復帰しました！</yellow>"
             else -> "<green>${player.name} が復活しました！</green>"
         }
-        hudService.pushToast(mm.deserialize(message), ToastPriority.EVENT, 70L)
-        Bukkit.getOnlinePlayers().forEach { it.sendMessage(mm.deserialize(message)) }
+        val notification = mm.deserialize(message)
+        Bukkit.getOnlinePlayers().forEach { it.sendMessage(notification) }
         hudService.tickUpdate()
     }
 
     private fun triggerEmergencyTransport(player: Player) {
         val targetWorld = mapStageService.getWorld(sessionService.currentStage) ?: player.world
         val safeLoc = baseDefenseService.hearthRegion.safeRespawnPoint().toLocation(targetWorld)
-        revivePlayer(player.uniqueId, ReviveSource.EMERGENCY_TRANSPORT, helper = null, contributorId = null)
+        if (!revivePlayer(player.uniqueId, ReviveSource.EMERGENCY_TRANSPORT, helper = null, contributorId = null)) return
         player.teleport(safeLoc)
 
         if (settings.emergencyHearthHpPenalty > 0.0 && baseDefenseService.hearthHp > 1.0) {
@@ -436,22 +434,6 @@ class PlayerDownedService(
             }
 
             updateOverheadTextIfDirty(id, state, capableCount)
-        }
-    }
-
-    private fun handleWorldBlackout(targetStage: SeasonStage, targetWorld: World) {
-        val ids = downedStates.keys.toList()
-        if (ids.isEmpty()) return
-        for (id in ids) {
-            despawnVisuals(id)
-            val player = Bukkit.getPlayer(id)
-            if (targetStage == SeasonStage.RISSHUN || player == null) {
-                revivePlayer(id, ReviveSource.STAGE_TRANSITION, helper = null, contributorId = null)
-            } else {
-                revivePlayer(id, ReviveSource.EMERGENCY_TRANSPORT, helper = null, contributorId = null)
-                val safeLoc = baseDefenseService.hearthRegion.safeRespawnPoint().toLocation(targetWorld)
-                player.teleport(safeLoc)
-            }
         }
     }
 
@@ -715,4 +697,11 @@ class PlayerDownedService(
         const val PRE_TELEPORT_HOOK_ID = "winter_downed_pre_tp"
         const val BLACKOUT_HOOK_ID = "winter_downed_sync"
     }
+}
+
+// 先に状態を消費し、通知や演出から再入しても同じ救助を完了させない。
+internal inline fun <T : Any> MutableMap<UUID, T>.completeRescue(id: UUID, complete: () -> Unit): Boolean {
+    remove(id) ?: return false
+    complete()
+    return true
 }

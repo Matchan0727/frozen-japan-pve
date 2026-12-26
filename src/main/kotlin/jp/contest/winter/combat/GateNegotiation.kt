@@ -99,6 +99,8 @@ internal class GateNegotiation(enabled: Boolean) {
         return null
     }
 
+    fun delaySeconds(tick: Long) = ((raidAt - tick + 19) / 20).coerceAtLeast(0)
+
     fun allowsWave(tick: Long): Boolean =
         status != GateStatus.WAITING && status != GateStatus.OPEN && tick >= raidAt
 

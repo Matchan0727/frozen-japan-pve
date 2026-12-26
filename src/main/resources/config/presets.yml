@@ -1,4 +1,4 @@
-# 『極寒ニッポン防衛記』時間プリセット・気温・人数スケーリング設定
+# 『DEMON BUSTERS』時間プリセット・気温・人数スケーリング設定
 # ゲーム開始前のロビー Dialog からプリセットを選択できます。
 
 default-preset: STANDARD
@@ -15,32 +15,32 @@ presets:
     # サクッと（短時間テスト・体験向け）
     shiwasu-seconds: 300
     shogatsu-seconds: 360
-    raid-grace-seconds: 60
-    hearth-max-hp: 100.0
+    raid-grace-seconds: 30
+    hearth-max-hp: 800.0
     fuel-decay-multiplier: 1.0
     cold-severity-multiplier: 0.9
   STANDARD:
     # 標準（MVP推奨バランス）
     shiwasu-seconds: 480
     shogatsu-seconds: 600
-    raid-grace-seconds: 90
-    hearth-max-hp: 120.0
+    raid-grace-seconds: 30
+    hearth-max-hp: 800.0
     fuel-decay-multiplier: 1.0
     cold-severity-multiplier: 1.0
   LONG:
     # じっくり（長期防衛向け）
     shiwasu-seconds: 720
     shogatsu-seconds: 900
-    raid-grace-seconds: 120
-    hearth-max-hp: 150.0
+    raid-grace-seconds: 30
+    hearth-max-hp: 800.0
     fuel-decay-multiplier: 0.85
     cold-severity-multiplier: 1.15
   CUSTOM:
     # カスタム（CustomConfigDialog のスライダー初期値）
     shiwasu-seconds: 480
     shogatsu-seconds: 600
-    raid-grace-seconds: 90
-    hearth-max-hp: 120.0
+    raid-grace-seconds: 30
+    hearth-max-hp: 800.0
     fuel-decay-multiplier: 1.0
     cold-severity-multiplier: 1.0
 
@@ -61,7 +61,7 @@ zone-temperature-offsets:
 # 参加人数に応じたスケーリング係数
 player-scaling:
   min-players: 1
-  max-players: 5
+  max-players: 6
   hearth-hp-per-extra-player: 0.20
   enemy-hp-per-extra-player: 0.25
   enemy-count-per-extra-player: 0.35

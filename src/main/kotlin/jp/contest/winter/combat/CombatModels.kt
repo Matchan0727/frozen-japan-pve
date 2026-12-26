@@ -6,7 +6,6 @@ import jp.contest.winter.api.BoundingBox3i
 import jp.contest.winter.api.EnemyType
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.PdcKeys
-import jp.contest.winter.api.PlayerScalingConfig
 import jp.contest.winter.api.SeasonStage
 import jp.contest.winter.world.HearthRegion
 import org.bukkit.Material
@@ -535,7 +534,7 @@ data class ZundaZoneData(
 }
 
 /**
- * 展開中のずんだエリア上限・寿命・ワールド移行を管理する純粋トラッカー。
+ * 展開中のずんだエリア上限・寿命・一括削除を管理する純粋トラッカー。
  */
 class ZundaZoneTracker(
     private val maxConcurrent: Int = CombatBalance.ZUNDA_ZONE_MAX_CONCURRENT
@@ -593,14 +592,6 @@ class ZundaZoneTracker(
 
     fun findContainingZone(worldName: String, x: Double, y: Double, z: Double): ZundaZoneData? =
         zones.firstOrNull { it.contains(worldName, x, y, z) }
-
-    fun migrateWorld(newWorldName: String, delta: jp.contest.winter.world.StagePlacement = jp.contest.winter.world.StagePlacement(newWorldName)): List<ZundaZoneData> {
-        if (zones.isEmpty()) return emptyList()
-        val migrated = zones.map { it.copy(worldName = newWorldName, x = it.x + delta.offsetX, y = it.y + delta.offsetY, z = it.z + delta.offsetZ) }
-        zones.clear()
-        migrated.forEach { zones.addLast(it) }
-        return migrated
-    }
 
     fun clear(): List<ZundaZoneData> {
         val removed = zones.toList()
@@ -742,24 +733,12 @@ data class MochiAmmoSelection(
 )
 
 /**
- * ステージ・経過時間・参加人数に応じた湧き制御プラン。
- */
-data class StageSpawnPlan(
-    val maxConcurrentBandits: Int,
-    val maxConcurrentMinions: Int,
-    val waveBanditCount: Int,
-    val waveMinionCount: Int,
-    val waveIntervalTicks: Long,
-    val escalationTier: Int
-)
-
-/**
  * `/winter combat status` 出力用の戦闘状態スナップショット。
  */
 data class CombatStatusSnapshot(
     val activeStage: SeasonStage,
     val spawningActive: Boolean,
-    val escalationTier: Int,
+    val waveStatus: String?,
     val totalEnemies: Int,
     val banditCount: Int,
     val snowOniCount: Int,
@@ -979,63 +958,5 @@ object CombatLogic {
         val dy = boneY - cy
         val dz = boneZ - cz
         return (dx * dx + dy * dy + dz * dz) <= hitRadius * hitRadius
-    }
-
-    fun computeStageSpawnPlan(
-        stage: SeasonStage,
-        playerCount: Int,
-        elapsedSeconds: Int,
-        raidGraceSeconds: Int,
-        scaling: PlayerScalingConfig
-    ): StageSpawnPlan {
-        val safeElapsed = elapsedSeconds.coerceAtLeast(0)
-        return when (stage) {
-            SeasonStage.SHIWASU -> StageSpawnPlan(
-                maxConcurrentBandits = scaling.scaleEnemyCount(5, playerCount),
-                maxConcurrentMinions = 0,
-                waveBanditCount = scaling.scaleEnemyCount(3, playerCount),
-                waveMinionCount = 0,
-                waveIntervalTicks = 90L,
-                escalationTier = 0
-            )
-            SeasonStage.SHOGATSU -> {
-                val inGrace = safeElapsed < raidGraceSeconds.coerceAtLeast(0)
-                val baseMax = if (inGrace) 6 else 8
-                val baseWave = if (inGrace) 3 else 4
-                val interval = if (inGrace) {
-                    (220L - scaling.extraPlayers(playerCount) * 20L).coerceAtLeast(130L)
-                } else {
-                    (180L - scaling.extraPlayers(playerCount) * 15L).coerceAtLeast(110L)
-                }
-                StageSpawnPlan(
-                    maxConcurrentBandits = scaling.scaleEnemyCount(baseMax, playerCount),
-                    maxConcurrentMinions = 0,
-                    waveBanditCount = scaling.scaleEnemyCount(baseWave, playerCount),
-                    waveMinionCount = 0,
-                    waveIntervalTicks = interval,
-                    escalationTier = if (inGrace) 0 else 1
-                )
-            }
-            SeasonStage.SETSUBUN -> {
-                val tier = (safeElapsed / 35).coerceIn(0, 4)
-                val interval = (210L - tier * 25L).coerceAtLeast(110L)
-                StageSpawnPlan(
-                    maxConcurrentBandits = scaling.scaleEnemyCount(6 + tier, playerCount),
-                    maxConcurrentMinions = scaling.scaleEnemyCount(5 + tier, playerCount),
-                    waveBanditCount = scaling.scaleEnemyCount(3 + (tier / 2), playerCount),
-                    waveMinionCount = scaling.scaleEnemyCount(2 + (tier / 2), playerCount),
-                    waveIntervalTicks = interval,
-                    escalationTier = tier
-                )
-            }
-            SeasonStage.RISSHUN -> StageSpawnPlan(
-                maxConcurrentBandits = 0,
-                maxConcurrentMinions = 0,
-                waveBanditCount = 0,
-                waveMinionCount = 0,
-                waveIntervalTicks = 0L,
-                escalationTier = 0
-            )
-        }
     }
 }

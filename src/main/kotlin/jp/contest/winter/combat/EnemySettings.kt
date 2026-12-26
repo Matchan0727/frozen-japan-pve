@@ -1,6 +1,7 @@
 package jp.contest.winter.combat
 
 import jp.contest.winter.api.EnemyType
+import jp.contest.winter.api.SeasonStage
 import org.bukkit.attribute.Attribute
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.entity.LivingEntity
@@ -39,11 +40,11 @@ internal data class EnemyStats(
 internal enum class EnemyProfile(val key: String, val defaults: EnemyStats) {
     WINTER_BEAR("winter_bear", EnemyStats(70.0, 0.25, 6.0, 0.0,
         kotlin.math.sqrt(0.67 / 43.0), kotlin.math.sqrt(5.0 / 43.0), 0.80, 1.0)),
-    BANDIT("winter_bandit", EnemyStats(28.0, 0.25, 5.5, 5.5, 0.31, 0.43, 0.0, 1.0)),
-    BANDIT_FIREWOOD("winter_bandit_firewood", EnemyStats(34.0, 0.25, 6.0, 6.0, 0.29, 0.40, 0.12, 1.0)),
-    BANDIT_FOOD("winter_bandit_food", EnemyStats(24.0, 0.25, 5.0, 5.0, 0.33, 0.45, 0.0, 1.0)),
-    ONI_MINION("oni_minion", EnemyStats(18.0, 0.25, 3.8, 4.5, 0.39, 0.46, 0.0, 0.85, 0.78)),
-    SNOW_ONI("snow_oni", EnemyStats(600.0, 0.17, 13.0, 20.0, 0.29, 0.38, 0.80, 1.5, 9.0));
+    BANDIT("winter_bandit", EnemyStats(24.0, 0.25, 4.5, 4.5, 0.31, 0.43, 0.0, 1.0)),
+    BANDIT_FIREWOOD("winter_bandit_firewood", EnemyStats(30.0, 0.25, 5.0, 5.0, 0.29, 0.40, 0.12, 1.0)),
+    BANDIT_FOOD("winter_bandit_food", EnemyStats(20.0, 0.25, 4.0, 4.0, 0.33, 0.45, 0.0, 1.0)),
+    ONI_MINION("oni_minion", EnemyStats(16.0, 0.25, 3.5, 4.0, 0.39, 0.46, 0.0, 0.85, 0.78)),
+    SNOW_ONI("snow_oni", EnemyStats(300.0, 0.45, 10.0, 16.0, 0.29, 0.38, 0.80, 1.5, 9.0));
 
     companion object {
         fun resolve(type: EnemyType, modelId: String?) = when (type) {
@@ -61,7 +62,8 @@ internal enum class EnemyProfile(val key: String, val defaults: EnemyStats) {
 
 internal class EnemySettings(
     private val profiles: Map<EnemyProfile, EnemyStats> = emptyMap(),
-    val spawning: PlayerCountScaler = PlayerCountScaler()
+    val spawning: PlayerCountScaler = PlayerCountScaler(),
+    val waves: Map<SeasonStage, WaveRules> = WaveRules.defaults
 ) {
     operator fun get(profile: EnemyProfile) = profiles[profile] ?: profile.defaults
 
@@ -76,11 +78,28 @@ internal class EnemySettings(
             return Files.readString(file)
         }
 
+        // 旧配布版の数値が一式そのまま残っている場合だけ、新しい既定値で読み込む。
+        private fun previousBalance(yaml: YamlConfiguration, profile: EnemyProfile): Boolean {
+            if (yaml.contains("spawning-scaling.waves")) return false
+            val old = when (profile) {
+                EnemyProfile.BANDIT -> listOf(28.0, 0.25, 5.5, 5.5)
+                EnemyProfile.BANDIT_FIREWOOD -> listOf(34.0, 0.25, 6.0, 6.0)
+                EnemyProfile.BANDIT_FOOD -> listOf(24.0, 0.25, 5.0, 5.0)
+                EnemyProfile.ONI_MINION -> listOf(18.0, 0.25, 3.8, 4.5)
+                EnemyProfile.SNOW_ONI -> listOf(600.0, 0.17, 13.0, 20.0)
+                EnemyProfile.WINTER_BEAR -> return false
+            }
+            return balanceKeys.map { yaml.getDouble(profile.key + "." + it) } == old
+        }
+
+        private val balanceKeys = listOf("max-hp", "player-count-hp-step", "attack-damage", "hearth-damage")
+
         fun parse(yaml: YamlConfiguration) = EnemySettings(EnemyProfile.entries.associateWith { profile ->
             val defaults = profile.defaults
+            val legacy = previousBalance(yaml, profile)
             fun number(key: String, fallback: Double, min: Double, max: Double): Double {
                 val path = "${profile.key}.$key"
-                if (!yaml.contains(path)) return fallback
+                if (!yaml.contains(path) || legacy && key in balanceKeys) return fallback
                 val value = (yaml.get(path) as? Number)?.toDouble()
                 require(value != null && value in min..max) { "$path は $min 以上 $max 以下の数値を指定してください。" }
                 return value
@@ -98,7 +117,19 @@ internal class EnemySettings(
                 fallbackScale = number("fallback-scale", defaults.fallbackScale * scale / defaults.scale, 0.0625, 16.0)
                     .coerceIn(0.0625, 16.0)
             )
-        }, parseSpawning(yaml))
+        }, parseSpawning(yaml), WaveRules.defaults.mapValues { (stage, base) ->
+            val path = "spawning-scaling.waves.${stage.name.lowercase()}"
+            val rules = WaveRules(
+                yaml.getInt("$path.grace-seconds", base.grace),
+                yaml.getInt("$path.intermission-seconds", base.rest),
+                yaml.getInt("$path.min", base.minimum),
+                yaml.getInt("$path.max", base.maximum),
+                yaml.getDouble("$path.per-extra-player", base.step)
+            )
+            require(rules.grace >= 0 && rules.rest > 0 && rules.minimum in 1..rules.maximum &&
+                rules.maximum <= 18 && rules.step in 0.0..18.0) { "$path の設定が不正です" }
+            rules
+        })
 
         private fun parseSpawning(yaml: YamlConfiguration): PlayerCountScaler {
             val defaults = PlayerCountScaler()
@@ -114,13 +145,12 @@ internal class EnemySettings(
                 require(value == value.toInt().toDouble()) { "spawning-scaling.$key は整数を指定してください。" }
                 return value.toInt()
             }
+            val legacy = !yaml.contains("spawning-scaling.waves") && yaml.getInt("spawning-scaling.max-concurrent-base") == 10 &&
+                yaml.getInt("spawning-scaling.max-concurrent-hard-cap") == 22
             return PlayerCountScaler(
-                waveSizePerExtraPlayer = number("wave-size-per-extra-player", defaults.waveSizePerExtraPlayer, 0.0, Int.MAX_VALUE.toDouble()),
-                intervalReductionPerPlayer = number("spawn-interval-reduction-per-player", defaults.intervalReductionPerPlayer, 0.0, 1.0),
-                minIntervalMultiplier = number("min-spawn-interval-multiplier", defaults.minIntervalMultiplier, 0.01, 1.0),
-                maxConcurrentBase = integer("max-concurrent-base", defaults.maxConcurrentBase, 1),
+                maxConcurrentBase = if (legacy) defaults.maxConcurrentBase else integer("max-concurrent-base", defaults.maxConcurrentBase, 1),
                 maxConcurrentPerExtraPlayer = integer("max-concurrent-per-extra-player", defaults.maxConcurrentPerExtraPlayer, 0),
-                maxConcurrentHardCap = integer("max-concurrent-hard-cap", defaults.maxConcurrentHardCap, 1),
+                maxConcurrentHardCap = integer("max-concurrent-hard-cap", defaults.maxConcurrentHardCap, 1).coerceAtMost(18),
                 minionExtraPerTwoPlayers = integer("snow-oni-minion-extra-per-two-players", defaults.minionExtraPerTwoPlayers, 0)
             )
         }

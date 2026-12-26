@@ -69,7 +69,7 @@ class MapConfigManager(private val plugin: JavaPlugin) {
         return cleaned
     }
 
-    var currentConfig: GameConfig = GameConfig.load(plugin)
+    var currentConfig: GameConfig = GameConfig.load(plugin).withWaveDefaults()
         private set
 
     private val anchorYaml = YamlConfiguration.loadConfiguration(anchorsFile())
@@ -563,4 +563,21 @@ class MapConfigManager(private val plugin: JavaPlugin) {
         }
         return report.copy(warnings = report.warnings + pairs().filter { it.second }.map { it.first } + spawns.warnings(currentConfig.mapAnchors, hearthRegion))
     }
+}
+
+// 旧版の標準プリセット一式のみを対象とし、時間や気温、独自設定は保持する。
+internal fun GameConfig.withWaveDefaults(): GameConfig {
+    val entries = presets.presets
+    val old = mapOf(
+        jp.contest.winter.api.TimePreset.QUICK to (60 to 100.0),
+        jp.contest.winter.api.TimePreset.STANDARD to (90 to 120.0),
+        jp.contest.winter.api.TimePreset.LONG to (120 to 150.0),
+        jp.contest.winter.api.TimePreset.CUSTOM to (90 to 120.0)
+    )
+    if (entries.mapValues { (_, value) -> value.raidGraceSeconds to value.hearthMaxHp } != old) return this
+    val scaling = presets.playerScaling
+    return copy(presets = presets.copy(
+        presets = entries.mapValues { (_, value) -> value.copy(raidGraceSeconds = 30, hearthMaxHp = 800.0) },
+        playerScaling = if (scaling.maxPlayers == 5) scaling.copy(maxPlayers = 6) else scaling
+    ))
 }
