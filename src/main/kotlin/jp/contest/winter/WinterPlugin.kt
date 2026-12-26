@@ -39,6 +39,7 @@ import jp.contest.winter.display.DefaultDisplayFacade
 import jp.contest.winter.display.HearthVisualService
 import jp.contest.winter.display.PropModels
 import jp.contest.winter.display.bettermodel.BetterModelAssetDeployer
+import jp.contest.winter.display.bettermodel.BetterModelPackRefs
 import jp.contest.winter.display.bettermodel.ModelBridge
 import jp.contest.winter.display.bettermodel.ModelBridgeFactory
 import jp.contest.winter.display.bettermodel.ModelConfig
@@ -176,6 +177,12 @@ class WinterPlugin : JavaPlugin() {
 
         modelConfig = ModelConfigLoader.load(this)
         modelBridge = ModelBridgeFactory.create(this)
+        if (modelBridge.isAvailable) {
+            modelBridge.onPackReload {
+                if (isEnabled) server.scheduler.runTask(this, Runnable { writeModelPackRefs() })
+            }
+            server.scheduler.runTaskLater(this, Runnable { writeModelPackRefs() }, 100L)
+        }
         PropModels.enabled = modelConfig.itemProps
         logger.info(
             "Loaded models.yml: enemies=${modelConfig.enemies.size}, props=${modelConfig.props.size}, " +
@@ -1054,6 +1061,24 @@ class WinterPlugin : JavaPlugin() {
         }
 
         logger.info("FrozenJapanPvE enabled. (preset=${mapConfigManager.currentConfig.presets.defaultPreset})")
+    }
+
+    /** 配布パックを作る `scripts/merge_rp.py` が照合に使うマニフェストを更新する。 */
+    private fun writeModelPackRefs() {
+        val pack = modelBridge.describeGeneratedPack(dataFolder.absoluteFile.parentFile) ?: return
+        if (pack.itemModels.isEmpty()) return
+        val target = dataFolder.resolve(BetterModelPackRefs.FILE_NAME)
+        val models = modelAssetDeployer.modelsDirectory()
+        // 生成 ZIP と全 bbmodel を読んでハッシュするので、メインスレッドでは実行しない。
+        server.scheduler.runTaskAsynchronously(this, Runnable {
+            runCatching {
+                BetterModelPackRefs.write(target, pack, models)
+                logger.info(
+                    "BetterModel ${pack.betterModelVersion} のモデル参照一覧を更新しました（${pack.itemModels.size}モデル）。" +
+                        "生成物が変わった場合は配布パックを作り直してください。"
+                )
+            }.onFailure { logger.warning("BetterModel のモデル参照一覧を保存できませんでした: ${it.message}") }
+        })
     }
 
     private fun requestBetterModelReload(): Boolean {

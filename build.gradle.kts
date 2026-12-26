@@ -182,13 +182,8 @@ val rpOutputFileName = localSetting("rp.fileName", "RP_FILE_NAME", "frozen-japan
 val rpZipFile = layout.buildDirectory.file("resourcepack/$rpOutputFileName")
 val rpSha1File = layout.buildDirectory.file("resourcepack/$rpOutputFileName.sha1")
 
-tasks.register<Exec>("validateResourcePack") {
-    group = "resourcepack"
-    description = "Validate resourcepack JSON/mcmeta syntax, codepoints, PNGs, and UiGlyphs.kt sync."
-    workingDir = rootProject.projectDir
-    val scriptPath = rootProject.file("scripts/validate_rp.py").absolutePath
-    val pythonCandidates = listOf("python3", "python")
-    val pythonExec = pythonCandidates.firstOrNull { candidate ->
+val pythonExec: String by lazy {
+    listOf("python3", "python").firstOrNull { candidate ->
         runCatching {
             val proc = ProcessBuilder(candidate, "--version")
                 .redirectErrorStream(true)
@@ -196,30 +191,71 @@ tasks.register<Exec>("validateResourcePack") {
             proc.waitFor() == 0
         }.getOrDefault(false)
     } ?: "python3"
-    commandLine(pythonExec, scriptPath)
 }
 
-val packageResourcePack = tasks.register<Zip>("packageResourcePack") {
+tasks.register<Exec>("validateResourcePack") {
     group = "resourcepack"
-    description = "Validate and package resourcepack/ into a deterministic zip with SHA-1 hash."
+    description = "Validate resourcepack JSON/mcmeta syntax, references, codepoints, PNGs, and UiGlyphs.kt sync."
+    workingDir = rootProject.projectDir
+    environment("PYTHONDONTWRITEBYTECODE", "1")
+    commandLine(pythonExec, rootProject.file("scripts/validate_rp.py").absolutePath)
+}
+
+tasks.register<Exec>("testResourcePackScripts") {
+    group = "resourcepack"
+    description = "Regression tests for the resource pack merge and validation scripts."
+    workingDir = rootProject.projectDir
+    environment("PYTHONUTF8", "1")
+    environment("PYTHONDONTWRITEBYTECODE", "1")
+    commandLine(pythonExec, "-m", "unittest", "discover", "-s", "scripts", "-p", "test_*.py")
+}
+
+// 前段の検証が失敗しても前回の配布 ZIP が残らないよう、何より先に消す。
+tasks.register<Delete>("cleanPackagedResourcePack") {
+    delete(rpZipFile, rpSha1File)
+}
+tasks.named("validateResourcePack") { mustRunAfter("cleanPackagedResourcePack") }
+tasks.named("testResourcePackScripts") { mustRunAfter("cleanPackagedResourcePack") }
+tasks.check { dependsOn("testResourcePackScripts") }
+
+// BetterModel の生成パックは稼働中のサーバーが作る。場所は -PbettermodelPack=... か
+// local.properties の bettermodel.pack で指定する（同じサーバーの bettermodel-refs.json が必要）。
+val betterModelPack = providers.gradleProperty("bettermodelPack").orNull
+    ?: localSetting("bettermodel.pack", "BETTERMODEL_PACK", "run/plugins/BetterModel/build.zip")
+val betterModelRefs = providers.gradleProperty("bettermodelRefs").orNull
+    ?: localSetting("bettermodel.refs", "BETTERMODEL_REFS")
+
+val packageResourcePack = tasks.register<Exec>("packageResourcePack") {
+    group = "resourcepack"
+    description = "Merge resourcepack/ with the server's BetterModel pack, verify every reference, write ZIP and SHA-1."
+    dependsOn("cleanPackagedResourcePack", "validateResourcePack", "testResourcePackScripts")
+    workingDir = rootProject.projectDir
+    environment("PYTHONUTF8", "1")
+    environment("PYTHONDONTWRITEBYTECODE", "1")
+
+    val arguments = mutableListOf(
+        pythonExec, rootProject.file("scripts/merge_rp.py").absolutePath,
+        "--bettermodel-pack", rootProject.file(betterModelPack).absolutePath,
+        "--output", rpZipFile.get().asFile.absolutePath
+    )
+    if (betterModelRefs.isNotBlank()) {
+        arguments += listOf("--refs", rootProject.file(betterModelRefs).absolutePath)
+    }
+    commandLine(arguments)
+}
+
+tasks.register<Zip>("packageUiResourcePack") {
+    group = "resourcepack"
+    description = "Development only: zip resourcepack/ without BetterModel models. Never distribute this."
     dependsOn("validateResourcePack")
 
     from(rootProject.file("resourcepack")) {
         exclude("glyph-overrides.json")
     }
     destinationDirectory.set(layout.buildDirectory.dir("resourcepack"))
-    archiveFileName.set(rpOutputFileName)
+    archiveFileName.set(rpOutputFileName.removeSuffix(".zip") + "-ui-only.zip")
     isPreserveFileTimestamps = false
     isReproducibleFileOrder = true
-
-    doLast {
-        val zipFile = rpZipFile.get().asFile
-        val hash = sha1Hex(zipFile)
-        val sha1Out = rpSha1File.get().asFile
-        sha1Out.writeText("$hash\n", Charsets.UTF_8)
-        logger.lifecycle("Resource pack packaged: ${zipFile.absolutePath} (${zipFile.length()} bytes)")
-        logger.lifecycle("SHA-1: $hash (written to ${sha1Out.name})")
-    }
 }
 
 tasks.register("deployResourcePack") {
