@@ -62,4 +62,66 @@ class MochiShockwaveTest {
         assertEquals(EnemyActionState.NORMAL, clock.state)
         assertTrue(clock.shockwave(240))
     }
+
+    @Test
+    fun `クリエイティブ時は残弾0かつクールダウン中でも選択弾種で消費せず連続発動できる`() {
+        val zeroStock: (MochiAmmoType) -> Int = { 0 }
+        val nonZeroStock: (MochiAmmoType) -> Int = { 5 }
+
+        for (ammo in MochiAmmoType.entries) {
+            val first = MochiShockwave.decideFire(
+                isCreative = true,
+                nowMillis = 1_000L,
+                lastShockwaveMillis = 999L, // クールダウン真っ只中
+                cooldownMillis = EnemyTactics.SHOCKWAVE_COOLDOWN_MS,
+                preferred = ammo,
+                count = zeroStock
+            )
+            assertEquals(ShockwaveFireDecision.Fire(ammo = ammo, consumeAmmo = false), first)
+
+            val second = MochiShockwave.decideFire(
+                isCreative = true,
+                nowMillis = 1_001L,
+                lastShockwaveMillis = 1_000L,
+                cooldownMillis = EnemyTactics.SHOCKWAVE_COOLDOWN_MS,
+                preferred = ammo,
+                count = nonZeroStock
+            )
+            assertEquals(ShockwaveFireDecision.Fire(ammo = ammo, consumeAmmo = false), second)
+        }
+    }
+
+    @Test
+    fun `サバイバル時はクールダウンと残弾消費・弾切れ判定が従来通り機能する`() {
+        val cooldown = MochiShockwave.decideFire(
+            isCreative = false,
+            nowMillis = 1_500L,
+            lastShockwaveMillis = 1_000L,
+            cooldownMillis = EnemyTactics.SHOCKWAVE_COOLDOWN_MS,
+            preferred = MochiAmmoType.FRESH,
+            count = { 3 }
+        )
+        assertTrue(cooldown is ShockwaveFireDecision.Cooldown)
+        assertEquals(EnemyTactics.SHOCKWAVE_COOLDOWN_MS - 500L, (cooldown as ShockwaveFireDecision.Cooldown).remainingMillis)
+
+        val outOfAmmo = MochiShockwave.decideFire(
+            isCreative = false,
+            nowMillis = 10_000L,
+            lastShockwaveMillis = 1_000L,
+            cooldownMillis = EnemyTactics.SHOCKWAVE_COOLDOWN_MS,
+            preferred = MochiAmmoType.ROASTED,
+            count = { 0 }
+        )
+        assertEquals(ShockwaveFireDecision.OutOfAmmo, outOfAmmo)
+
+        val fired = MochiShockwave.decideFire(
+            isCreative = false,
+            nowMillis = 10_000L,
+            lastShockwaveMillis = 1_000L,
+            cooldownMillis = EnemyTactics.SHOCKWAVE_COOLDOWN_MS,
+            preferred = MochiAmmoType.ROASTED,
+            count = { if (it == MochiAmmoType.ZUNDA) 2 else 0 }
+        )
+        assertEquals(ShockwaveFireDecision.Fire(ammo = MochiAmmoType.ZUNDA, consumeAmmo = true), fired)
+    }
 }

@@ -112,8 +112,8 @@ class WaveDirectorTest {
     }
 
     @Test
-    fun `初期装備には盾と焼き鮭と焼き餅がある`() {
-        assertEquals(1, StarterSupplies.vanilla[Material.SHIELD])
+    fun `初期装備には焼き鮭と焼き餅があり通常盾は配らない`() {
+        assertNull(StarterSupplies.vanilla[Material.SHIELD])
         assertEquals(6, StarterSupplies.vanilla[Material.COOKED_SALMON])
         assertEquals(2, StarterSupplies.custom[ItemId.ROASTED_MOCHI])
     }

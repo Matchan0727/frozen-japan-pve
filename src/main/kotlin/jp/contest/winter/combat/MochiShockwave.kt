@@ -4,6 +4,12 @@ import org.bukkit.util.BoundingBox
 import org.bukkit.util.Vector
 import kotlin.math.sqrt
 
+internal sealed interface ShockwaveFireDecision {
+    data class Cooldown(val remainingMillis: Long) : ShockwaveFireDecision
+    data object OutOfAmmo : ShockwaveFireDecision
+    data class Fire(val ammo: MochiAmmoType, val consumeAmmo: Boolean) : ShockwaveFireDecision
+}
+
 internal enum class MochiShockwave(
     val label: String,
     val impulseScale: Double = 1.0,
@@ -28,6 +34,27 @@ internal enum class MochiShockwave(
 
         fun selectAmmo(preferred: MochiAmmoType, count: (MochiAmmoType) -> Int): MochiAmmoType? =
             preferred.takeIf { count(it) > 0 } ?: MochiAmmoType.entries.firstOrNull { it != preferred && count(it) > 0 }
+
+        fun decideFire(
+            isCreative: Boolean,
+            nowMillis: Long,
+            lastShockwaveMillis: Long?,
+            cooldownMillis: Long = EnemyTactics.SHOCKWAVE_COOLDOWN_MS,
+            preferred: MochiAmmoType,
+            count: (MochiAmmoType) -> Int
+        ): ShockwaveFireDecision {
+            if (isCreative) {
+                return ShockwaveFireDecision.Fire(ammo = preferred, consumeAmmo = false)
+            }
+            if (lastShockwaveMillis != null && cooldownMillis > 0L) {
+                val remaining = cooldownMillis - (nowMillis - lastShockwaveMillis).coerceAtLeast(0L)
+                if (remaining > 0L) {
+                    return ShockwaveFireDecision.Cooldown(remaining)
+                }
+            }
+            val ammo = selectAmmo(preferred, count) ?: return ShockwaveFireDecision.OutOfAmmo
+            return ShockwaveFireDecision.Fire(ammo = ammo, consumeAmmo = true)
+        }
 
         fun forAmmo(ammo: MochiAmmoType): MochiShockwave = when (ammo) {
             MochiAmmoType.FRESH -> FRESH

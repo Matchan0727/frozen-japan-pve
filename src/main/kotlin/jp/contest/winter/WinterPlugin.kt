@@ -20,6 +20,7 @@ import jp.contest.winter.api.WeaponRegistry
 import jp.contest.winter.api.WinterService
 import jp.contest.winter.api.WinterServices
 import jp.contest.winter.combat.AllySummonService
+import jp.contest.winter.combat.AutoShieldService
 import jp.contest.winter.combat.BeanMachineGunHandler
 import jp.contest.winter.combat.CombatServiceImpl
 import jp.contest.winter.combat.DefaultWeaponRegistry
@@ -131,6 +132,7 @@ class WinterPlugin : JavaPlugin() {
     private lateinit var lobbyItemController: LobbyItemController
     private lateinit var lobbyVoteService: LobbyVoteService
     private lateinit var resourcePackService: ResourcePackService
+    private lateinit var autoShieldService: AutoShieldService
     private lateinit var twoHandedStance: TwoHandedStanceService
     private lateinit var kotatsuTrapService: KotatsuTrapService
     private lateinit var allySummonService: AllySummonService
@@ -549,15 +551,20 @@ class WinterPlugin : JavaPlugin() {
             mochiLauncherHandler.resetState(id)
             beanMachineGunHandler.resetState(id)
         }
+        autoShieldService = AutoShieldService(this, skillService)
         sessionImpl.onStarterKit = { player ->
             lobbyItemController.removeFrom(player)
             skillService.removeSessionItems(player)
             skillService.grantStarterKit(player)
+            autoShieldService.sync(player)
         }
         sessionImpl.onRemoveLobbyItems = { player ->
             lobbyItemController.removeFrom(player)
         }
-        sessionImpl.onExpiredParticipant = { player -> skillService.removeSessionItems(player) }
+        sessionImpl.onExpiredParticipant = { player ->
+            skillService.removeSessionItems(player)
+            autoShieldService.sync(player)
+        }
         displayFacade.addTwoTickHook(beanMachineGunHandler::tickTwoTick)
         mapStageService.registerBlackoutHook("winter_bean_cleanup", 125) { _, _, _ ->
             beanMachineGunHandler.resetAll()
@@ -799,6 +806,7 @@ class WinterPlugin : JavaPlugin() {
             dialogStationController.spawnAll(startWorld, sid)
             snowVehicleService.spawnGarageStation(startWorld, sid)
             hearthVisualService.rebuildInWorld(startWorld, sid, applyTemplate = true)
+            autoShieldService.syncAllOnline()
         }
         val sessionDrops = SessionDrops(
             stageWorlds = { jp.contest.winter.api.SeasonStage.entries.mapNotNull { mapStageService.getWorld(it) }.distinct() },
@@ -845,6 +853,7 @@ class WinterPlugin : JavaPlugin() {
                 Bukkit.getOnlinePlayers()
                     .filter { it.gameMode != org.bukkit.GameMode.CREATIVE && it.gameMode != org.bukkit.GameMode.SPECTATOR }
                     .forEach { skillService.removeSessionItems(it) }
+                autoShieldService.syncAllOnline()
                 lobbyItemController.giveToAllOnline()
             }
         }
@@ -880,6 +889,7 @@ class WinterPlugin : JavaPlugin() {
             finishWorldChanges()
             modelBridge.clearAll()
             chunkTickets.releaseAll()
+            autoShieldService.syncAllOnline()
         }
         sessionImpl.onLobbyStationsRespawn = { lobbyWorld, sid ->
             spawnAllBaseStations(lobbyWorld, sid)
@@ -963,6 +973,7 @@ class WinterPlugin : JavaPlugin() {
         server.pluginManager.registerEvents(dialogService, this)
         server.pluginManager.registerEvents(itemUseListener, this)
         server.pluginManager.registerEvents(VanillaItemGuard(sessionProxy), this)
+        server.pluginManager.registerEvents(autoShieldService, this)
         server.pluginManager.registerEvents(twoHandedStance, this)
         twoHandedStance.onEnable()
         server.pluginManager.registerEvents(combatService, this)
@@ -1116,6 +1127,7 @@ class WinterPlugin : JavaPlugin() {
         }
         if (!::serviceContainer.isInitialized) return
         // 2. 拡張サービスを停止
+        if (::autoShieldService.isInitialized) autoShieldService.clearAllOnline()
         if (::twoHandedStance.isInitialized) twoHandedStance.onDisable()
         if (::setupWandController.isInitialized) setupWandController.onDisable()
         if (::downedService.isInitialized) downedService.onDisable()

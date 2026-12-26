@@ -73,8 +73,17 @@ class MochiLauncherHandler(
             CombatLogic.canFireWeapon(System.currentTimeMillis(), lastFiredMillis[player.uniqueId]) &&
             selectAmmo(player).ammoType != null
 
+    internal fun getPreferredAmmo(playerId: UUID): MochiAmmoType =
+        preferredAmmoByPlayer[playerId] ?: MochiAmmoType.FRESH
+
+    internal fun cyclePreferredAmmo(playerId: UUID): MochiAmmoType {
+        val next = CombatLogic.nextAmmoType(getPreferredAmmo(playerId))
+        preferredAmmoByPlayer[playerId] = next
+        return next
+    }
+
     private fun selectAmmo(player: Player): MochiAmmoSelection {
-        val preferred = preferredAmmoByPlayer[player.uniqueId] ?: MochiAmmoType.FRESH
+        val preferred = getPreferredAmmo(player.uniqueId)
         val freshCount = skillService.countItem(player, ItemId.FRESH_MOCHI)
         val roastedCount = skillService.countItem(player, ItemId.ROASTED_MOCHI)
         val zundaCount = skillService.countItem(player, ItemId.ZUNDA_MOCHI)
@@ -101,20 +110,22 @@ class MochiLauncherHandler(
 
         // スニーク右クリックで「つきたて餅 → 焼き餅 → ずんだ餅」を循環切替
         if (player.isSneaking) {
-            val current = preferredAmmoByPlayer[id] ?: MochiAmmoType.FRESH
-            val next = CombatLogic.nextAmmoType(current)
-            preferredAmmoByPlayer[id] = next
+            val next = cyclePreferredAmmo(id)
             val pitch = when (next) {
                 MochiAmmoType.FRESH -> 0.95f
                 MochiAmmoType.ROASTED -> 1.30f
                 MochiAmmoType.ZUNDA -> 1.50f
             }
             player.playSound(player.location, Sound.UI_BUTTON_CLICK, 0.8f, pitch)
-            val ammoCount = skillService.countItem(player, next.itemId)
+            val ammoText = if (player.gameMode == GameMode.CREATIVE) {
+                "∞"
+            } else {
+                skillService.countItem(player, next.itemId).toString()
+            }
             val msg = when (next) {
-                MochiAmmoType.FRESH -> "<white>[弾種切替]</white> <gray>つきたて餅</gray> <dark_gray>(×$ammoCount)</dark_gray>"
-                MochiAmmoType.ROASTED -> "<gold>[弾種切替]</gold> <yellow>焼き餅弾</yellow> <dark_gray>(×$ammoCount)</dark_gray>"
-                MochiAmmoType.ZUNDA -> "<green>[弾種切替]</green> <lime>ずんだ餅弾</lime> <dark_gray>(×$ammoCount)</dark_gray>"
+                MochiAmmoType.FRESH -> "<white>[弾種切替]</white> <gray>つきたて餅</gray> <dark_gray>(×$ammoText)</dark_gray>"
+                MochiAmmoType.ROASTED -> "<gold>[弾種切替]</gold> <yellow>焼き餅弾</yellow> <dark_gray>(×$ammoText)</dark_gray>"
+                MochiAmmoType.ZUNDA -> "<green>[弾種切替]</green> <lime>ずんだ餅弾</lime> <dark_gray>(×$ammoText)</dark_gray>"
             }
             player.sendActionBar(mm.deserialize(msg))
             refreshShooterHud(player)
@@ -292,26 +303,41 @@ class MochiLauncherHandler(
         val id = player.uniqueId
         if (temperatureService.isFrozen(id) || sessionService.isSleeping(id)) return true
         val now = System.currentTimeMillis()
-        val remaining = EnemyTactics.SHOCKWAVE_COOLDOWN_MS - (now - (lastShockwaveMillis[id] ?: 0L))
-        if (remaining > 0L) {
-            val seconds = (remaining + 999L) / 1000L
-            player.sendActionBar(mm.deserialize("<yellow>どすこい餅衝撃波の再使用まで $seconds 秒</yellow>"))
-            return true
+        val isCreative = player.gameMode == GameMode.CREATIVE
+        val decision = MochiShockwave.decideFire(
+            isCreative = isCreative,
+            nowMillis = now,
+            lastShockwaveMillis = lastShockwaveMillis[id],
+            preferred = getPreferredAmmo(id),
+            count = { skillService.countItem(player, it.itemId) }
+        )
+        when (decision) {
+            is ShockwaveFireDecision.Cooldown -> {
+                val seconds = (decision.remainingMillis + 999L) / 1000L
+                player.sendActionBar(mm.deserialize("<yellow>どすこい餅衝撃波の再使用まで $seconds 秒</yellow>"))
+                return true
+            }
+            ShockwaveFireDecision.OutOfAmmo -> {
+                player.sendActionBar(mm.deserialize("<red>どすこい餅衝撃波の弾切れです。</red>"))
+                player.playSound(player.location, Sound.BLOCK_DISPENSER_FAIL, 0.7f, 1.2f)
+                return true
+            }
+            is ShockwaveFireDecision.Fire -> {
+                if (decision.consumeAmmo && !skillService.consumeItem(player, decision.ammo.itemId, 1)) {
+                    player.sendActionBar(mm.deserialize("<red>どすこい餅衝撃波の弾切れです。</red>"))
+                    player.playSound(player.location, Sound.BLOCK_DISPENSER_FAIL, 0.7f, 1.2f)
+                    return true
+                }
+                if (!isCreative) {
+                    lastShockwaveMillis[id] = now
+                }
+                shockwave(player, decision.ammo)
+                refreshShooterHud(player)
+                val effect = MochiShockwave.forAmmo(decision.ammo)
+                player.sendActionBar(mm.deserialize("<gold>どすこい餅衝撃波</gold> <white>・${effect.label}</white>"))
+                return true
+            }
         }
-        val ammo = MochiShockwave.selectAmmo(preferredAmmoByPlayer[id] ?: MochiAmmoType.FRESH) {
-            skillService.countItem(player, it.itemId)
-        }
-        if (ammo == null || !skillService.consumeItem(player, ammo.itemId, 1)) {
-            player.sendActionBar(mm.deserialize("<red>どすこい餅衝撃波の弾切れです。</red>"))
-            player.playSound(player.location, Sound.BLOCK_DISPENSER_FAIL, 0.7f, 1.2f)
-            return true
-        }
-        lastShockwaveMillis[id] = now
-        shockwave(player, ammo)
-        refreshShooterHud(player)
-        val effect = MochiShockwave.forAmmo(ammo)
-        player.sendActionBar(mm.deserialize("<gold>どすこい餅衝撃波</gold> <white>・${effect.label}</white>"))
-        return true
     }
 
     internal fun selectedAmmo(player: Player, fresh: Int, roasted: Int, zunda: Int): MochiAmmoType? =

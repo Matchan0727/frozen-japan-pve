@@ -427,7 +427,10 @@ class DialogStationController(
         when (typeRaw) {
             StationType.HEARTH.name -> {
                 val isDashboardOnly = entity.persistentDataContainer.get(DASHBOARD_ONLY_KEY, PersistentDataType.BYTE) == 1.toByte()
-                if (isDashboardOnly && !canFirePrimary(player)) {
+                val holdingRanged = HearthInteractionDecision.isRangedWeapon(
+                    skillService.identifyItem(player.inventory.itemInMainHand)
+                )
+                if (isDashboardOnly && !holdingRanged) {
                     event.isCancelled = true
                     val session = sessionProvider()
                     if (session.phase == GamePhase.LOBBY) {

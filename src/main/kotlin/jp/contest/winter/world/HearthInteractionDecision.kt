@@ -25,9 +25,9 @@ internal enum class HearthInteractionDecision {
             canDeposit: Boolean = false,
             keepsOwnAction: Boolean = false
         ): HearthInteractionDecision = when {
+            isRangedWeapon(mainItem) || (mainItem == null && isRangedWeapon(offItem)) -> FIRE_WEAPON
             canDeposit -> DEPOSIT
             mainItem == ItemId.HAND_WARMER || offItem == ItemId.HAND_WARMER -> USE_ITEM
-            isRangedWeapon(mainItem) -> if (canFire) FIRE_WEAPON else OPEN_DASHBOARD
             keepsOwnAction || mainItem in ownActions -> USE_ITEM
             else -> OPEN_DASHBOARD
         }

@@ -15,15 +15,17 @@ class HearthInteractionDecisionTest {
     }
 
     @Test
-    fun `mochi launcher only takes priority when it can fire`() {
+    fun `mochi launcher never opens the dashboard regardless of ammo`() {
         assertEquals(HearthInteractionDecision.FIRE_WEAPON, decide(ItemId.MOCHI_LAUNCHER, canFire = true))
-        assertEquals(HearthInteractionDecision.OPEN_DASHBOARD, decide(ItemId.MOCHI_LAUNCHER, canFire = false))
+        assertEquals(HearthInteractionDecision.FIRE_WEAPON, decide(ItemId.MOCHI_LAUNCHER, canFire = false))
+        assertEquals(HearthInteractionDecision.FIRE_WEAPON, decide(ItemId.MOCHI_LAUNCHER, ItemId.HAND_WARMER, canFire = false))
     }
 
     @Test
-    fun `bean machine gun only takes priority when it can fire`() {
+    fun `bean machine gun never opens the dashboard regardless of ammo`() {
         assertEquals(HearthInteractionDecision.FIRE_WEAPON, decide(ItemId.BEAN_MACHINE_GUN, canFire = true))
-        assertEquals(HearthInteractionDecision.OPEN_DASHBOARD, decide(ItemId.BEAN_MACHINE_GUN, canFire = false))
+        assertEquals(HearthInteractionDecision.FIRE_WEAPON, decide(ItemId.BEAN_MACHINE_GUN, canFire = false))
+        assertEquals(HearthInteractionDecision.FIRE_WEAPON, decide(ItemId.BEAN_MACHINE_GUN, ItemId.HAND_WARMER, canFire = false))
     }
 
     @Test

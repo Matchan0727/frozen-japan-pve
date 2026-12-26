@@ -216,9 +216,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
         for ((material, amount) in StarterSupplies.vanilla) {
             val stack = ItemStack.of(material, amount)
             stack.editPersistentDataContainer { it.set(ItemFactory.KEY_STARTER_TOOL, org.bukkit.persistence.PersistentDataType.BYTE, 1.toByte()) }
-            if (material == Material.SHIELD) stack.setData(DataComponentTypes.UNBREAKABLE)
-            if (material == Material.SHIELD && inv.itemInOffHand.type.isAir) inv.setItemInOffHand(stack)
-            else toAdd.add(stack)
+            toAdd.add(stack)
         }
         StarterSupplies.custom.forEach { (id, amount) -> toAdd.add(createItem(id, amount)) }
         val existingMaterials = inv.contents
@@ -249,14 +247,21 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
         for (slot in 0 until inv.size) {
             val stack = inv.getItem(slot) ?: continue
             if (stack.type.isAir) continue
-            if (ItemFactory.identifyItem(stack) != null || ItemFactory.isStarterTool(stack) || ItemFactory.isYaminabe(stack)) {
+            if (ItemFactory.identifyItem(stack) != null ||
+                ItemFactory.isStarterTool(stack) ||
+                ItemFactory.isYaminabe(stack) ||
+                jp.contest.winter.combat.AutoShieldService.isAutoShield(stack)
+            ) {
                 inv.setItem(slot, null)
                 removed++
             }
         }
         val cursor = player.itemOnCursor
         if (!cursor.type.isAir &&
-            (ItemFactory.identifyItem(cursor) != null || ItemFactory.isStarterTool(cursor) || ItemFactory.isYaminabe(cursor))
+            (ItemFactory.identifyItem(cursor) != null ||
+                ItemFactory.isStarterTool(cursor) ||
+                ItemFactory.isYaminabe(cursor) ||
+                jp.contest.winter.combat.AutoShieldService.isAutoShield(cursor))
         ) {
             player.setItemOnCursor(null)
             removed++
@@ -528,6 +533,6 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
 }
 
 internal object StarterSupplies {
-    val vanilla = mapOf(Material.SHIELD to 1, Material.COOKED_SALMON to 6)
+    val vanilla = mapOf(Material.COOKED_SALMON to 6)
     val custom = mapOf(ItemId.ROASTED_MOCHI to 2)
 }

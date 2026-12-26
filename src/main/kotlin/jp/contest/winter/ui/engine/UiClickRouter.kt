@@ -100,6 +100,7 @@ internal class UiClickRouter(
 
     fun open(p: Player, id: String, selected: String = "", feedback: String = "", notifyChat: Boolean = true) {
         if (!p.isOnline || !p.hasPermission("winter.ui")) return
+        if (id == "craft") return details(p, "craft")
         val template = screens.getValue(id)
         val choice = template.buttons.firstOrNull { it.hover == selected }
             ?: template.buttons.firstOrNull { it.hover == "mochi_launcher" }
@@ -292,6 +293,7 @@ internal class UiClickRouter(
         }
         when {
             action == "close" -> return p.closeDialog()
+            action == "craft" -> return details(p, "craft")
             action == "recipes" -> return openRecipes(p, view.selected)
             action == "execute" && view.screen == "craft" && RecipeBook.pageFor(view.selected) != null ->
                 return openRecipes(p, view.selected)
