@@ -12,7 +12,7 @@ build/ui-env/Scripts/python.exe -m unittest discover -s scripts/ui_pipeline
 build/ui-env/Scripts/python.exe scripts/ui_pipeline/validate_ui.py
 python scripts/validate_rp.py
 ./gradlew test
-./gradlew build packageResourcePack
+./gradlew build packageUiResourcePack   # UI だけの開発確認用（配布しない）
 ```
 
 - `ui-src/hub_*.html` と `theme.css` を編集する。詳細パネルは hub.js、アイテムは illustrations.js で一覧と詳細に同じパックの PNG を使う。生成時に custom_model_data と GUI 用モデルの layer0 を照合する。
@@ -23,9 +23,26 @@ python scripts/validate_rp.py
 - `build_pack_and_kt.py` が `resourcepack/assets/winter/` 以下の `textures/ui/generated/`、`textures/gui/sprites/tooltip/`、`font/ui_*.json` と `ui/engine/UiScreensGenerated.kt` を出力する。
 - [確認画像](ui-mockups/phase1_debug_preview.png) の緑線がボタン、横線が行境界。お餅ランチャーの選択状態を合成している。実際の所持数等はサーバーが表示時に取得する。
 
+## 配布パックの作成（BetterModel のモデルを含む）
+
+`assets/bettermodel/` 名前空間は、稼働中のサーバーの BetterModel が生成する。ID と形状は BetterModel のバージョンやモデルの内容で変わるため、リポジトリには置かない（置くと検証が失敗する）。古い生成物を配ると、紫と黒の欠損モデルになる。
+
+次の場合は配布パックを作り直す: BetterModel の更新、`assets/bettermodel/*.bbmodel` の変更、BetterModel の `pack` 設定の変更、`resourcepack/` の変更。
+
+1. 配布先と同じ BetterModel バージョンのサーバーに、今回の jar を入れて起動する（`./gradlew runServer` でもよい）。モデルを変えた場合はログの再読み込みを待つ。
+2. 同じサーバーから次の 2 ファイルを使う。
+   - `plugins/BetterModel/build.zip`
+   - `plugins/FrozenJapanPvE/bettermodel-refs.json`（プラグインが起動時と `bm reload` 後に書き出す）
+3. `./gradlew packageResourcePack` を実行する。別の場所にある場合は `-PbettermodelPack=<build.zip> -PbettermodelRefs=<bettermodel-refs.json>`、または `local.properties` の `bettermodel.pack` / `bettermodel.refs` で指定する。
+4. `build/resourcepack/` の ZIP と `.sha1` を配布し、`config/resourcepacks.yml` の URL を確認して `/winter rp reload` を実行する。クライアントへ送るパックは、この 1 本だけにする。
+
+手順 3 は次を確認し、1 件でも失敗すると ZIP を残さない: build.zip が refs を書いたサーバーの生成物であること、サーバーのモデルがリポジトリの bbmodel と同じであること、サーバーが送る item_model がすべてパックにあること、item/model/parent/texture/atlas の参照切れ・循環・壊れた PNG/JSON がないこと。
+
+BetterModel の版を切り替えた直後に「server sends ... not in pack」で失敗する場合は、BetterModel が古い build.zip を書き直していない（3.9.0 から 3.8.0 へ戻したときに確認）。`plugins/BetterModel/build.zip` と `.cache/zip-hash.txt` を退避して `bm reload` し、作り直す。
+
 ## 26.3 の確認手順
 
-1. `build/resourcepack/frozen-japan-pve-rp.zip` を Minecraft 26.3 のリソースパック画面で有効化する。サーバーから旧版が配信される場合はローカル検証用の配信を切るか、同じ新版を配信する。
+1. `build/resourcepack/frozen-japan-pve-rp-ui-only.zip` を Minecraft 26.3 のリソースパック画面で有効化する。サーバーから旧版が配信される場合はローカル検証用の配信を切るか、同じ新版を配信する。
 2. `./gradlew runServer` を実行し、コンソールの `winter dialogtest hub` で全画面の生成を確認する。ゲームから localhost へ接続する。
 3. `/winter dialog hub` でクラフトを開く。4 タブを切り替え、各タイルにマウスを置く。左パネルと金枠の位置、カーソル付近の黒紫枠の有無、最下行のクリックを GUI スケール 2・3・自動で確認する。F2 で撮影し、ゲームディレクトリの screenshots を確認する。
 4. 試合参加中にタイルを選び、素材の過不足と実行後の消費・獲得数を確認する。豚汁・おでん・焼き餅弾は鍋のレシピを開く。拠点管理で一括納品、味方召喚で上限・素材不足、耐寒診断で数値の更新を確認する。氷漬け時は消費できないことを確認する。

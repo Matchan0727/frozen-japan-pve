@@ -58,6 +58,13 @@ class BetterModelAssetDeployer internal constructor(
         return result
     }
 
+    /** モデルの配置先（models.yml の model-deploy-path）。 */
+    fun modelsDirectory(): File {
+        val config = YamlConfiguration.loadConfiguration(modelsConfigFile)
+        val configuredPath = config.getString("model-deploy-path")?.trim().orEmpty()
+        return pluginsDirectory.resolve(configuredPath.ifEmpty { "BetterModel/models" })
+    }
+
     private fun syncModels(force: Boolean): Result {
         val config = YamlConfiguration()
         if (modelsConfigFile.exists()) config.load(modelsConfigFile)

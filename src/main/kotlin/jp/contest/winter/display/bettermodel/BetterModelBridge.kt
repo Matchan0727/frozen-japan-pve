@@ -1,9 +1,11 @@
 package jp.contest.winter.display.bettermodel
 
 import kr.toxicity.model.api.BetterModel
+import kr.toxicity.model.api.BetterModelPlatform
 import kr.toxicity.model.api.animation.AnimationIterator
 import kr.toxicity.model.api.animation.AnimationModifier
 import kr.toxicity.model.api.bukkit.platform.BukkitAdapter
+import kr.toxicity.model.api.bukkit.platform.BukkitItemStack
 import kr.toxicity.model.api.tracker.DummyTracker
 import kr.toxicity.model.api.tracker.EntityHideOption
 import kr.toxicity.model.api.tracker.EntityTracker
@@ -11,14 +13,16 @@ import kr.toxicity.model.api.tracker.ModelScaler
 import kr.toxicity.model.api.tracker.Tracker
 import kr.toxicity.model.api.tracker.TrackerModifier
 import kr.toxicity.model.api.tracker.TrackerUpdateAction
+import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
+import java.io.File
 import java.util.UUID
 import java.util.logging.Logger
 
 /**
- * BetterModel 3.8.0 導入環境向けの [ModelBridge] 実装。
+ * BetterModel 3.8.0 以降（3.9.0 で確認）の導入環境向けの [ModelBridge] 実装。
  * このクラスのみが `kr.toxicity.model.*` を import する（未導入環境ではロードされない）。
  */
 class BetterModelBridge(
@@ -59,6 +63,26 @@ class BetterModelBridge(
 
     override fun getLoadedModelIds(): Set<String> =
         runCatching { BetterModel.modelKeys().toSet() }.getOrDefault(emptySet())
+
+    override fun describeGeneratedPack(pluginsDirectory: File): GeneratedPack? = runCatching {
+        val itemModels = BetterModel.modelKeys().associateWith { id ->
+            BetterModel.modelOrNull(id)?.flatten()?.toList().orEmpty().mapNotNull { group ->
+                val item = (group.itemStack.itemStack() as? BukkitItemStack)?.source()
+                item?.takeUnless { it.type.isAir }?.itemMeta?.itemModel?.toString()
+            }.toSet()
+        }
+        val config = BetterModel.config()
+        val zip = pluginsDirectory.resolve("${config.buildFolderLocation()}.zip")
+            .takeIf { config.packType().name == "ZIP" }
+        val version = Bukkit.getPluginManager().getPlugin("BetterModel")?.pluginMeta?.version ?: "unknown"
+        GeneratedPack(version, zip, itemModels)
+    }.onFailure { logger.warning("BetterModel の生成パック情報を取得できませんでした: $it") }.getOrNull()
+
+    override fun onPackReload(action: () -> Unit) {
+        BetterModel.platform().addReloadEndHandler { result ->
+            if (result is BetterModelPlatform.ReloadResult.Success) action()
+        }
+    }
 
     override fun getModelAnimationNames(modelId: String): Set<String> =
         runCatching {
