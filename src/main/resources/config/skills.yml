@@ -1,0 +1,24 @@
+# 『DEMON BUSTERS』スキル経験値テーブル・アクション別獲得技術XP設定
+# 変更後はサーバー再起動（または設定再読込）で反映されます。
+
+# スキル別の累計必要XPテーブル（Lv1, Lv2, Lv3, Lv4, Lv5 の順）
+# Lv0 は常に 0 から開始し、厳密な昇順で指定します。
+level-thresholds:
+  cooking: [20, 55, 110, 190, 300]
+  tech: [100, 280, 550, 950, 1500]
+
+# 採取・採掘・拠点整備で獲得する技術XP
+tech-xp:
+  harvest:
+    log: 1
+    coal-ore: 2
+    iron-ore: 3
+    yunohana: 6
+  supply:
+    firewood: 5
+    scrap: 8
+    binchotan: 12
+    yunohana: 25
+    repair-kit: 10
+    hearth-upgrade-bonus: 30
+  defense-placement: 10

@@ -11,6 +11,8 @@ import jp.contest.winter.api.PdcKeys
 import jp.contest.winter.api.SeasonStage
 import jp.contest.winter.api.SkillId
 import jp.contest.winter.skill.SkillServiceImpl
+import jp.contest.winter.skill.SkillXpConfig
+import jp.contest.winter.skill.SupplyTechXpConfig
 import jp.contest.winter.api.StationType
 import jp.contest.winter.api.TimePreset
 import jp.contest.winter.display.bettermodel.ModelBridge
@@ -252,7 +254,7 @@ class BaseDefenseServiceImpl(
     }
 
     internal fun awardHearthDelivery(player: Player, outcome: DeliveryOutcome) {
-        awardSupplyXp(player, SupplyTechXp.hearth(outcome))
+        awardSupplyXp(player, SupplyTechXp.hearth(outcome, skillService.skillXpConfig.supply))
     }
 
     internal fun reconcileUpgradeCosts() {
@@ -275,7 +277,7 @@ class BaseDefenseServiceImpl(
     }
 
     internal fun awardBinchotanDelivery(player: Player, result: BinchotanDelivery) {
-        awardSupplyXp(player, SupplyTechXp.binchotan(result))
+        awardSupplyXp(player, SupplyTechXp.binchotan(result, skillService.skillXpConfig.supply))
     }
 
     internal fun infuseYunohana(player: Player, participants: Set<UUID>, warm: (UUID, Double) -> Unit) {
@@ -289,7 +291,7 @@ class BaseDefenseServiceImpl(
             }
         }
         playCaveSupplyEffect(world, steam = true)
-        awardSupplyXp(player, SupplyTechXp.forItem(ItemId.YUNOHANA, 1))
+        awardSupplyXp(player, SupplyTechXp.forItem(ItemId.YUNOHANA, 1, skillService.skillXpConfig.supply))
     }
 
     private fun playCaveSupplyEffect(world: World, steam: Boolean) {
@@ -536,7 +538,7 @@ class BaseDefenseServiceImpl(
             val unitPoints = customRepairPoints(item)
             if (unitPoints == 0 || count <= 0 || !skillService.consumeItem(player, item, count)) continue
             points += unitPoints * count
-            xp += SupplyTechXp.forItem(item, count)
+            xp += SupplyTechXp.forItem(item, count, skillService.skillXpConfig.supply)
         }
         if (points > 0) {
             addRepairMaterial(points, player.uniqueId)
@@ -685,7 +687,7 @@ class BaseDefenseServiceImpl(
         }
 
         val totalPool = addRepairMaterial(addedPoints, player.uniqueId)
-        awardSupplyXp(player, SupplyTechXp.forItem(customItem, consumeCount))
+        awardSupplyXp(player, SupplyTechXp.forItem(customItem, consumeCount, skillService.skillXpConfig.supply))
         player.playSound(entity.location, Sound.BLOCK_WOOD_PLACE, 0.9f, 1.15f)
         player.sendActionBar(
             mm.deserialize("<green>修復資材 +$addedPoints</green> <gray>(合計: <white>$totalPool</white>)</gray>")
@@ -771,28 +773,41 @@ class BaseDefenseServiceImpl(
 }
 
 internal object SupplyTechXp {
-    private const val UPGRADE_BONUS = 10
-
-    fun forItem(item: ItemId?, count: Int): Int = count.coerceAtLeast(0) * when (item) {
-        ItemId.FIREWOOD -> 3
-        ItemId.BINCHOTAN -> 6
-        ItemId.YUNOHANA -> 12
-        ItemId.SCRAP -> 5
+    fun forItem(
+        item: ItemId?,
+        count: Int,
+        config: SupplyTechXpConfig = SkillXpConfig.DEFAULT.supply
+    ): Int = count.coerceAtLeast(0) * when (item) {
+        ItemId.FIREWOOD -> config.firewood
+        ItemId.BINCHOTAN -> config.binchotan
+        ItemId.YUNOHANA -> config.yunohana
+        ItemId.SCRAP -> config.scrap
+        ItemId.REPAIR_KIT -> config.repairKit
         else -> 0
     }
 
-    fun hearth(outcome: DeliveryOutcome): Int = when (outcome) {
-        is DeliveryOutcome.Delivered -> forCategory(outcome.category, outcome.consumed)
-        is DeliveryOutcome.LeveledUp -> forCategory(outcome.category, outcome.consumed) + UPGRADE_BONUS
+    fun hearth(
+        outcome: DeliveryOutcome,
+        config: SupplyTechXpConfig = SkillXpConfig.DEFAULT.supply
+    ): Int = when (outcome) {
+        is DeliveryOutcome.Delivered -> forCategory(outcome.category, outcome.consumed, config)
+        is DeliveryOutcome.LeveledUp -> forCategory(outcome.category, outcome.consumed, config) + config.hearthUpgradeBonus
         else -> 0
     }
 
-    fun binchotan(result: BinchotanDelivery): Int =
-        forItem(ItemId.BINCHOTAN, result.consumed) + if (result.newLevel != null) UPGRADE_BONUS else 0
+    fun binchotan(
+        result: BinchotanDelivery,
+        config: SupplyTechXpConfig = SkillXpConfig.DEFAULT.supply
+    ): Int = forItem(ItemId.BINCHOTAN, result.consumed, config) +
+        if (result.newLevel != null) config.hearthUpgradeBonus else 0
 
-    private fun forCategory(category: HearthCostCategory, count: Int): Int = when (category) {
-        HearthCostCategory.FIREWOOD -> forItem(ItemId.FIREWOOD, count)
-        HearthCostCategory.SCRAP -> forItem(ItemId.SCRAP, count)
+    private fun forCategory(
+        category: HearthCostCategory,
+        count: Int,
+        config: SupplyTechXpConfig
+    ): Int = when (category) {
+        HearthCostCategory.FIREWOOD -> forItem(ItemId.FIREWOOD, count, config)
+        HearthCostCategory.SCRAP -> forItem(ItemId.SCRAP, count, config)
         else -> 0
     }
 }

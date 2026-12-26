@@ -10,7 +10,7 @@ class SidebarSkillRowsTest {
     @Test
     fun `sidebar preserves existing information and renders the personal skill rows within fifteen rows`() {
         val cooking = SkillExpLogic.addExp(SkillExpLogic.defaultProgress(SkillId.COOKING), 78).first
-        val tech = SkillExpLogic.addExp(SkillExpLogic.defaultProgress(SkillId.TECH), 300).first
+        val tech = SkillExpLogic.addExp(SkillExpLogic.defaultProgress(SkillId.TECH), 1500).first
         val rows = sidebarRows(ZoneDisplayMeta.BASE_TOWN, 50, 3, 1, 1, "2/4人", true, "残り3体", cooking, tech)
         assertEquals(15, rows.size)
         assertEquals(15, rows.map { it.key }.toSet().size)
@@ -22,5 +22,14 @@ class SidebarSkillRowsTest {
         assertEquals("料理 Lv.2 [あと32XP]", rows.single { it.key == "cooking" }.text)
         assertEquals("技術 Lv.5 [MAX]", rows.single { it.key == "tech" }.text)
         assertTrue("[MAX]" in rendered.getValue("tech"))
+    }
+
+    @Test
+    fun `sidebar renders remaining tech XP accurately under the expanded tech XP table`() {
+        val cooking = SkillExpLogic.addExp(SkillExpLogic.defaultProgress(SkillId.COOKING), 300).first
+        val techAt150 = SkillExpLogic.addExp(SkillExpLogic.defaultProgress(SkillId.TECH), 150).first
+        val rows = skillSidebarRows(cooking, techAt150)
+        assertEquals("料理 Lv.5 [MAX]", rows.single { it.key == "cooking" }.text)
+        assertEquals("技術 Lv.1 [あと130XP]", rows.single { it.key == "tech" }.text)
     }
 }

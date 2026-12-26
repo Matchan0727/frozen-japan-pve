@@ -5,6 +5,8 @@ import jp.contest.winter.api.BoundingBox3i
 import jp.contest.winter.api.GamePhase
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.ZoneId
+import jp.contest.winter.skill.HarvestTechXpConfig
+import jp.contest.winter.skill.SkillXpConfig
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.block.Block
@@ -282,31 +284,42 @@ data class HarvestableBlockRule(
     val maxAmount: Int = amount,
     val deepslateTemporary: Material = temporary,
     val pickaxeRequired: Boolean = false,
-    val techXp: Int = 0
+    val techXp: Int = 0,
+    val techXpProvider: (() -> Int)? = null
 ) {
+    fun resolvedTechXp(): Int = (techXpProvider?.invoke() ?: techXp).coerceAtLeast(0)
+
     fun replacement(material: Material) =
         if (material.name.startsWith("DEEPSLATE_")) deepslateTemporary else temporary
     companion object {
         fun isLog(material: Material) = material.name.endsWith("_LOG") || material.name.endsWith("_WOOD")
 
-        fun ores() = listOf(
+        fun ores(xpConfig: () -> HarvestTechXpConfig = { SkillXpConfig.DEFAULT.harvest }) = listOf(
             HarvestableBlockRule(
                 { it == Material.COAL_ORE || it == Material.DEEPSLATE_COAL_ORE },
-                ItemId.BINCHOTAN, 1, Material.COBBLESTONE, 30, 2, Material.COBBLED_DEEPSLATE, true, techXp = 4
+                ItemId.BINCHOTAN, 1, Material.COBBLESTONE, 30, 2, Material.COBBLED_DEEPSLATE, true,
+                techXp = xpConfig().coalOre,
+                techXpProvider = { xpConfig().coalOre }
             ),
             HarvestableBlockRule(
                 { it == Material.IRON_ORE || it == Material.DEEPSLATE_IRON_ORE },
-                ItemId.SCRAP, 1, Material.COBBLESTONE, 35, 2, Material.COBBLED_DEEPSLATE, true, techXp = 5
+                ItemId.SCRAP, 1, Material.COBBLESTONE, 35, 2, Material.COBBLED_DEEPSLATE, true,
+                techXp = xpConfig().ironOre,
+                techXpProvider = { xpConfig().ironOre }
             ),
             HarvestableBlockRule(
                 { it == Material.GOLD_ORE || it == Material.DEEPSLATE_GOLD_ORE || it == Material.MAGMA_BLOCK },
-                ItemId.YUNOHANA, 1, Material.BASALT, 60, 1, Material.COBBLED_DEEPSLATE, true, techXp = 10
+                ItemId.YUNOHANA, 1, Material.BASALT, 60, 1, Material.COBBLED_DEEPSLATE, true,
+                techXp = xpConfig().yunohana,
+                techXpProvider = { xpConfig().yunohana }
             )
         )
 
-        fun logs(seconds: Int = 25) = HarvestableBlockRule(
+        fun logs(seconds: Int = 25, xpConfig: () -> HarvestTechXpConfig = { SkillXpConfig.DEFAULT.harvest }) = HarvestableBlockRule(
             ::isLog,
-            ItemId.FIREWOOD, 1, Material.AIR, seconds, techXp = 2
+            ItemId.FIREWOOD, 1, Material.AIR, seconds,
+            techXp = xpConfig().log,
+            techXpProvider = { xpConfig().log }
         )
     }
 }
@@ -343,7 +356,8 @@ internal class HarvestableBlockService(private val rules: List<HarvestableBlockR
         replace(rule.replacement(material))
         pending[key] = Pending(now + rule.respawnSeconds * 20L, restore)
         give(rule.item, Random.nextInt(rule.amount, rule.maxAmount + 1))
-        if (rule.techXp > 0) awardTechXp(rule.techXp)
+        val xp = rule.resolvedTechXp()
+        if (xp > 0) awardTechXp(xp)
         return true
     }
 

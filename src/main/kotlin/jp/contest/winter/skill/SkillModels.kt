@@ -26,40 +26,75 @@ enum class CraftCheckResult {
  * スキルレベル・経験値の純粋計算ロジック（単体テスト対象）。
  */
 object SkillExpLogic {
-    private val cumulativeExp = intArrayOf(0, 20, 55, 110, 190, 300)
-    val maxLevel: Int get() = cumulativeExp.lastIndex
+    @Volatile
+    private var activeConfig: SkillXpConfig = SkillXpConfig.DEFAULT
 
-    private fun nextLevelExp(level: Int): Int =
-        if (level == maxLevel) 0 else cumulativeExp[level + 1] - cumulativeExp[level]
+    fun configure(config: SkillXpConfig) {
+        activeConfig = config
+    }
 
-    fun progressRatio(progress: SkillProgress): Double =
-        if (progress.level >= maxLevel) 1.0
-        else (progress.currentExp.toDouble() / nextLevelExp(progress.level.coerceAtLeast(0))).coerceIn(0.0, 1.0)
+    fun resetToDefaults() {
+        activeConfig = SkillXpConfig.DEFAULT
+    }
 
-    internal fun gainedExp(previous: SkillProgress, updated: SkillProgress): Int =
-        cumulativeExp[updated.level] + updated.currentExp - cumulativeExp[previous.level] - previous.currentExp
+    fun cumulativeExp(skillId: SkillId, config: SkillXpConfig = activeConfig): IntArray =
+        config.cumulativeExp(skillId)
+
+    fun maxLevel(skillId: SkillId, config: SkillXpConfig = activeConfig): Int =
+        cumulativeExp(skillId, config).lastIndex
+
+    val maxLevel: Int get() = maxOf(maxLevel(SkillId.COOKING), maxLevel(SkillId.TECH))
+
+    private fun nextLevelExp(skillId: SkillId, level: Int, config: SkillXpConfig = activeConfig): Int {
+        val table = cumulativeExp(skillId, config)
+        return if (level >= table.lastIndex) 0 else table[level + 1] - table[level]
+    }
+
+    fun progressRatio(progress: SkillProgress, config: SkillXpConfig = activeConfig): Double {
+        val max = maxLevel(progress.skillId, config)
+        if (progress.level >= max) return 1.0
+        val required = nextLevelExp(progress.skillId, progress.level.coerceAtLeast(0), config)
+        if (required <= 0) return 1.0
+        return (progress.currentExp.toDouble() / required).coerceIn(0.0, 1.0)
+    }
+
+    internal fun gainedExp(
+        previous: SkillProgress,
+        updated: SkillProgress,
+        config: SkillXpConfig = activeConfig
+    ): Int {
+        val table = cumulativeExp(previous.skillId, config)
+        val prevLevel = previous.level.coerceIn(0, table.lastIndex)
+        val nextLevel = updated.level.coerceIn(0, table.lastIndex)
+        return table[nextLevel] + updated.currentExp - table[prevLevel] - previous.currentExp
+    }
 
     /**
      * 現在の進捗に [amount] のEXPを加算し、(更新後の進捗, 上昇レベル数) を返す。
      */
-    fun addExp(current: SkillProgress, amount: Int): Pair<SkillProgress, Int> {
-        val previousLevel = current.level.coerceIn(0, maxLevel)
-        val total = (cumulativeExp[previousLevel].toLong() + current.currentExp.coerceAtLeast(0) +
-            amount.coerceAtLeast(0)).coerceAtMost(cumulativeExp.last().toLong()).toInt()
-        val level = cumulativeExp.indexOfLast { it <= total }
+    fun addExp(
+        current: SkillProgress,
+        amount: Int,
+        config: SkillXpConfig = activeConfig
+    ): Pair<SkillProgress, Int> {
+        val table = cumulativeExp(current.skillId, config)
+        val previousLevel = current.level.coerceIn(0, table.lastIndex)
+        val total = (table[previousLevel].toLong() + current.currentExp.coerceAtLeast(0) +
+            amount.coerceAtLeast(0)).coerceAtMost(table.last().toLong()).toInt()
+        val level = table.indexOfLast { it <= total }
         return SkillProgress(
             skillId = current.skillId,
             level = level,
-            currentExp = total - cumulativeExp[level],
-            nextLevelExp = nextLevelExp(level)
+            currentExp = total - table[level],
+            nextLevelExp = nextLevelExp(current.skillId, level, config)
         ) to (level - previousLevel)
     }
 
-    fun defaultProgress(skillId: SkillId): SkillProgress = SkillProgress(
+    fun defaultProgress(skillId: SkillId, config: SkillXpConfig = activeConfig): SkillProgress = SkillProgress(
         skillId = skillId,
         level = 0,
         currentExp = 0,
-        nextLevelExp = nextLevelExp(0)
+        nextLevelExp = nextLevelExp(skillId, 0, config)
     )
 }
 

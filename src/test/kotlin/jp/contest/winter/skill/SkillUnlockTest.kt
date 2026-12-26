@@ -19,7 +19,7 @@ class SkillUnlockTest {
         assertTrue(ItemId.BEAN_MACHINE_GUN.displayName in tech.getValue(2))
         assertFalse(ItemId.HAND_WARMER.displayName in tech.getValue(2))
         assertFalse(ItemId.ODEN.displayName in tech.getValue(2))
-        assertTrue(recipes.filter { it.entry.requiredSkill == SkillId.TECH }.all { it.expReward in 12..30 })
+        assertTrue(recipes.filter { it.entry.requiredSkill == SkillId.TECH }.all { it.expReward in 25..60 })
 
         val cooking = RecipeMatcher.newlyUnlocked(recipes, SkillId.COOKING, 0, 3)
         assertEquals(setOf(1, 2, 3), cooking.keys)

@@ -44,6 +44,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
 
     companion object {
         const val RECIPES_RESOURCE_PATH = "config/recipes.yml"
+        const val SKILLS_RESOURCE_PATH = "config/skills.yml"
     }
 
     private val mm = MiniMessage.miniMessage()
@@ -58,9 +59,23 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
         private set
     internal var mochiUsuRecipe = MochiUsuRecipe()
         private set
+    internal var skillXpConfig: SkillXpConfig = SkillXpConfig.DEFAULT
+        private set
 
     override fun onEnable() {
+        loadSkillXpConfig()
         loadRecipes()
+    }
+
+    fun loadSkillXpConfig() {
+        val yaml = loadConfigYaml(SKILLS_RESOURCE_PATH)
+        skillXpConfig = SkillXpConfig.fromYaml(yaml) { msg ->
+            plugin.logger.warning("[SkillService] $msg")
+        }
+        SkillExpLogic.configure(skillXpConfig)
+        plugin.logger.info(
+            "[SkillService] スキルXP設定読込完了: cooking=${skillXpConfig.cookingCumulativeExp.drop(1)}, tech=${skillXpConfig.techCumulativeExp.drop(1)}"
+        )
     }
 
     fun loadRecipes() {
@@ -101,22 +116,22 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
         getSkillProgress(playerId, skillId).level
 
     override fun getSkillProgress(playerId: UUID, skillId: SkillId): SkillProgress =
-        progressMap[playerId to skillId] ?: SkillExpLogic.defaultProgress(skillId)
+        progressMap[playerId to skillId] ?: SkillExpLogic.defaultProgress(skillId, skillXpConfig)
 
     internal fun addOfflineSkillExp(playerId: UUID, skillId: SkillId, amount: Int) {
-        val (updated, _) = SkillExpLogic.addExp(getSkillProgress(playerId, skillId), amount)
+        val (updated, _) = SkillExpLogic.addExp(getSkillProgress(playerId, skillId), amount, skillXpConfig)
         progressMap[playerId to skillId] = updated
     }
 
     internal fun awardCookingExp(player: Player, amount: Int): Int {
         val previous = getSkillProgress(player.uniqueId, SkillId.COOKING)
         val updated = addSkillExp(player, SkillId.COOKING, amount)
-        return SkillExpLogic.gainedExp(previous, updated)
+        return SkillExpLogic.gainedExp(previous, updated, skillXpConfig)
     }
 
     override fun addSkillExp(player: Player, skillId: SkillId, amount: Int): SkillProgress {
         val current = getSkillProgress(player.uniqueId, skillId)
-        val (updated, gainedLevels) = SkillExpLogic.addExp(current, amount)
+        val (updated, gainedLevels) = SkillExpLogic.addExp(current, amount, skillXpConfig)
         if (updated == current) return current
         progressMap[player.uniqueId to skillId] = updated
         onProgressChanged(player)
@@ -395,18 +410,20 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
         return InputStreamReader(stream, StandardCharsets.UTF_8).use { YamlConfiguration.loadConfiguration(it) }
     }
 
-    private fun loadRecipesYaml(): YamlConfiguration {
-        val targetFile = File(plugin.dataFolder, RECIPES_RESOURCE_PATH)
+    private fun loadRecipesYaml(): YamlConfiguration = loadConfigYaml(RECIPES_RESOURCE_PATH)
+
+    private fun loadConfigYaml(resourcePath: String): YamlConfiguration {
+        val targetFile = File(plugin.dataFolder, resourcePath)
         if (!targetFile.exists()) {
             targetFile.parentFile?.mkdirs()
-            if (plugin.getResource(RECIPES_RESOURCE_PATH) != null) {
-                plugin.saveResource(RECIPES_RESOURCE_PATH, false)
+            if (plugin.getResource(resourcePath) != null) {
+                plugin.saveResource(resourcePath, false)
             }
         }
         if (targetFile.exists()) {
             return YamlConfiguration.loadConfiguration(targetFile)
         }
-        val stream = plugin.getResource(RECIPES_RESOURCE_PATH)
+        val stream = plugin.getResource(resourcePath)
         return if (stream != null) {
             InputStreamReader(stream, StandardCharsets.UTF_8).use { YamlConfiguration.loadConfiguration(it) }
         } else {
@@ -427,11 +444,11 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry("winter_coat_t1", ItemId.WINTER_COAT_T1, 1, SkillId.TECH, 1, mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 2), "耐寒+8℃"),
-                    19
+                    35
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry("mochi_launcher", ItemId.MOCHI_LAUNCHER, 1, SkillId.TECH, 2, mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 4), "お餅ランチャー"),
-                    27
+                    50
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry(
@@ -443,7 +460,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
                         mapOf(ItemId.FIREWOOD to 3, ItemId.SCRAP to 2, ItemId.WINTER_COAT_T1 to 1),
                         "橋や門前に設置し、野盗・子分を誘引して寝落ちさせる罠（周囲に微弱な暖気）"
                     ),
-                    25
+                    48
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry(
@@ -455,7 +472,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
                         mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 3, ItemId.FRESH_MOCHI to 2),
                         "橋や門前に設置する固定お餅砲台（同時上限2体・足止め専用）"
                     ),
-                    22
+                    40
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry(
@@ -467,7 +484,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
                         mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 2, ItemId.SNOW_VEGETABLE to 2),
                         "氷漬け救助・資材回収・索敵吠えを行う救助犬を召喚（同時上限1体）"
                     ),
-                    22
+                    40
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry(
@@ -479,7 +496,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
                         mapOf(ItemId.FIREWOOD to 3, ItemId.SCRAP to 5),
                         "橋・市街地を高速探索できる雪上軽トラ（車内防寒+9℃・荷台倉庫・除雪バンパー / 同時上限2台）"
                     ),
-                    29
+                    55
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry(
@@ -491,7 +508,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
                         mapOf(ItemId.SNOW_VEGETABLE to 1),
                         "豆まきマシンガン用の福豆（36個・雪鬼/子分に1.5倍ダメージ）"
                     ),
-                    12
+                    25
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry(
@@ -503,7 +520,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
                         mapOf(ItemId.FIREWOOD to 4, ItemId.SCRAP to 6, ItemId.SNOW_VEGETABLE to 2),
                         "福豆を秒間10発で高速連射する節分兵器（鬼特効1.5倍）"
                     ),
-                    30
+                    60
                 )
             )
         )

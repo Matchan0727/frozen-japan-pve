@@ -11,10 +11,14 @@ import java.util.UUID
 
 class WorldTechXpTest {
     @Test
-    fun `successful renewable harvests add tech XP once per block independently of drop count`() {
+    fun `successful renewable harvests add conservative tech XP and do not reach Lv1 after a few blocks`() {
         val harvest = HarvestableBlockService(HarvestableBlockRule.ores() + HarvestableBlockRule.logs())
-        val sources = listOf(Material.COAL_ORE to 4, Material.DEEPSLATE_IRON_ORE to 5,
-            Material.MAGMA_BLOCK to 10, Material.SPRUCE_LOG to 2)
+        val sources = listOf(
+            Material.COAL_ORE to 2,
+            Material.DEEPSLATE_IRON_ORE to 3,
+            Material.MAGMA_BLOCK to 6,
+            Material.SPRUCE_LOG to 1
+        )
         val world = UUID.randomUUID()
         var progress = SkillExpLogic.defaultProgress(SkillId.TECH)
         for ((index, source) in sources.withIndex()) {
@@ -27,8 +31,10 @@ class WorldTechXpTest {
             assertFalse(collect())
             assertEquals(xp, SkillExpLogic.gainedExp(previous, progress))
         }
-        assertEquals(1, progress.level)
-        assertEquals(1, progress.currentExp)
+        // 4種の採取を1回ずつ行っても累計12XPにとどまり、Lv1(100XP)には到達しない
+        assertEquals(0, progress.level)
+        assertEquals(12, progress.currentExp)
+        assertEquals(100, progress.nextLevelExp)
     }
 
     @Test
@@ -40,19 +46,20 @@ class WorldTechXpTest {
         val wood = tracker.tryDeliver(fuel, 40, required)
         val rejected = tracker.tryDeliver(fuel, 40, required)
         val completed = tracker.tryDeliver(scrap, 40, required)
-        assertEquals(6, SupplyTechXp.hearth(wood))
+        assertEquals(10, SupplyTechXp.hearth(wood))
         assertEquals(0, SupplyTechXp.hearth(rejected))
-        assertEquals(15, SupplyTechXp.hearth(completed))
-        assertEquals(12, SupplyTechXp.binchotan(BinchotanDelivery(2, 5, null)))
-        assertEquals(22, SupplyTechXp.binchotan(BinchotanDelivery(2, 5, 2)))
+        assertEquals(38, SupplyTechXp.hearth(completed))
+        assertEquals(24, SupplyTechXp.binchotan(BinchotanDelivery(2, 5, null)))
+        assertEquals(54, SupplyTechXp.binchotan(BinchotanDelivery(2, 5, 2)))
         assertEquals(0, SupplyTechXp.binchotan(BinchotanDelivery(0, 0, null)))
-        assertEquals(12, SupplyTechXp.forItem(ItemId.YUNOHANA, 1))
-        assertEquals(10, SupplyTechXp.forItem(ItemId.SCRAP, 2))
+        assertEquals(25, SupplyTechXp.forItem(ItemId.YUNOHANA, 1))
+        assertEquals(16, SupplyTechXp.forItem(ItemId.SCRAP, 2))
+        assertEquals(10, SupplyTechXp.forItem(ItemId.REPAIR_KIT, 1))
 
         val gained = listOf(wood, rejected, completed).sumOf(SupplyTechXp::hearth)
         val progress = SkillExpLogic.addExp(SkillExpLogic.defaultProgress(SkillId.TECH), gained).first
-        assertEquals(1, progress.level)
-        assertEquals(1, progress.currentExp)
+        assertEquals(0, progress.level)
+        assertEquals(48, progress.currentExp)
     }
 
     @Test
@@ -63,16 +70,16 @@ class WorldTechXpTest {
         val first = BlockPos(1, 2, 3)
         val second = BlockPos(2, 2, 3)
         val third = BlockPos(3, 2, 3)
-        assertEquals(3, placement.claim(player, first, 0L))
+        assertEquals(10, placement.claim(player, first, 0L))
         assertEquals(0, placement.claim(player, first, 1L))
         assertEquals(0, placement.claim(player, second, 4_999_999_999L))
         assertEquals(0, placement.claim(teammate, first, 4_999_999_999L))
-        assertEquals(3, placement.claim(teammate, third, 4_999_999_999L))
+        assertEquals(10, placement.claim(teammate, third, 4_999_999_999L))
         assertEquals(0, placement.claim(player, first, 5_000_000_000L))
         val xp = placement.claim(player, second, 5_000_000_000L)
         val progress = SkillExpLogic.addExp(SkillExpLogic.defaultProgress(SkillId.TECH), xp).first
-        assertEquals(3, progress.currentExp)
+        assertEquals(10, progress.currentExp)
         placement.clear()
-        assertEquals(3, placement.claim(player, first, 5_000_000_001L))
+        assertEquals(10, placement.claim(player, first, 5_000_000_001L))
     }
 }

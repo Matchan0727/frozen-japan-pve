@@ -191,7 +191,7 @@ tech-recipes:
     result-item: HAND_WARMER
     result-amount: 2
     required-level: 1
-    exp-reward: 12
+    exp-reward: 30
     description: "右クリックで60秒間、耐寒 +12℃"
     ingredients:
       YUNOHANA: 1
@@ -202,7 +202,7 @@ tech-recipes:
     result-item: REPAIR_KIT
     result-amount: 1
     required-level: 1
-    exp-reward: 12
+    exp-reward: 25
     description: "修復資材置き場に納品すると +5 ポイント"
     ingredients:
       FIREWOOD: 1
@@ -212,7 +212,7 @@ tech-recipes:
     result-item: WINTER_COAT_T1
     result-amount: 1
     required-level: 1
-    exp-reward: 19
+    exp-reward: 35
     description: "はんてん/マフラー相当（装備で耐寒+8℃）"
     ingredients:
       FIREWOOD: 2
@@ -222,7 +222,7 @@ tech-recipes:
     result-item: MOCHI_LAUNCHER
     result-amount: 1
     required-level: 2
-    exp-reward: 27
+    exp-reward: 50
     description: "つきたて餅を射出する対雪鬼・野盗兵器"
     ingredients:
       FIREWOOD: 2
@@ -232,7 +232,7 @@ tech-recipes:
     result-item: ROASTED_BEANS
     result-amount: 36
     required-level: 1
-    exp-reward: 12
+    exp-reward: 25
     description: "豆まきマシンガン用の福豆（36個・雪鬼/子分に1.5倍ダメージ）"
     ingredients:
       SNOW_VEGETABLE: 1
@@ -241,7 +241,7 @@ tech-recipes:
     result-item: BEAN_MACHINE_GUN
     result-amount: 1
     required-level: 2
-    exp-reward: 30
+    exp-reward: 60
     description: "福豆を秒間10発で高速連射する節分兵器（鬼特効1.5倍）"
     ingredients:
       FIREWOOD: 4
@@ -252,7 +252,7 @@ tech-recipes:
     result-item: WINTER_COAT_T2
     result-amount: 1
     required-level: 3
-    exp-reward: 30
+    exp-reward: 60
     description: "厚手ダウン相当（装備で耐寒+16℃）"
     ingredients:
       FIREWOOD: 2
@@ -263,7 +263,7 @@ tech-recipes:
     result-item: KOTATSU_TRAP
     result-amount: 1
     required-level: 2
-    exp-reward: 25
+    exp-reward: 48
     description: "橋や門前に設置し、野盗・子分を誘引して寝落ちさせる罠（周囲に微弱な暖気）"
     ingredients:
       FIREWOOD: 3
@@ -274,7 +274,7 @@ tech-recipes:
     result-item: KARAKURI_SNOWMAN_KIT
     result-amount: 1
     required-level: 1
-    exp-reward: 22
+    exp-reward: 40
     description: "橋や門前に設置する固定お餅砲台（同時上限2体・足止め専用）"
     ingredients:
       FIREWOOD: 2
@@ -285,7 +285,7 @@ tech-recipes:
     result-item: RESCUE_DOG_WHISTLE
     result-amount: 1
     required-level: 1
-    exp-reward: 22
+    exp-reward: 40
     description: "氷漬け救助・資材回収・索敵吠えを行う救助犬を召喚（同時上限1体）"
     ingredients:
       FIREWOOD: 2
@@ -296,7 +296,7 @@ tech-recipes:
     result-item: SNOW_VEHICLE
     result-amount: 1
     required-level: 2
-    exp-reward: 29
+    exp-reward: 55
     description: "橋・市街地を高速探索できる雪上軽トラ（車内防寒+9℃・荷台倉庫・除雪バンパー / 同時上限2台）"
     ingredients:
       FIREWOOD: 3

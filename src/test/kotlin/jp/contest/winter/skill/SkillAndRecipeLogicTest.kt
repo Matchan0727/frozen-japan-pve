@@ -3,6 +3,8 @@ package jp.contest.winter.skill
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.RecipeEntry
 import jp.contest.winter.api.SkillId
+import org.bukkit.configuration.file.YamlConfiguration
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -95,11 +97,15 @@ class SkillAndRecipeLogicTest {
     }
 
     @Test
-    fun `skill exp handles single and multiple level ups`() {
-        val thresholds = listOf(0, 20, 55, 110, 190, 300)
-        for (skill in SkillId.entries) {
+    fun `skill exp handles single and multiple level ups independently per skill`() {
+        val tables = mapOf(
+            SkillId.COOKING to listOf(0, 20, 55, 110, 190, 300),
+            SkillId.TECH to listOf(0, 100, 280, 550, 950, 1500)
+        )
+        for ((skill, thresholds) in tables) {
             val initial = SkillExpLogic.defaultProgress(skill)
             assertEquals(0, initial.level)
+            assertEquals(thresholds[1], initial.nextLevelExp)
             assertEquals(initial, SkillExpLogic.addExp(initial, -1).first)
             for (level in 1..5) {
                 val threshold = thresholds[level]
@@ -108,31 +114,89 @@ class SkillAndRecipeLogicTest {
                 assertEquals(level - 1, before.level)
                 assertEquals(interval - 1, before.currentExp)
                 assertEquals(interval, before.nextLevelExp)
-                assertEquals((interval - 1.0) / interval, SkillExpLogic.progressRatio(before))
+                assertEquals((interval - 1.0) / interval, SkillExpLogic.progressRatio(before), 1e-9)
                 val (after, gained) = SkillExpLogic.addExp(before, 1)
                 assertEquals(level, after.level)
                 assertEquals(0, after.currentExp)
                 assertEquals(1, gained)
             }
-            val (updated, gained) = SkillExpLogic.addExp(initial, 135)
-            assertEquals(3, gained)
-            assertEquals(25, updated.currentExp)
-            assertEquals(80, updated.nextLevelExp)
         }
+
+        // 同じXP付与でも料理と技術で独立したテーブルが適用されること
+        val (cookingAt100, cookingLevels) = SkillExpLogic.addExp(SkillExpLogic.defaultProgress(SkillId.COOKING), 100)
+        val (techAt100, techLevels) = SkillExpLogic.addExp(SkillExpLogic.defaultProgress(SkillId.TECH), 100)
+        assertEquals(2, cookingLevels)
+        assertEquals(2, cookingAt100.level)
+        assertEquals(45, cookingAt100.currentExp)
+        assertEquals(55, cookingAt100.nextLevelExp)
+
+        assertEquals(1, techLevels)
+        assertEquals(1, techAt100.level)
+        assertEquals(0, techAt100.currentExp)
+        assertEquals(180, techAt100.nextLevelExp)
+
+        val (techJump, techJumpLevels) = SkillExpLogic.addExp(SkillExpLogic.defaultProgress(SkillId.TECH), 600)
+        assertEquals(3, techJumpLevels)
+        assertEquals(50, techJump.currentExp)
+        assertEquals(400, techJump.nextLevelExp)
+        assertEquals(50.0 / 400.0, SkillExpLogic.progressRatio(techJump), 1e-9)
     }
 
     @Test
     fun `large configured experience cannot wrap the current experience below zero`() {
-        val initial = SkillExpLogic.defaultProgress(SkillId.COOKING)
-        val before = SkillExpLogic.addExp(initial, 298).first
-        val (updated, gained) = SkillExpLogic.addExp(before, Int.MAX_VALUE)
-        assertEquals(1, gained)
-        assertEquals(5, updated.level)
-        assertEquals(0, updated.currentExp)
-        assertEquals(0, updated.nextLevelExp)
-        assertEquals(1.0, SkillExpLogic.progressRatio(updated))
-        assertEquals(2, SkillExpLogic.gainedExp(before, updated))
-        assertEquals(updated to 0, SkillExpLogic.addExp(updated, 30))
+        val cookingInit = SkillExpLogic.defaultProgress(SkillId.COOKING)
+        val cookingBefore = SkillExpLogic.addExp(cookingInit, 298).first
+        val (cookingMax, cookingGained) = SkillExpLogic.addExp(cookingBefore, Int.MAX_VALUE)
+        assertEquals(1, cookingGained)
+        assertEquals(5, cookingMax.level)
+        assertEquals(0, cookingMax.currentExp)
+        assertEquals(0, cookingMax.nextLevelExp)
+        assertEquals(1.0, SkillExpLogic.progressRatio(cookingMax))
+        assertEquals(2, SkillExpLogic.gainedExp(cookingBefore, cookingMax))
+        assertEquals(cookingMax to 0, SkillExpLogic.addExp(cookingMax, 30))
+
+        val techInit = SkillExpLogic.defaultProgress(SkillId.TECH)
+        val techBefore = SkillExpLogic.addExp(techInit, 1495).first
+        val (techMax, techGained) = SkillExpLogic.addExp(techBefore, Int.MAX_VALUE)
+        assertEquals(1, techGained)
+        assertEquals(5, techMax.level)
+        assertEquals(0, techMax.currentExp)
+        assertEquals(0, techMax.nextLevelExp)
+        assertEquals(1.0, SkillExpLogic.progressRatio(techMax))
+        assertEquals(5, SkillExpLogic.gainedExp(techBefore, techMax))
+    }
+
+    @Test
+    fun `skill xp yaml config parses custom tables and falls back on invalid values`() {
+        val yaml = YamlConfiguration()
+        yaml.set("level-thresholds.cooking", listOf(15, 40, 90))
+        yaml.set("level-thresholds.tech", listOf(120, 300, 600, 1000, 1600))
+        yaml.set("tech-xp.harvest.log", 2)
+        yaml.set("tech-xp.harvest.coal-ore", 3)
+        yaml.set("tech-xp.harvest.iron-ore", 4)
+        yaml.set("tech-xp.harvest.yunohana", 7)
+        yaml.set("tech-xp.supply.firewood", 6)
+        yaml.set("tech-xp.supply.hearth-upgrade-bonus", 40)
+        yaml.set("tech-xp.defense-placement", 12)
+
+        val warnings = mutableListOf<String>()
+        val config = SkillXpConfig.fromYaml(yaml, warnings::add)
+        assertTrue(warnings.isEmpty())
+        assertArrayEquals(intArrayOf(0, 15, 40, 90), config.cookingCumulativeExp)
+        assertArrayEquals(intArrayOf(0, 120, 300, 600, 1000, 1600), config.techCumulativeExp)
+        assertEquals(HarvestTechXpConfig(log = 2, coalOre = 3, ironOre = 4, yunohana = 7), config.harvest)
+        assertEquals(6, config.supply.firewood)
+        assertEquals(40, config.supply.hearthUpgradeBonus)
+        assertEquals(12, config.defensePlacement)
+
+        val invalid = YamlConfiguration()
+        invalid.set("level-thresholds.tech", listOf(100, 90, 200))
+        invalid.set("tech-xp.harvest.log", -5)
+        val invalidWarnings = mutableListOf<String>()
+        val fallback = SkillXpConfig.fromYaml(invalid, invalidWarnings::add)
+        assertEquals(2, invalidWarnings.size)
+        assertArrayEquals(SkillXpConfig.DEFAULT_TECH_CUMULATIVE_EXP, fallback.techCumulativeExp)
+        assertEquals(SkillXpConfig.DEFAULT.harvest.log, fallback.harvest.log)
     }
 
     @Test

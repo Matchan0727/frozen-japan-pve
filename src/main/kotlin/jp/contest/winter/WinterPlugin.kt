@@ -581,7 +581,8 @@ class WinterPlugin : JavaPlugin() {
         }
 
         val harvest = HarvestableBlockService(
-            listOf(HarvestableBlockRule.logs(mapConfigManager.logRespawnSeconds)) + HarvestableBlockRule.ores()
+            listOf(HarvestableBlockRule.logs(mapConfigManager.logRespawnSeconds) { skillService.skillXpConfig.harvest }) +
+                HarvestableBlockRule.ores { skillService.skillXpConfig.harvest }
         )
         mapStageService.registerBlackoutHook("winter_harvest_restore", priority = 90) { _, _, _ ->
             harvest.restoreAll()

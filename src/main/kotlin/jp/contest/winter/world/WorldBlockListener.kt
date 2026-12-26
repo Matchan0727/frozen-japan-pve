@@ -11,6 +11,7 @@ import net.kyori.adventure.text.Component
 import jp.contest.winter.setup.MapConfigManager
 import jp.contest.winter.core.SessionDrops
 import jp.contest.winter.skill.SkillServiceImpl
+import jp.contest.winter.skill.SkillXpConfig
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.Particle
@@ -62,7 +63,7 @@ internal class WorldBlockListener(
     private val sessionId: () -> String
 ) : Listener {
     private val placed get() = rollback.playerPlacedBlocks
-    private val defensePlacementXp = DefensePlacementXp()
+    private val defensePlacementXp = DefensePlacementXp { skills.skillXpConfig.defensePlacement }
 
     fun resetDefensePlacementXp() = defensePlacementXp.clear()
 
@@ -493,7 +494,9 @@ internal class WorldBlockListener(
     }
 }
 
-internal class DefensePlacementXp {
+internal class DefensePlacementXp(
+    private val xpPerPlacement: () -> Int = { SkillXpConfig.DEFAULT.defensePlacement }
+) {
     private val creditedPositions = mutableSetOf<BlockPos>()
     private val lastAward = mutableMapOf<UUID, Long>()
 
@@ -503,7 +506,7 @@ internal class DefensePlacementXp {
         // 節をまたいでも、同じ拠点座標への置き直しで経験値を繰り返し得られないようにする。
         if (!creditedPositions.add(pos)) return 0
         lastAward[playerId] = now
-        return 3
+        return xpPerPlacement().coerceAtLeast(0)
     }
 
     fun clear() {

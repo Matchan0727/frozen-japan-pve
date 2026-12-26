@@ -56,7 +56,7 @@ internal fun skillSidebarRows(cooking: SkillProgress, tech: SkillProgress): List
 )
 
 private fun skillLine(progress: SkillProgress): String {
-    val status = if (progress.level >= SkillExpLogic.maxLevel) "MAX"
-    else "あと${progress.nextLevelExp - progress.currentExp}XP"
+    val status = if (progress.level >= SkillExpLogic.maxLevel(progress.skillId) || progress.nextLevelExp <= 0) "MAX"
+    else "あと${(progress.nextLevelExp - progress.currentExp).coerceAtLeast(0)}XP"
     return "${progress.skillId.displayName} Lv.${progress.level} [$status]"
 }
