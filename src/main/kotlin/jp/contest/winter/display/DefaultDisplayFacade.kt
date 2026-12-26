@@ -184,6 +184,84 @@ class DefaultDisplayFacade(
     private val mochiSplatKeys = linkedMapOf<UUID, Pair<String, String>>() // targetId -> (propKey, sessionId)
     private val zundaZoneVisuals = linkedMapOf<Long, ZundaZoneVisual>()
     private val enemyAlertPlates = linkedMapOf<UUID, EnemyAlertPlate>()
+
+    private class EnemyNameplate(
+        val display: TextDisplay,
+        var text: Component,
+        val height: Double,
+        val scale: Float,
+        val topY: Double,
+        var aligned: Boolean = false
+    )
+
+    private val enemyNameplates = linkedMapOf<UUID, EnemyNameplate>()
+
+    fun hasEnemyNameplate(target: Entity): Boolean {
+        val plate = enemyNameplates[target.uniqueId] ?: return false
+        return plate.display.isValid && plate.display.vehicle == target
+    }
+
+    /**
+     * 敵の名前と体力の札。敵の乗客にするので、移動に遅れず、壁越しにも見えない。
+     * 札があれば文面だけを差し替える。[height] は足元から札の下端までの高さ。
+     */
+    fun showEnemyNameplate(
+        target: LivingEntity,
+        text: Component,
+        sessionId: String,
+        height: Double,
+        scale: Float,
+        viewRange: Float,
+        heightBlocks: Double
+    ) {
+        if (!target.isValid || target.isDead) return
+        val existing = enemyNameplates[target.uniqueId]
+        if (existing != null && hasEnemyNameplate(target)) {
+            if (existing.text != text) {
+                existing.text = text
+                existing.display.text(text)
+            }
+            return
+        }
+        removeEnemyNameplate(target.uniqueId)
+        val display = target.world.spawn(target.location, TextDisplay::class.java) { td ->
+            td.text(text)
+            td.backgroundColor = Color.fromARGB(0x98, 10, 20, 40)
+            td.billboard = Display.Billboard.CENTER
+            td.brightness = Display.Brightness(15, 15)
+            td.viewRange = viewRange
+            td.isShadowed = true
+            td.isSeeThrough = false
+            td.isPersistent = false
+            td.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionId)
+            td.persistentDataContainer.set(KEY_COMBAT_DISPLAY, PersistentDataType.STRING, "enemy_nameplate")
+        }
+        if (!target.addPassenger(display)) {
+            display.remove()
+            return
+        }
+        display.transformation = Transformation(Vector3f(), Quaternionf(), Vector3f(scale), Quaternionf())
+        enemyNameplates[target.uniqueId] = EnemyNameplate(display, text, height, scale, height + heightBlocks * 1.4)
+    }
+
+    /**
+     * 乗客の取り付け位置は敵の大きさで変わるので、実際の位置との差だけ札を持ち上げる。
+     * 位置は乗せた次の tick にサーバーへ反映されるため、そろうまで共有ループから呼ぶ。
+     */
+    fun alignEnemyNameplate(target: Entity) {
+        val plate = enemyNameplates[target.uniqueId] ?: return
+        if (plate.aligned || plate.display.vehicle != target) return
+        val attached = plate.display.location.y - target.location.y
+        if (attached < 0.3) return
+        plate.aligned = true
+        plate.display.transformation = Transformation(
+            Vector3f(0f, (plate.height - attached).toFloat(), 0f), Quaternionf(), Vector3f(plate.scale), Quaternionf()
+        )
+    }
+
+    fun removeEnemyNameplate(targetId: UUID) {
+        enemyNameplates.remove(targetId)?.display?.remove()
+    }
     private val mochiCheeks = linkedMapOf<UUID, MochiCheekVisual>()
     private val zundaDustOptions = Particle.DustOptions(Color.fromRGB(0x88E040), 1.1f)
 
@@ -552,6 +630,7 @@ class DefaultDisplayFacade(
         if (modelBridge.hasEntityModel(uid)) {
             modelBridge.detachModel(uid)
         }
+        removeEnemyNameplate(uid)
     }
 
     @EventHandler
@@ -598,10 +677,15 @@ class DefaultDisplayFacade(
         removeEnemyAlertPlate(target.uniqueId)
         val effectiveHeight = maxOf(target.height, visualHeightHint)
         val isHuge = effectiveHeight > 6.0
-        val yOffset = effectiveHeight + if (isHuge) 1.05 else 0.65
+        // 名前札がある敵は、その上に警告を出して重ならないようにする
+        val yOffset = maxOf(
+            effectiveHeight + if (isHuge) 1.05 else 0.65,
+            (enemyNameplates[target.uniqueId]?.topY ?: 0.0) + 0.15
+        )
         val spawnLoc = target.location.clone().add(0.0, yOffset, 0.0)
         val display = target.world.spawn(spawnLoc, TextDisplay::class.java) { td ->
-            td.text(text)
+            // 大型の敵の警告は下地の左右に余白を取る
+            td.text(if (isHuge) Component.text(" ").append(text).append(Component.text(" ")) else text)
             td.backgroundColor = Color.fromARGB(0, 0, 0, 0)
             td.billboard = Display.Billboard.VERTICAL
             td.viewRange = when {
@@ -610,7 +694,9 @@ class DefaultDisplayFacade(
                 else -> 1.6f
             }
             if (isHuge) {
-                td.transformation = Transformation(Vector3f(), Quaternionf(), Vector3f(1.35f), Quaternionf())
+                // 大きな名前札と青空に埋もれないよう、大きめの文字に下地を敷く
+                td.backgroundColor = Color.fromARGB(0xa8, 10, 20, 40)
+                td.transformation = Transformation(Vector3f(), Quaternionf(), Vector3f(3.0f), Quaternionf())
             }
             td.isShadowed = true
             td.isPersistent = false
@@ -1106,6 +1192,8 @@ class DefaultDisplayFacade(
         projectileVisuals.clear()
         enemyAlertPlates.values.forEach { Bukkit.getEntity(it.displayId)?.remove() }
         enemyAlertPlates.clear()
+        enemyNameplates.values.forEach { it.display.remove() }
+        enemyNameplates.clear()
         mochiCheeks.values.forEach {
             Bukkit.getEntity(it.leftDisplayId)?.remove()
             Bukkit.getEntity(it.rightDisplayId)?.remove()

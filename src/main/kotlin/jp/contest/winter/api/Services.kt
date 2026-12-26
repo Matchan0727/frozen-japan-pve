@@ -265,6 +265,9 @@ data class HudToast(
     val soundKey: String? = null
 )
 
+/** 画面上部の雪鬼ボスバーに出す体力。 */
+data class BossHud(val health: Double, val maxHealth: Double)
+
 /**
  * HUD統合管理サービス（BossBar #1 / BossBar #2 トーストキュー / ActionBar / Sidebar）。
  */

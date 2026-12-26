@@ -1,5 +1,7 @@
 package jp.contest.winter.combat
 
+import jp.contest.winter.api.BossHud
+import net.kyori.adventure.text.Component
 import com.destroystokyo.paper.event.entity.EntityPathfindEvent
 import com.destroystokyo.paper.entity.ai.VanillaGoal
 
@@ -327,7 +329,6 @@ class CombatServiceImpl(
             val goals = Bukkit.getMobGoals()
             goals.getAllGoals(entity).filter { it.key != VanillaGoal.FLOAT }.forEach { goals.removeGoal(entity, it) }
         }
-        val plate = EnemyNameplates.applyIfChanged(entity, type, null)
         val modelDef = attachConfiguredEnemyModel(entity, type, preResolvedDef)
         if (type == EnemyType.SNOW_ONI) {
             entity.world.playSound(entity.location, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 1.0f, 0.5f)
@@ -336,12 +337,12 @@ class CombatServiceImpl(
         enemyRuntimeStates[entity.uniqueId] = EnemyRuntimeState(
             type = type,
             homeLocation = Location(world, spawnLoc.x, spawnLoc.y, spawnLoc.z),
-            lastNameplate = plate,
             modelDef = modelDef,
             // 出現の動作は、モデルの長さぶん移動アニメーションで上書きしない
             oneShotAnimTicks = modelDef?.animation("spawn")
                 ?.let { EnemyAnimationTiming.protectTicks(40L, modelBridge.animationTicks(entity, it), 1.0f) } ?: 0L
         )
+        updateNameplate(entity, type)
         return entity
     }
 
@@ -391,6 +392,8 @@ class CombatServiceImpl(
         val newDef = modelConfig.enemies[modelId]
         state.modelDef = newDef
         state.oneShotAnimTicks = 0L
+        displayFacade.removeEnemyNameplate(entity.uniqueId) // 高さが変わるので作り直す
+        state.lastNameplate = null
         if (entity is LivingEntity) {
             if (state.type == EnemyType.SNOW_ONI) {
                 entity.isSilent = true
@@ -566,6 +569,7 @@ class CombatServiceImpl(
                     if (taggedSession != sessionId) continue
                 }
                 enemyRuntimeStates.remove(entity.uniqueId)
+                displayFacade.removeEnemyNameplate(entity.uniqueId)
                 modelBridge.detachModel(entity.uniqueId)
                 entity.remove()
                 removed++
@@ -1019,7 +1023,6 @@ class CombatServiceImpl(
                 entity.fireTicks = 0
             }
 
-            state.lastNameplate = EnemyNameplates.applyIfChanged(entity, type, state.lastNameplate)
             val mob = entity as? Mob ?: continue
             if (state.oneShotAnimTicks > 0L) {
                 state.oneShotAnimTicks = (state.oneShotAnimTicks - CombatBalance.AI_TICK_INTERVAL).coerceAtLeast(0L)
@@ -1309,8 +1312,8 @@ class CombatServiceImpl(
         val plateText = when (type) {
             EnemyType.BANDIT -> mm.deserialize("<yellow><bold>[あーん！ 今だ口を狙え！]</bold></yellow>")
             EnemyType.SNOW_ONI -> when (skill) {
-                SnowOniWindupSkill.BOULDER -> mm.deserialize("<aqua><bold>[咆哮！ 雪塊投擲！ 口を狙って阻止せよ！]</bold></aqua>")
-                SnowOniWindupSkill.SUMMON -> mm.deserialize("<aqua><bold>[咆哮！ 子分召喚！ 口を狙って阻止せよ！]</bold></aqua>")
+                SnowOniWindupSkill.BOULDER -> mm.deserialize("<yellow><bold>[咆哮！ 雪塊投擲！ 口を狙って阻止せよ！]</bold></yellow>")
+                SnowOniWindupSkill.SUMMON -> mm.deserialize("<yellow><bold>[咆哮！ 子分召喚！ 口を狙って阻止せよ！]</bold></yellow>")
                 null -> mm.deserialize("<aqua><bold>[咆哮！ 今だ口を狙え！]</bold></aqua>")
             }
             EnemyType.ONI_MINION -> mm.deserialize("<yellow><bold>[あーん！ 今だ口を狙え！]</bold></yellow>")
@@ -2034,6 +2037,8 @@ class CombatServiceImpl(
         for ((id, state) in enemyRuntimeStates.toList()) {
             val mob = Bukkit.getEntity(id) as? Mob ?: continue
             if (!mob.isValid || mob.isDead) continue
+            updateNameplate(mob, state.type)
+            displayFacade.alignEnemyNameplate(mob)
             if (kotatsuTrapService?.isEnemySleeping(id) == true) {
                 state.pendingStrike = null
                 state.pendingImpulse = null
@@ -2314,10 +2319,44 @@ class CombatServiceImpl(
         return runCatching { EnemyType.valueOf(raw) }.getOrNull()
     }
 
+    private val nameplateText = MiniMessage.miniMessage()
+
+    /** 名前札を実際の体力に合わせる。体力が同じで札が残っていれば何もしない。 */
     private fun updateNameplate(entity: LivingEntity, type: EnemyType) {
-        val state = enemyRuntimeStates[entity.uniqueId]
-        val updated = EnemyNameplates.applyIfChanged(entity, type, state?.lastNameplate)
-        state?.lastNameplate = updated
+        val state = enemyRuntimeStates[entity.uniqueId] ?: return
+        if (!entity.isValid || entity.isDead) return
+        val health = entity.health
+        val maxHealth = entity.getAttribute(Attribute.MAX_HEALTH)?.value ?: CombatLogic.computeBaseEnemyHp(type)
+        val key = "$health/$maxHealth"
+        if (key == state.lastNameplate && displayFacade.hasEnemyNameplate(entity)) return
+        state.lastNameplate = key
+        // バニラの名前札は、モデル使用中の透明な本体には描画されないため使わない
+        entity.customName(Component.text(EnemyNameplates.name(type)))
+        entity.isCustomNameVisible = false
+        val style = EnemyNameplates.style(type)
+        displayFacade.showEnemyNameplate(
+            target = entity,
+            text = nameplateText.deserialize(EnemyNameplates.formatMiniMessage(type, health, maxHealth)),
+            sessionId = sessionService.sessionId,
+            height = EnemyNameplates.modelHeight(state.modelDef?.modelId) ?: (entity.height + 0.35),
+            scale = style.scale,
+            viewRange = style.viewRange,
+            heightBlocks = style.heightBlocks
+        )
+    }
+
+    /** ボスバー用の雪鬼の体力。現在のセッションに生きている雪鬼がいなければ null。 */
+    fun snowOniHud(): BossHud? {
+        for ((id, state) in enemyRuntimeStates) {
+            if (state.type != EnemyType.SNOW_ONI) continue
+            val boss = Bukkit.getEntity(id) as? LivingEntity ?: continue
+            if (!boss.isValid || boss.isDead) continue
+            val sid = boss.persistentDataContainer.get(PdcKeys.SESSION_ID, PersistentDataType.STRING)
+            if (sid != sessionService.sessionId) continue
+            val maxHealth = boss.getAttribute(Attribute.MAX_HEALTH)?.value ?: continue
+            return BossHud(boss.health, maxHealth)
+        }
+        return null
     }
 
     // ---- イベントハンドラ ----
@@ -2833,6 +2872,7 @@ class CombatServiceImpl(
         }
         kotatsuTrapService?.onEnemyRemoved(entity.uniqueId)
         displayFacade.removeEnemyAlertPlate(entity.uniqueId)
+        displayFacade.removeEnemyNameplate(entity.uniqueId)
         displayFacade.removeMochiCheeks(entity.uniqueId)
 
         val loc = entity.location
