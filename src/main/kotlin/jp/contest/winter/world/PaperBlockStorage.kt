@@ -1,27 +1,39 @@
 package jp.contest.winter.world
 
 import org.bukkit.Bukkit
+import org.bukkit.World
+import org.bukkit.block.Block
+import org.bukkit.block.BlockFace
 import org.bukkit.block.BlockState
 import org.bukkit.block.TileState
 import org.bukkit.block.structure.Mirror
 import org.bukkit.block.structure.StructureRotation
+import org.bukkit.plugin.Plugin
 import org.bukkit.util.BlockVector
 import java.io.ByteArrayOutputStream
 import java.util.Random
 import java.util.UUID
 
 internal interface BlockStorage {
-    fun loaded(id: UUID): Boolean
+    fun heights(id: UUID): IntRange?
     fun prepareChunks(keys: Collection<WorldBlock>) {}
     fun ready(key: WorldBlock): Boolean = true
     fun releaseChunks() {}
     fun restore(key: WorldBlock, snapshot: BlockSnapshot)
 }
 
+internal val World.blockHeights get() = minHeight until maxHeight
+internal val Block.inBuildHeight get() = y in world.blockHeights
+internal fun Block.relativeInBuildHeight(face: BlockFace): Block? =
+    if (y + face.modY in world.blockHeights) getRelative(face) else null
+
+internal class UnrestorableBlockException(val reason: String) : IllegalStateException(reason)
+
 /** ワールドへのアクセスは復旧中もすべてサーバーのメインスレッドに限定する。 */
-internal class PaperBlockStorage(private val plugin: org.bukkit.plugin.Plugin? = null) : BlockStorage {
+internal class PaperBlockStorage(private val plugin: Plugin? = null) : BlockStorage {
     companion object {
-        fun capture(state: BlockState): BlockSnapshot {
+        fun capture(state: BlockState): BlockSnapshot? {
+            if (state.y !in state.world.blockHeights) return null
             val data = state.blockData.asString
             // 設置イベントの置換前状態には、すでに新しいブロックがある座標を使わない。
             if (state !is TileState || state.block.type != state.type) return BlockSnapshot(data)
@@ -41,7 +53,12 @@ internal class PaperBlockStorage(private val plugin: org.bukkit.plugin.Plugin? =
 
     /** 復元対象の全チャンクをチケットでピン留めし、未ロード分を並列で非同期プリロードする。 */
     override fun prepareChunks(keys: Collection<WorldBlock>) {
-        val unique = keys.mapTo(linkedSetOf()) { ChunkRef(it.world, it.pos.x shr 4, it.pos.z shr 4) }
+        val unique = linkedSetOf<ChunkRef>()
+        val heightsByWorld = keys.mapTo(hashSetOf()) { it.world }.associateWith(::heights)
+        for (key in keys) {
+            val range = heightsByWorld[key.world] ?: continue
+            if (key.pos.y in range) unique.add(ChunkRef(key.world, key.pos.x shr 4, key.pos.z shr 4))
+        }
         for (ref in unique) {
             val world = Bukkit.getWorld(ref.worldId) ?: continue
             if (plugin != null && pinnedChunks.add(ref)) {
@@ -55,7 +72,7 @@ internal class PaperBlockStorage(private val plugin: org.bukkit.plugin.Plugin? =
 
     // 復旧のカーソルは対象チャンクの非同期ロード完了まで進めない。
     override fun ready(key: WorldBlock): Boolean {
-        val world = world(key.world)
+        val world = restoreWorld(key)
         val ref = ChunkRef(key.world, key.pos.x shr 4, key.pos.z shr 4)
         loadingChunks[ref]?.let { pending ->
             if (!pending.isDone) return false
@@ -82,14 +99,19 @@ internal class PaperBlockStorage(private val plugin: org.bukkit.plugin.Plugin? =
         pinnedChunks.clear()
     }
 
-    override fun loaded(id: UUID) = Bukkit.getWorld(id) != null
+    override fun heights(id: UUID) = Bukkit.getWorld(id)?.blockHeights
 
-    private fun world(id: UUID) = checkNotNull(Bukkit.getWorld(id)) { "対象ワールドが未ロードです $id" }
+    private fun restoreWorld(key: WorldBlock): World {
+        val world = Bukkit.getWorld(key.world) ?: throw UnrestorableBlockException("対象ワールドが見つかりません")
+        if (key.pos.y !in world.blockHeights) {
+            throw UnrestorableBlockException("高さの範囲外 (有効範囲 ${world.blockHeights})")
+        }
+        return world
+    }
 
     override fun restore(key: WorldBlock, snapshot: BlockSnapshot) {
-        val world = world(key.world)
+        val world = restoreWorld(key)
         val pos = key.pos
-        check(pos.y in world.minHeight until world.maxHeight) { "復元先が高さの範囲外です $key" }
         val block = world.getBlockAt(pos.x, pos.y, pos.z)
         val data = Bukkit.createBlockData(snapshot.data)
         if (snapshot.tile.isNotEmpty()) {

@@ -190,7 +190,7 @@ class SnowVehicleLogicTest {
         val worldId = UUID.randomUUID()
         val stored = mutableMapOf<WorldBlock, String>()
         val storage = object : BlockStorage {
-            override fun loaded(id: UUID) = id == worldId
+            override fun heights(id: UUID) = if (id == worldId) -64 until 320 else null
             override fun restore(key: WorldBlock, snapshot: BlockSnapshot) {
                 stored[key] = snapshot.data
             }
@@ -323,6 +323,8 @@ class SnowVehicleLogicTest {
         ) { _, method, _ ->
             when (method.name) {
                 "getUID" -> worldId
+                "getMinHeight" -> -64
+                "getMaxHeight" -> 320
                 else -> defaultValue(method.returnType)
             }
         } as World

@@ -177,7 +177,7 @@ class CaveGeneratorService(
             val block = checkTile(world, pos, force)
             original[pos] = block.blockData.asString
             if (force && block.state is TileState) {
-                val bytes = PaperBlockStorage.capture(block.state).tile
+                val bytes = checkNotNull(PaperBlockStorage.capture(block.state)).tile
                 check(bytes.isNotEmpty()) { "内容の退避に失敗しました $pos" }
                 tiles[pos] = bytes
             }
@@ -193,7 +193,7 @@ class CaveGeneratorService(
         visit(world, plan.bounds, plan.blocks.entries) { (pos, value) ->
             val block = checkTile(world, pos, force && pos in tiles)
             val saved = tiles[pos]
-            if (saved != null && !saved.contentEquals(PaperBlockStorage.capture(block.state).tile)) {
+            if (saved != null && !saved.contentEquals(checkNotNull(PaperBlockStorage.capture(block.state)).tile)) {
                 throw Rejected("退避後に $pos の内容が変更されたため、上書きを中断しました。")
             }
             setBlock(block, data.getValue(value))

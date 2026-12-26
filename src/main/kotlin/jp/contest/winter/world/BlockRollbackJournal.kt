@@ -7,6 +7,7 @@ import java.io.DataOutputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.nio.file.StandardOpenOption.WRITE
@@ -132,7 +133,7 @@ internal class BlockRollbackJournal(
         writeFailure = null
         val exists = !Files.notExists(path)
         val records = if (exists) read() else emptyMap()
-        RecoveryRecords(exists, records, records.keys.mapTo(linkedSetOf()) { it.world })
+        RecoveryRecords(exists, records)
     }
 
     private fun <T> submit(action: () -> T): CompletableFuture<T> =
@@ -205,10 +206,37 @@ internal class BlockRollbackJournal(
         Files.delete(path)
         syncDirectory()
     }
+
+    fun archiveAndDiscard(): CompletableFuture<Path?> = submit {
+        val exists = !Files.notExists(path, NOFOLLOW_LINKS)
+        check(!exists || Files.isRegularFile(path, NOFOLLOW_LINKS)) { "退避対象が通常の WAL ファイルではありません $path" }
+        val wasWriting = writer != null
+        val offset = writeOffset
+        closeWriter()
+        val archive = try {
+            if (!exists) null
+            else Files.move(path, path.resolveSibling("${path.fileName}.discarded-${UUID.randomUUID()}"))
+        } catch (e: Exception) {
+            if (wasWriting) {
+                try {
+                    writer = FileChannel.open(path, WRITE)
+                    writeOffset = offset
+                } catch (reopenFailure: Exception) {
+                    e.addSuppressed(reopenFailure)
+                }
+            }
+            throw e
+        }
+        queue.clear()
+        needsForce = false
+        needsDirectorySync = false
+        writeFailure = null
+        syncDirectory()
+        archive
+    }
 }
 
 internal data class RecoveryRecords(
     val exists: Boolean,
-    val blocks: Map<WorldBlock, BlockSnapshot>,
-    val worlds: Set<UUID>
+    val blocks: Map<WorldBlock, BlockSnapshot>
 )

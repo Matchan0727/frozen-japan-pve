@@ -94,6 +94,8 @@ object WinterCommand {
         hearthTemplateManager: HearthTemplateManager,
         caveGenerator: CaveGeneratorService,
         itemCatalog: ItemCatalog,
+        retryRollback: () -> Boolean,
+        forceClearRollback: () -> Boolean,
         lobbyVoteService: LobbyVoteService? = null
     ) {
         fun openItemCatalog(ctx: CommandContext<CommandSourceStack>): Int = runAsPlayer(ctx) { player ->
@@ -131,6 +133,36 @@ object WinterCommand {
                 Commands.literal("status")
                     .requires { WinterPermissions.hasAdmin(it) }
                     .executes { ctx -> showStatus(ctx, services, baseDefenseImpl) }
+            )
+            .then(
+                Commands.literal("rollback")
+                    .requires { WinterPermissions.hasAdmin(it) }
+                    .then(Commands.literal("status").executes { ctx ->
+                        ctx.source.sender.sendMessage(Component.text(baseDefenseImpl.rollback.recoveryStatus()))
+                        Command.SINGLE_SUCCESS
+                    })
+                    .then(Commands.literal("retry").executes { ctx ->
+                        val started = retryRollback()
+                        ctx.source.sender.sendMessage(Component.text(
+                            if (started) "ブロック復旧を再試行します。" else baseDefenseImpl.rollback.recoveryStatus()
+                        ))
+                        if (started) Command.SINGLE_SUCCESS else 0
+                    })
+                    .then(Commands.literal("force-clear")
+                        .executes { ctx ->
+                            ctx.source.sender.sendMessage(Component.text(
+                                "未復元の変更が残ります。WAL を退避して保留を解除するには /winter rollback force-clear confirm を実行してください。"
+                            ))
+                            Command.SINGLE_SUCCESS
+                        }
+                        .then(Commands.literal("confirm").executes { ctx ->
+                            val started = forceClearRollback()
+                            ctx.source.sender.sendMessage(Component.text(
+                                if (started) "WAL の退避を開始しました。/winter rollback status で確認できます。"
+                                else baseDefenseImpl.rollback.recoveryStatus()
+                            ))
+                            if (started) Command.SINGLE_SUCCESS else 0
+                        }))
             )
             .then(
                 Commands.literal("result")

@@ -61,7 +61,8 @@ class BaseDefenseServiceImpl(
         BlockRollbackJournal(plugin.dataFolder.toPath().resolve("block-rollback.wal")) { error ->
             plugin.logger.log(java.util.logging.Level.SEVERE, "ブロック復元記録の書き込みに失敗しました", error)
         },
-        storage = PaperBlockStorage(plugin)
+        storage = PaperBlockStorage(plugin),
+        warn = plugin.logger::warning
     )
     private val config: GameConfig get() = configProvider()
 
@@ -355,7 +356,7 @@ class BaseDefenseServiceImpl(
         var count = 0
         for (region in destructiblesConfig.regions) {
             for (x in region.minX..region.maxX) {
-                for (y in region.minY..region.maxY) {
+                for (y in maxOf(region.minY, world.minHeight)..minOf(region.maxY, world.maxHeight - 1)) {
                     for (z in region.minZ..region.maxZ) {
                         val block = world.getBlockAt(x, y, z)
                         if (destructiblesConfig.isAllowedMaterial(block.type)) {
@@ -370,8 +371,10 @@ class BaseDefenseServiceImpl(
     }
 
     fun breakBlock(pos: BlockPos): Boolean {
+        val world = activeWorldProvider()
+        if (world != null && pos.y !in world.blockHeights) return false
         val originalDataString = repairQueue.breakBlock(pos) ?: return false
-        val world = activeWorldProvider() ?: return true
+        if (world == null) return true
         val block = world.getBlockAt(pos.x, pos.y, pos.z)
         val particleData = runCatching { Bukkit.createBlockData(originalDataString) }.getOrElse { block.blockData }
         rollback.recordBeforeChange(block)
@@ -395,6 +398,7 @@ class BaseDefenseServiceImpl(
         silentEffect: Boolean = false,
         reserveBlocks: (Int) -> Boolean = { true }
     ): Boolean {
+        if (pos.y !in world.blockHeights) return false
         val block = world.getBlockAt(pos.x, pos.y, pos.z)
         if (block.type.isAir) return false
         val originalData = block.blockData
@@ -406,7 +410,7 @@ class BaseDefenseServiceImpl(
             }
             is Door -> {
                 val face = if (originalData.half == Bisected.Half.TOP) BlockFace.DOWN else BlockFace.UP
-                block.getRelative(face).takeIf {
+                block.relativeInBuildHeight(face)?.takeIf {
                     it.type == block.type && (it.blockData as? Door)?.half != originalData.half
                 }
             }
@@ -504,6 +508,7 @@ class BaseDefenseServiceImpl(
     fun syncBrokenBlocksToActiveWorld(targetWorld: World, delta: StagePlacement = StagePlacement(targetWorld.name)) {
         for (original in repairQueue.getBrokenBlocks()) {
             val pos = delta.shift(original)
+            if (pos.y !in targetWorld.blockHeights) continue
             val block = targetWorld.getBlockAt(pos.x, pos.y, pos.z)
             if (!block.type.isAir) {
                 rollback.beforeReplace(block)
@@ -551,6 +556,7 @@ class BaseDefenseServiceImpl(
         val (pos, dataString) = repaired
         val world = activeWorldProvider()
         if (world != null) {
+            if (pos.y !in world.blockHeights) return 0
             val blockData = runCatching { Bukkit.createBlockData(dataString) }.getOrNull()
             if (blockData != null) {
                 val block = world.getBlockAt(pos.x, pos.y, pos.z)
@@ -729,6 +735,7 @@ class BaseDefenseServiceImpl(
         for ((world, delta) in targets) {
             for ((original, dataString) in toRestore) {
                 val pos = delta.shift(original)
+                if (pos.y !in world.blockHeights) continue
                 val block = world.getBlockAt(pos.x, pos.y, pos.z)
                 if (block.blockData.asString == dataString) continue
                 val data = runCatching { Bukkit.createBlockData(dataString) }.getOrNull() ?: continue

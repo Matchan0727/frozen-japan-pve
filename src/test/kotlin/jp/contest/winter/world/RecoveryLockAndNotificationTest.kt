@@ -22,7 +22,7 @@ class RecoveryLockAndNotificationTest {
         val blocks = mutableMapOf<WorldBlock, String>()
         val worldId = UUID.randomUUID()
         val storage = object : BlockStorage {
-            override fun loaded(id: UUID) = true
+            override fun heights(id: UUID) = -64 until 320
             override fun restore(key: WorldBlock, snapshot: BlockSnapshot) {
                 blocks[key] = snapshot.data
             }

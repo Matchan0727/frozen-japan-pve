@@ -149,7 +149,7 @@ internal class WorldBlockListener(
         val protected = locked(block) || WorldBlockRules.protectedLog(zones, pos, block.type, zone)
         if (!playerPlaced) {
             val waterAbove = block.type == Material.MAGMA_BLOCK && zone == ZoneId.CAVE &&
-                block.getRelative(BlockFace.UP).type == Material.WATER
+                block.relativeInBuildHeight(BlockFace.UP)?.type == Material.WATER
             when (harvest.breakDecision(block.type, zone, waterAbove, protected)) {
                 HarvestBreak.HARVEST -> if (tryHarvest(event, key, zone)) return
                 HarvestBreak.PROTECT -> {
@@ -228,10 +228,12 @@ internal class WorldBlockListener(
         changed(block)
         // ドア・ベッドのもう片方は別の破壊イベントが届かないことがある。
         when (val data = block.blockData) {
-            is Bed -> changed(block.getRelative(if (data.part == Bed.Part.FOOT) data.facing else data.facing.oppositeFace))
+            is Bed -> block.relativeInBuildHeight(
+                if (data.part == Bed.Part.FOOT) data.facing else data.facing.oppositeFace
+            )?.let(::changed)
             is Door -> {
-                val other = block.getRelative(if (data.half == Bisected.Half.TOP) BlockFace.DOWN else BlockFace.UP)
-                if (other.type == block.type && (other.blockData as? Door)?.half != data.half) changed(other)
+                val other = block.relativeInBuildHeight(if (data.half == Bisected.Half.TOP) BlockFace.DOWN else BlockFace.UP)
+                if (other != null && other.type == block.type && (other.blockData as? Door)?.half != data.half) changed(other)
             }
         }
     }
@@ -258,9 +260,10 @@ internal class WorldBlockListener(
         if (event.isCancelled) return@persist
         if (!rollback.tracks(event.block) || !event.canBuild()) return@persist
         for (before in event.previous()) {
-            rollback.record(before.block, before)
+            val block = before.block
+            rollback.record(block, before)
             // 既存の雪層やハーフブロックへの追加で元のブロックを破壊可能にしない。
-            if (before.type != before.block.type) placed.add(WorldBlock(before.block))
+            if (block.inBuildHeight && before.type != block.type) placed.add(WorldBlock(block))
         }
     }
 
@@ -288,7 +291,7 @@ internal class WorldBlockListener(
         }
         rollback.record(event.block)
         if (event.newState.type == Material.SNOW && rollback.tracks(event.block)) {
-            rollback.record(event.block.getRelative(BlockFace.DOWN))
+            event.block.relativeInBuildHeight(BlockFace.DOWN)?.let { rollback.record(it) }
         }
     }
 
@@ -319,7 +322,8 @@ internal class WorldBlockListener(
     @EventHandler(priority = HIGHEST, ignoreCancelled = true)
     fun flow(event: BlockFromToEvent) = event.persist {
         rollback.record(event.block)
-        rollback.record(event.toBlock)
+        val target = event.toBlock
+        if (target.inBuildHeight) rollback.record(target)
     }
 
     @EventHandler(priority = HIGHEST, ignoreCancelled = true)
@@ -356,7 +360,7 @@ internal class WorldBlockListener(
     }
 
     private fun explosion(blocks: MutableList<Block>) {
-        blocks.removeIf { rollback.tracks(it) && (locked(it) || (inZone(it) && WorldBlock(it) !in placed)) }
+        blocks.removeIf { rollback.tracks(it) && (!it.inBuildHeight || locked(it) || (inZone(it) && WorldBlock(it) !in placed)) }
     }
 
     @EventHandler(priority = HIGHEST, ignoreCancelled = true)
@@ -406,7 +410,8 @@ internal class WorldBlockListener(
         if (!rollback.tracks(block)) return@persist
         rollback.record(block)
         val door = block.blockData as? Door ?: return@persist
-        rollback.record(block.getRelative(if (door.half == Bisected.Half.TOP) BlockFace.DOWN else BlockFace.UP))
+        block.relativeInBuildHeight(if (door.half == Bisected.Half.TOP) BlockFace.DOWN else BlockFace.UP)
+            ?.let { rollback.record(it) }
     }
 
     @EventHandler(priority = HIGHEST, ignoreCancelled = true)
@@ -469,9 +474,10 @@ internal class WorldBlockListener(
     private fun checkPiston(event: BlockPistonEvent, blocks: List<Block>) = event.persist {
         val base = event.block
         if (!rollback.tracks(base)) return@persist
-        val head = base.getRelative((base.blockData as? Piston)?.facing ?: event.direction)
-        val destinations = blocks.map { it.getRelative(event.direction) }
-        if (locked(head) || (blocks + destinations).any { locked(it) } ||
+        val head = base.relativeInBuildHeight((base.blockData as? Piston)?.facing ?: event.direction)
+        val destinations = blocks.mapNotNull { it.relativeInBuildHeight(event.direction) }
+        if (head == null || destinations.size != blocks.size || locked(head) ||
+            (blocks + destinations).any { !it.inBuildHeight || locked(it) } ||
             blocks.any { inZone(it) && WorldBlock(it) !in placed }) {
             event.isCancelled = true
             return@persist

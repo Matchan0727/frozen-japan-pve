@@ -279,6 +279,7 @@ class HearthVisualService(
             Triple(region.maxX + 1, region.minY, cz)
         )
         val floorMatches = probes.count { (x, y, z) ->
+            if (y < world.minHeight || y >= world.maxHeight - 1) return@count false
             val here = world.getBlockAt(x, y, z)
             val above = world.getBlockAt(x, y + 1, z)
             here.type.isSolid && here.type.isOccluding && above.isPassable
@@ -301,7 +302,7 @@ class HearthVisualService(
         if (region.sizeX > limit || region.sizeY > limit || region.sizeZ > limit) return baseY
 
         for (x in region.minX..region.maxX) {
-            for (y in clearStartY..region.maxY) {
+            for (y in maxOf(clearStartY, world.minHeight)..minOf(region.maxY, world.maxHeight - 1)) {
                 for (z in region.minZ..region.maxZ) {
                     val block = world.getBlockAt(x, y, z)
                     if (!block.type.isAir) {
@@ -326,7 +327,7 @@ class HearthVisualService(
         for ((world, region) in targets) {
             val (clearStartY, _) = detectBaseY(world, region)
             for (x in region.minX..region.maxX) {
-                for (y in clearStartY..region.maxY) {
+                for (y in maxOf(clearStartY, world.minHeight)..minOf(region.maxY, world.maxHeight - 1)) {
                     for (z in region.minZ..region.maxZ) {
                         val block = world.getBlockAt(x, y, z)
                         if (!block.type.isAir) {

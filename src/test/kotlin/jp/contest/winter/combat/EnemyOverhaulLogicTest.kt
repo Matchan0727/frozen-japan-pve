@@ -184,7 +184,7 @@ class EnemyOverhaulLogicTest {
         val key = WorldBlock(worldId, pos)
         val blocks = mutableMapOf(key to Material.OAK_PLANKS)
         val storage = object : BlockStorage {
-            override fun loaded(id: UUID) = true
+            override fun heights(id: UUID) = -64 until 320
             override fun restore(key: WorldBlock, snapshot: BlockSnapshot) {
                 blocks[key] = Material.matchMaterial(snapshot.data) ?: Material.AIR
             }
