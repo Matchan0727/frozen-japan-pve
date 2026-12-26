@@ -1,5 +1,6 @@
 package jp.contest.winter.display.bettermodel
 
+import java.io.File
 import org.bukkit.Location
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
@@ -15,6 +16,12 @@ interface ModelBridge {
     fun isModelLoaded(modelId: String): Boolean
     fun getLoadedModelIds(): Set<String>
     fun getModelAnimationNames(modelId: String): Set<String>
+
+    /** 配布パックの照合用。未導入・取得できない場合は null。 */
+    fun describeGeneratedPack(pluginsDirectory: File): GeneratedPack? = null
+
+    /** BetterModel の再読み込み（パック再生成）が成功するたびに呼ぶ。呼び出しスレッドは不定。 */
+    fun onPackReload(action: () -> Unit) {}
 
     fun attachEntityModel(entity: Entity, modelId: String, scale: Float = 1.0f): Boolean
     fun hasEntityModel(entityId: UUID): Boolean
