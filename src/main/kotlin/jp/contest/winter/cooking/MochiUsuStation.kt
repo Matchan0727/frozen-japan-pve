@@ -10,7 +10,6 @@ import jp.contest.winter.api.GamePhase
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.MapStageService
 import jp.contest.winter.api.SessionService
-import jp.contest.winter.api.SkillId
 import jp.contest.winter.api.WinterService
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.world.ChunkTicketRegistry
@@ -200,13 +199,13 @@ class MochiUsuStation(
 
         private fun collect(player: Player) {
             val amount = state.completedAmount
-            val exp = skillService.mochiUsuRecipe.expReward
             val reward = skillService.createItem(ItemId.FRESH_MOCHI, amount)
             player.inventory.addItem(reward).values.forEach { player.world.dropItemNaturally(player.location, it) }
             reset()
-            skillService.addSkillExp(player, SkillId.COOKING, exp)
+            val exp = skillService.awardCookingExp(player, skillService.mochiUsuRecipe.expReward)
+            val expNote = if (exp > 0) " (+$exp EXP)" else ""
             player.playSound(player.location, Sound.ENTITY_ITEM_PICKUP, 0.9f, 1.15f)
-            player.sendActionBar(mm.deserialize("<gold>つきたて餅 ×$amount</gold> <gray>を受け取りました (+$exp EXP)</gray>"))
+            player.sendActionBar(mm.deserialize("<gold>つきたて餅 ×$amount</gold> <gray>を受け取りました$expNote</gray>"))
         }
     }
 }

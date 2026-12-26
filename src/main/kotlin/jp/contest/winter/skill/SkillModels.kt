@@ -26,38 +26,40 @@ enum class CraftCheckResult {
  * スキルレベル・経験値の純粋計算ロジック（単体テスト対象）。
  */
 object SkillExpLogic {
-    fun nextLevelExp(level: Int): Int = level.coerceAtLeast(1) * 100
+    private val cumulativeExp = intArrayOf(0, 20, 55, 110, 190, 300)
+    val maxLevel: Int get() = cumulativeExp.lastIndex
+
+    private fun nextLevelExp(level: Int): Int =
+        if (level == maxLevel) 0 else cumulativeExp[level + 1] - cumulativeExp[level]
+
+    fun progressRatio(progress: SkillProgress): Double =
+        if (progress.level >= maxLevel) 1.0
+        else (progress.currentExp.toDouble() / nextLevelExp(progress.level.coerceAtLeast(0))).coerceIn(0.0, 1.0)
+
+    internal fun gainedExp(previous: SkillProgress, updated: SkillProgress): Int =
+        cumulativeExp[updated.level] + updated.currentExp - cumulativeExp[previous.level] - previous.currentExp
 
     /**
      * 現在の進捗に [amount] のEXPを加算し、(更新後の進捗, 上昇レベル数) を返す。
      */
     fun addExp(current: SkillProgress, amount: Int): Pair<SkillProgress, Int> {
-        val safeAmount = amount.coerceAtLeast(0)
-        var level = current.level.coerceAtLeast(1)
-        var exp = current.currentExp.coerceAtLeast(0).toLong() + safeAmount
-        var next = nextLevelExp(level)
-        var gainedLevels = 0
-
-        while (exp >= next) {
-            exp -= next
-            level += 1
-            next = nextLevelExp(level)
-            gainedLevels += 1
-        }
-
+        val previousLevel = current.level.coerceIn(0, maxLevel)
+        val total = (cumulativeExp[previousLevel].toLong() + current.currentExp.coerceAtLeast(0) +
+            amount.coerceAtLeast(0)).coerceAtMost(cumulativeExp.last().toLong()).toInt()
+        val level = cumulativeExp.indexOfLast { it <= total }
         return SkillProgress(
             skillId = current.skillId,
             level = level,
-            currentExp = exp.toInt(),
-            nextLevelExp = next
-        ) to gainedLevels
+            currentExp = total - cumulativeExp[level],
+            nextLevelExp = nextLevelExp(level)
+        ) to (level - previousLevel)
     }
 
     fun defaultProgress(skillId: SkillId): SkillProgress = SkillProgress(
         skillId = skillId,
-        level = 1,
+        level = 0,
         currentExp = 0,
-        nextLevelExp = nextLevelExp(1)
+        nextLevelExp = nextLevelExp(0)
     )
 }
 
@@ -65,6 +67,14 @@ object SkillExpLogic {
  * 鍋調理レシピの順序不同マルチセット一致判定（単体テスト対象）。
  */
 object RecipeMatcher {
+    internal fun newlyUnlocked(
+        recipes: List<ExtendedRecipeEntry>, skill: SkillId, previousLevel: Int, newLevel: Int
+    ): Map<Int, List<String>> = recipes.asSequence()
+        .map { it.entry }
+        .filter { it.requiredSkill == skill && it.requiredLevel in (previousLevel + 1)..newLevel }
+        .groupBy({ it.requiredLevel }, { it.resultItem.displayName })
+        .mapValues { (_, names) -> names.distinct() }
+
     /**
      * 投入された食材リスト [slots] に完全一致（順序不同）し、かつ必要料理Lvを満たす料理レシピを返す。
      * 一致しない場合やレベル不足の場合は null（呼び出し側で「温かい闇鍋」へフォールバック）。

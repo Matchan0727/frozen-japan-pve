@@ -57,7 +57,6 @@ internal class UiClickRouter(
         internal fun payUpgrade(counts: Map<ItemId, Int>, consume: (ItemId, Int) -> Boolean): Boolean =
             enough(counts, upgradeCost) && upgradeCost.all { (item, n) -> consume(item, n) }
 
-        private val points = mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 2, ItemId.REPAIR_KIT to 5)
     }
 
     private fun plainHearthDelivery(player: Player, binchotanOnly: Boolean = false): String {
@@ -320,12 +319,7 @@ internal class UiClickRouter(
                 }
             }
             "deposit" -> {
-                val materials = counts.filterKeys { it in points }
-                var delivered = 0
-                for ((item, n) in materials) {
-                    if (service.consumeItem(p, item, n)) delivered += points.getValue(item) * n
-                }
-                if (delivered > 0) base().addRepairMaterial(delivered, p.uniqueId)
+                val delivered = base().depositRepairSupplies(p, counts)
                 val charcoal = plainHearthDelivery(p, binchotanOnly = true)
                 listOfNotNull("修復資材 ＋$delivered".takeIf { delivered > 0 }, charcoal.takeIf { it.isNotBlank() })
                     .joinToString("　").ifBlank { "納品できる資材がありません" }

@@ -187,10 +187,9 @@ class WinterPlugin : JavaPlugin() {
         displayFacade.modelBridge = modelBridge
         displayFacade.modelConfig = modelConfig
         chunkTickets = ChunkTicketRegistry(this)
-        lateinit var hudRef: HudServiceImpl
         lateinit var allySummonRef: AllySummonService
         lateinit var downedRef: PlayerDownedService
-        val skillService = SkillServiceImpl(this) { hudRef }
+        val skillService = SkillServiceImpl(this)
         skillImpl = skillService
         val weaponRegistry = DefaultWeaponRegistry(skillService)
         lateinit var baseDefenseRef: BaseDefenseServiceImpl
@@ -208,7 +207,7 @@ class WinterPlugin : JavaPlugin() {
             bossProvider = { bossHud() }
         )
         hudService.zoneProvider = mapConfigManager::zoneAt
-        hudRef = hudService
+        skillService.onProgressChanged = hudService::updatePlayerSkills
         val mapStageService = MapStageServiceImpl(this, { mapConfigManager.currentConfig }, hudService) {
             mapConfigManager.spawns.run { bandits + oni + bears + waypoints }
         }
@@ -510,6 +509,7 @@ class WinterPlugin : JavaPlugin() {
             isDownedProvider = playerDownedService::isDowned
         )
         skillService.canCookDirectly = itemUseListener::canUse
+        baseDefenseService.canEarnTechXp = itemUseListener::canUse
         skillService.currentItemSessionId = {
             sessionImpl.sessionId.takeIf { sessionImpl.phase == GamePhase.ACTIVE || sessionImpl.phase == GamePhase.TRANSITIONING }
         }
@@ -586,10 +586,9 @@ class WinterPlugin : JavaPlugin() {
             harvest.restoreAll()
         }
         server.pluginManager.registerEvents(snowControl, this)
-        server.pluginManager.registerEvents(
-            WorldBlockListener(mapConfigManager, rollback, harvest, snowControl, skillService, chunkTickets,
-                itemUseListener::canUse) { sessionImpl.sessionId }, this
-        )
+        val blockListener = WorldBlockListener(mapConfigManager, rollback, harvest, snowControl, skillService,
+            chunkTickets, itemUseListener::canUse) { sessionImpl.sessionId }
+        server.pluginManager.registerEvents(blockListener, this)
         mapStageService.registerBlackoutHook("winter_item_reward_cleanup", priority = 121) { from, to, targetWorld ->
             mapStageService.getWorld(from)?.let { oldWorld ->
                 if (to == jp.contest.winter.api.SeasonStage.RISSHUN) SessionDrops.clearOverflow(oldWorld, sessionImpl.sessionId)
@@ -721,6 +720,7 @@ class WinterPlugin : JavaPlugin() {
         fun finishWorldChanges() {
             snowControl.reset()
             harvest.restoreAll()
+            blockListener.resetDefensePlacementXp()
             temperatureService.clearHandWarmers()
             rollback.finish()
             if (!disabling) recoverWorldChanges(notifyWhenDone = true)

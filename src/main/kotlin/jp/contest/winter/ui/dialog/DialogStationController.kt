@@ -339,6 +339,7 @@ class DialogStationController(
                     if (delivery.consumed > 0) {
                         mainHand.amount -= delivery.consumed
                         player.inventory.setItemInMainHand(mainHand.takeIf { it.amount > 0 })
+                        baseDefense.awardBinchotanDelivery(player, delivery)
                         val detail = delivery.newLevel?.let { " 大囲炉裏 Lv.$it に強化！" } ?: ""
                         player.sendActionBar(Component.text("備長炭を納品（薪 +${delivery.firewood}）$detail"))
                     } else {
@@ -349,7 +350,7 @@ class DialogStationController(
                 ItemId.YUNOHANA -> {
                     mainHand.amount -= 1
                     player.inventory.setItemInMainHand(mainHand.takeIf { it.amount > 0 })
-                    baseDefense.infuseYunohana(player.world, session.getParticipants()) { id, amount ->
+                    baseDefense.infuseYunohana(player, session.getParticipants()) { id, amount ->
                         temperatureService.setBodyTemperature(id, temperatureService.getBodyTemperature(id) + amount)
                     }
                     player.sendActionBar(Component.text("湯の花投入！ 大囲炉裏と近くの味方が回復"))
@@ -366,6 +367,7 @@ class DialogStationController(
                     } else {
                         mainHand.amount = outcome.remainedInHand
                     }
+                    baseDefense.awardHearthDelivery(player, outcome)
                     val fxLoc = baseDefense.hearthRegion.center().toLocation(player.world)
                     player.world.spawnParticle(Particle.FLAME, fxLoc, 10, 0.4, 0.3, 0.4, 0.03)
                     player.playSound(fxLoc, Sound.ITEM_FIRECHARGE_USE, 0.8f, 1.15f)
@@ -383,6 +385,7 @@ class DialogStationController(
                     } else {
                         mainHand.amount = outcome.remainedInHand
                     }
+                    baseDefense.awardHearthDelivery(player, outcome)
                     player.sendActionBar(
                         mm.deserialize("<gold><bold>大囲炉裏 Lv.${outcome.newLevel}「${baseDefense.currentLevelSpec.displayName}」に強化！</bold></gold>")
                     )

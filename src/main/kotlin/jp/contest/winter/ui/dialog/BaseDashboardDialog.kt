@@ -103,17 +103,13 @@ object BaseDashboardDialog {
                             p.sendMessage(mm.deserialize("<aqua>氷漬け中のため操作できません。</aqua>"))
                             return@customClick
                         }
-                        val firewood = skill.countItem(p, ItemId.FIREWOOD)
-                        val scrap = skill.countItem(p, ItemId.SCRAP)
-                        val kit = skill.countItem(p, ItemId.REPAIR_KIT)
-                        val totalPoints = firewood * 2 + scrap * 2 + kit * 5
+                        val materials = listOf(ItemId.FIREWOOD, ItemId.SCRAP, ItemId.REPAIR_KIT)
+                            .associateWith { skill.countItem(p, it) }
+                        val totalPoints = baseDefense.depositRepairSupplies(p, materials)
                         if (totalPoints <= 0) {
                             p.sendMessage(mm.deserialize("<gray>納品できる資材（薪・スクラップ・応急修復材）がありません。</gray>"))
                         } else {
-                            skill.consumeItem(p, ItemId.FIREWOOD, firewood)
-                            skill.consumeItem(p, ItemId.SCRAP, scrap)
-                            skill.consumeItem(p, ItemId.REPAIR_KIT, kit)
-                            val newPool = baseDefense.addRepairMaterial(totalPoints, p.uniqueId)
+                            val newPool = baseDefense.repairMaterialPool
                             p.playSound(p.location, Sound.BLOCK_WOOD_PLACE, 0.9f, 1.15f)
                             p.sendMessage(
                                 mm.deserialize("<green>[納品完了]</green> 修復資材 <white>+$totalPoints</white>（合計: $newPool）")
@@ -289,6 +285,7 @@ object BaseDashboardDialog {
                 if (delivery.consumed > 0) {
                     stack.amount -= delivery.consumed
                     inv.setItem(slot, stack.takeIf { it.amount > 0 })
+                    baseDefense.awardBinchotanDelivery(player, delivery)
                     totalDelivered += delivery.consumed
                     leveledUpTo = delivery.newLevel
                 }
@@ -313,10 +310,12 @@ object BaseDashboardDialog {
             when (outcome) {
                 is DeliveryOutcome.Delivered -> {
                     if (outcome.remainedInHand <= 0) inv.setItem(slot, null) else stack.amount = outcome.remainedInHand
+                    baseDefense.awardHearthDelivery(player, outcome)
                     totalDelivered += outcome.consumed
                 }
                 is DeliveryOutcome.LeveledUp -> {
                     if (outcome.remainedInHand <= 0) inv.setItem(slot, null) else stack.amount = outcome.remainedInHand
+                    baseDefense.awardHearthDelivery(player, outcome)
                     totalDelivered += outcome.consumed
                     leveledUpTo = outcome.newLevel
                 }

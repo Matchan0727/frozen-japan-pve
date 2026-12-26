@@ -16,7 +16,11 @@ enum class NabeTickEvent {
 }
 
 internal data class NabeDish(val recipe: ExtendedRecipeEntry?, val qualityTier: Int) {
-    val expReward get() = recipe?.expReward ?: 15
+    val expReward get() = recipe?.expReward ?: YAMINABE_XP
+
+    private companion object {
+        const val YAMINABE_XP = 6
+    }
 }
 
 /**

@@ -198,7 +198,8 @@ data class HarvestableBlockRule(
     val respawnSeconds: Int,
     val maxAmount: Int = amount,
     val deepslateTemporary: Material = temporary,
-    val pickaxeRequired: Boolean = false
+    val pickaxeRequired: Boolean = false,
+    val techXp: Int = 0
 ) {
     fun replacement(material: Material) =
         if (material.name.startsWith("DEEPSLATE_")) deepslateTemporary else temporary
@@ -208,21 +209,21 @@ data class HarvestableBlockRule(
         fun ores() = listOf(
             HarvestableBlockRule(
                 { it == Material.COAL_ORE || it == Material.DEEPSLATE_COAL_ORE },
-                ItemId.BINCHOTAN, 1, Material.COBBLESTONE, 30, 2, Material.COBBLED_DEEPSLATE, true
+                ItemId.BINCHOTAN, 1, Material.COBBLESTONE, 30, 2, Material.COBBLED_DEEPSLATE, true, techXp = 4
             ),
             HarvestableBlockRule(
                 { it == Material.IRON_ORE || it == Material.DEEPSLATE_IRON_ORE },
-                ItemId.SCRAP, 1, Material.COBBLESTONE, 35, 2, Material.COBBLED_DEEPSLATE, true
+                ItemId.SCRAP, 1, Material.COBBLESTONE, 35, 2, Material.COBBLED_DEEPSLATE, true, techXp = 5
             ),
             HarvestableBlockRule(
                 { it == Material.GOLD_ORE || it == Material.DEEPSLATE_GOLD_ORE || it == Material.MAGMA_BLOCK },
-                ItemId.YUNOHANA, 1, Material.BASALT, 60, 1, Material.COBBLED_DEEPSLATE, true
+                ItemId.YUNOHANA, 1, Material.BASALT, 60, 1, Material.COBBLED_DEEPSLATE, true, techXp = 10
             )
         )
 
         fun logs(seconds: Int = 25) = HarvestableBlockRule(
             ::isLog,
-            ItemId.FIREWOOD, 1, Material.AIR, seconds
+            ItemId.FIREWOOD, 1, Material.AIR, seconds, techXp = 2
         )
     }
 }
@@ -252,13 +253,14 @@ internal class HarvestableBlockService(private val rules: List<HarvestableBlockR
 
     fun ruleFor(material: Material) = rules.firstOrNull { it.matches(material) }
 
-    fun harvest(key: WorldBlock, material: Material, restore: () -> Unit,
-                replace: (Material) -> Unit, give: (ItemId, Int) -> Unit): Boolean {
+    fun harvest(key: WorldBlock, material: Material, restore: () -> Unit, replace: (Material) -> Unit,
+                give: (ItemId, Int) -> Unit, awardTechXp: (Int) -> Unit = {}): Boolean {
         if (waiting(key)) return false
         val rule = ruleFor(material) ?: return false
         replace(rule.replacement(material))
         pending[key] = Pending(now + rule.respawnSeconds * 20L, restore)
         give(rule.item, Random.nextInt(rule.amount, rule.maxAmount + 1))
+        if (rule.techXp > 0) awardTechXp(rule.techXp)
         return true
     }
 

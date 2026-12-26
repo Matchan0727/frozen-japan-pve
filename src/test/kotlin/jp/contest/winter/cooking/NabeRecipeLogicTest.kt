@@ -135,7 +135,7 @@ class NabeRecipeLogicTest {
         assertTrue(state.forceComplete { null })
         val fallback = requireNotNull(state.takeDish())
         assertNull(fallback.recipe)
-        assertEquals(15, fallback.expReward)
+        assertEquals(6, fallback.expReward)
         assertTrue(state.ingredients.isEmpty())
     }
 }

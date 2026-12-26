@@ -96,26 +96,43 @@ class SkillAndRecipeLogicTest {
 
     @Test
     fun `skill exp handles single and multiple level ups`() {
-        val initial = SkillExpLogic.defaultProgress(SkillId.COOKING)
-        assertEquals(1, initial.level)
-        assertEquals(100, initial.nextLevelExp)
-
-        // Lv1->2 needs 100, Lv2->3 needs 200 (total 300), remaining 40
-        val (updated, gained) = SkillExpLogic.addExp(initial, 340)
-        assertEquals(3, updated.level)
-        assertEquals(40, updated.currentExp)
-        assertEquals(300, updated.nextLevelExp)
-        assertEquals(2, gained)
+        val thresholds = listOf(0, 20, 55, 110, 190, 300)
+        for (skill in SkillId.entries) {
+            val initial = SkillExpLogic.defaultProgress(skill)
+            assertEquals(0, initial.level)
+            assertEquals(initial, SkillExpLogic.addExp(initial, -1).first)
+            for (level in 1..5) {
+                val threshold = thresholds[level]
+                val interval = threshold - thresholds[level - 1]
+                val before = SkillExpLogic.addExp(initial, threshold - 1).first
+                assertEquals(level - 1, before.level)
+                assertEquals(interval - 1, before.currentExp)
+                assertEquals(interval, before.nextLevelExp)
+                assertEquals((interval - 1.0) / interval, SkillExpLogic.progressRatio(before))
+                val (after, gained) = SkillExpLogic.addExp(before, 1)
+                assertEquals(level, after.level)
+                assertEquals(0, after.currentExp)
+                assertEquals(1, gained)
+            }
+            val (updated, gained) = SkillExpLogic.addExp(initial, 135)
+            assertEquals(3, gained)
+            assertEquals(25, updated.currentExp)
+            assertEquals(80, updated.nextLevelExp)
+        }
     }
 
     @Test
     fun `large configured experience cannot wrap the current experience below zero`() {
-        val initial = SkillExpLogic.defaultProgress(SkillId.COOKING).copy(currentExp = 99)
-        val (updated, gained) = SkillExpLogic.addExp(initial, Int.MAX_VALUE)
-        assertTrue(gained > 0)
-        assertTrue(updated.currentExp in 0 until updated.nextLevelExp)
-        val passed = (updated.level - 1L) * updated.level * 50
-        assertEquals(Int.MAX_VALUE.toLong() + 99, passed + updated.currentExp)
+        val initial = SkillExpLogic.defaultProgress(SkillId.COOKING)
+        val before = SkillExpLogic.addExp(initial, 298).first
+        val (updated, gained) = SkillExpLogic.addExp(before, Int.MAX_VALUE)
+        assertEquals(1, gained)
+        assertEquals(5, updated.level)
+        assertEquals(0, updated.currentExp)
+        assertEquals(0, updated.nextLevelExp)
+        assertEquals(1.0, SkillExpLogic.progressRatio(updated))
+        assertEquals(2, SkillExpLogic.gainedExp(before, updated))
+        assertEquals(updated to 0, SkillExpLogic.addExp(updated, 30))
     }
 
     @Test

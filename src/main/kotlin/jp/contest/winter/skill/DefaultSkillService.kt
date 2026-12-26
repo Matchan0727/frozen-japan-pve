@@ -25,25 +25,11 @@ class DefaultSkillService : SkillService {
         getSkillProgress(playerId, skillId).level
 
     override fun getSkillProgress(playerId: UUID, skillId: SkillId): SkillProgress =
-        progressMap[playerId to skillId] ?: SkillProgress(
-            skillId = skillId,
-            level = 1,
-            currentExp = 0,
-            nextLevelExp = 100
-        )
+        progressMap[playerId to skillId] ?: SkillExpLogic.defaultProgress(skillId)
 
     override fun addSkillExp(player: Player, skillId: SkillId, amount: Int): SkillProgress {
         val current = getSkillProgress(player.uniqueId, skillId)
-        val total = current.currentExp + amount.coerceAtLeast(0)
-        var level = current.level
-        var exp = total
-        var next = current.nextLevelExp
-        while (exp >= next) {
-            exp -= next
-            level += 1
-            next = level * 100
-        }
-        val updated = SkillProgress(skillId, level, exp, next)
+        val (updated, _) = SkillExpLogic.addExp(current, amount)
         progressMap[player.uniqueId to skillId] = updated
         return updated
     }

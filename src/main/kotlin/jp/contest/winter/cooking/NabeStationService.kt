@@ -439,16 +439,14 @@ class NabeStationService(
         } else {
             skillService.createYaminabe(1, dish.qualityTier)
         }
-        val expReward = dish.expReward
-
         val leftovers = player.inventory.addItem(rewardStack)
         leftovers.values.forEach { SessionDrops.drop(world, player.location, it, sessionId) }
 
         val dishName = recipe?.entry?.resultItem?.displayName ?: "温かい闇鍋"
         player.playSound(player.location, Sound.ENTITY_ITEM_PICKUP, 0.9f, 1.15f)
+        val expReward = skillService.awardCookingExp(player, dish.expReward)
         val expNote = if (expReward > 0) " (+${expReward} EXP)" else ""
         player.sendActionBar(mm.deserialize("<gold>完成！</gold> <white>$dishName</white> <gray>を受け取りました$expNote</gray>"))
-        if (expReward > 0) skillService.addSkillExp(player, SkillId.COOKING, expReward)
 
         view.syncIngredientDisplays(world, sessionId, state.ingredients)
         view.updateStatusIfDirty(state)

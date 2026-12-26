@@ -26,7 +26,7 @@ internal object RecipeConfig {
             }
 
             val amount = fields.readInt("result-amount", default = 1, allowed = 1..64)
-            val level = fields.readInt("required-level", default = 1, allowed = 1..Int.MAX_VALUE)
+            val level = fields.readInt("required-level", default = 1, allowed = 0..Int.MAX_VALUE)
             val exp = fields.readInt("exp-reward", default = 20, allowed = 0..Int.MAX_VALUE)
             if (amount == null || level == null || exp == null) {
                 warn("レシピ「$label」をスキップしました。完成数、必要レベル、経験値のいずれかが不正です。")

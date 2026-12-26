@@ -3,17 +3,20 @@
 # 定義にない組み合わせは「温かい闇鍋」として完成します。
 
 # 餅つき臼では設定された素材を1個消費します。空手開始も許可する場合は true にします。
+# true の場合は exp-reward を記載どおりに使用します。旧設定の XP は読み込み時に換算します。
+rebalanced-xp: true
+
 mochi-usu:
   ingredient: SNOW_VEGETABLE
   allow-empty-hand: false
-  exp-reward: 35
+  exp-reward: 18
 
 cooking-recipes:
   - id: roasted_sweet_potato
     result-item: ROASTED_SWEET_POTATO
     result-amount: 2
-    required-level: 1
-    exp-reward: 25
+    required-level: 0
+    exp-reward: 8
     description: "オフハンド所持で耐寒+5℃。食すと体温小回復"
     ingredients:
       SNOW_VEGETABLE: 1
@@ -22,7 +25,7 @@ cooking-recipes:
     result-item: AMAZAKE
     result-amount: 1
     required-level: 1
-    exp-reward: 30
+    exp-reward: 10
     description: "くしゃみ即時治癒・短時間移動速度UP・耐寒+6℃"
     ingredients:
       SNOW_VEGETABLE: 2
@@ -31,7 +34,7 @@ cooking-recipes:
     result-item: FRESH_MOCHI
     result-amount: 8
     required-level: 1
-    exp-reward: 35
+    exp-reward: 11
     description: "お餅ランチャーの弾薬（8個）"
     ingredients:
       SNOW_VEGETABLE: 1
@@ -41,7 +44,7 @@ cooking-recipes:
     result-item: ROASTED_MOCHI
     result-amount: 6
     required-level: 1
-    exp-reward: 45
+    exp-reward: 15
     description: "熱々の焼き餅弾（追加ダメージ・野盗の資材確定ドロップ・対雪鬼高火力）"
     ingredients:
       FRESH_MOCHI: 1
@@ -51,7 +54,7 @@ cooking-recipes:
     result-item: ZUNDA_MOCHI
     result-amount: 3
     required-level: 1
-    exp-reward: 45
+    exp-reward: 15
     description: "ずんだ餅弾（着弾地点に足止め＋持続ダメージのずんだエリアを展開）"
     ingredients:
       FRESH_MOCHI: 2
@@ -61,7 +64,7 @@ cooking-recipes:
     result-item: TONJIRU
     result-amount: 1
     required-level: 1
-    exp-reward: 45
+    exp-reward: 15
     description: "耐寒+10℃バフ。氷漬け仲間への右クリックで即時解凍"
     ingredients:
       SNOW_VEGETABLE: 2
@@ -71,7 +74,7 @@ cooking-recipes:
     result-item: ODEN
     result-amount: 1
     required-level: 2
-    exp-reward: 60
+    exp-reward: 20
     description: "HPと体温を大きく回復・耐寒+12℃・即時解凍"
     ingredients:
       SNOW_VEGETABLE: 3
@@ -81,7 +84,7 @@ cooking-recipes:
     result-item: SUPREME_NABE
     result-amount: 1
     required-level: 3
-    exp-reward: 90
+    exp-reward: 30
     description: "耐寒+18℃・体温全快・HP回復・即時解凍"
     ingredients:
       SNOW_VEGETABLE: 2
@@ -92,7 +95,7 @@ cooking-recipes:
     result-item: NANAKUSA_GAYU
     result-amount: 1
     required-level: 1
-    exp-reward: 30
+    exp-reward: 10
     description: "体温+20・耐寒+7℃・体力回復・短時間の再生能力"
     ingredients:
       RICE: 1
@@ -101,8 +104,8 @@ cooking-recipes:
   - id: grilled_fish
     result-item: GRILLED_FISH
     result-amount: 1
-    required-level: 1
-    exp-reward: 30
+    required-level: 0
+    exp-reward: 10
     description: "体温+20・耐寒+5℃・採掘速度上昇60秒"
     ingredients:
       RIVER_FISH: 1
@@ -112,7 +115,7 @@ cooking-recipes:
     result-item: KINOKO_JIRU
     result-amount: 1
     required-level: 1
-    exp-reward: 40
+    exp-reward: 13
     description: "体温+25・耐寒+9℃・暗視120秒・仲間の即時解凍"
     ingredients:
       WILD_MUSHROOM: 2
@@ -122,7 +125,7 @@ cooking-recipes:
     result-item: YAMA_ONIGIRI
     result-amount: 3
     required-level: 1
-    exp-reward: 45
+    exp-reward: 15
     description: "すばやく食べられ、体温+10・耐寒+4℃・体力小回復"
     ingredients:
       RICE: 2
@@ -132,7 +135,7 @@ cooking-recipes:
     result-item: OZONI
     result-amount: 1
     required-level: 2
-    exp-reward: 60
+    exp-reward: 20
     description: "体温+35・耐寒+11℃・衝撃吸収・仲間の即時解凍"
     ingredients:
       FRESH_MOCHI: 1
@@ -143,7 +146,7 @@ cooking-recipes:
     result-item: KUMA_KUSHI
     result-amount: 2
     required-level: 1
-    exp-reward: 45
+    exp-reward: 15
     description: "体温+15・耐寒+5℃・攻撃力上昇30秒"
     ingredients:
       BEAR_MEAT: 1
@@ -153,7 +156,7 @@ cooking-recipes:
     result-item: ISHIKARI_NABE
     result-amount: 1
     required-level: 2
-    exp-reward: 65
+    exp-reward: 21
     description: "体温+45・耐寒+14℃・体力回復・くしゃみ解除・仲間の即時解凍"
     ingredients:
       RIVER_FISH: 2
@@ -164,7 +167,7 @@ cooking-recipes:
     result-item: KUMA_NABE
     result-amount: 1
     required-level: 2
-    exp-reward: 70
+    exp-reward: 23
     description: "体温+50・耐寒+15℃・体力回復・攻撃力上昇90秒・くしゃみ解除・仲間の即時解凍"
     ingredients:
       BEAR_MEAT: 2
@@ -175,7 +178,7 @@ cooking-recipes:
     result-item: YOSENABE
     result-amount: 1
     required-level: 3
-    exp-reward: 85
+    exp-reward: 28
     description: "自分と8ブロック以内の行動可能な仲間に体温+60・耐寒+16℃。仲間の即時解凍にも使える"
     ingredients:
       RIVER_FISH: 1
@@ -188,7 +191,7 @@ tech-recipes:
     result-item: HAND_WARMER
     result-amount: 2
     required-level: 1
-    exp-reward: 25
+    exp-reward: 12
     description: "右クリックで60秒間、耐寒 +12℃"
     ingredients:
       YUNOHANA: 1
@@ -199,7 +202,7 @@ tech-recipes:
     result-item: REPAIR_KIT
     result-amount: 1
     required-level: 1
-    exp-reward: 25
+    exp-reward: 12
     description: "修復資材置き場に納品すると +5 ポイント"
     ingredients:
       FIREWOOD: 1
@@ -209,7 +212,7 @@ tech-recipes:
     result-item: WINTER_COAT_T1
     result-amount: 1
     required-level: 1
-    exp-reward: 45
+    exp-reward: 19
     description: "はんてん/マフラー相当（装備で耐寒+8℃）"
     ingredients:
       FIREWOOD: 2
@@ -219,7 +222,7 @@ tech-recipes:
     result-item: MOCHI_LAUNCHER
     result-amount: 1
     required-level: 2
-    exp-reward: 70
+    exp-reward: 27
     description: "つきたて餅を射出する対雪鬼・野盗兵器"
     ingredients:
       FIREWOOD: 2
@@ -229,7 +232,7 @@ tech-recipes:
     result-item: ROASTED_BEANS
     result-amount: 36
     required-level: 1
-    exp-reward: 25
+    exp-reward: 12
     description: "豆まきマシンガン用の福豆（36個・雪鬼/子分に1.5倍ダメージ）"
     ingredients:
       SNOW_VEGETABLE: 1
@@ -238,7 +241,7 @@ tech-recipes:
     result-item: BEAN_MACHINE_GUN
     result-amount: 1
     required-level: 2
-    exp-reward: 85
+    exp-reward: 30
     description: "福豆を秒間10発で高速連射する節分兵器（鬼特効1.5倍）"
     ingredients:
       FIREWOOD: 4
@@ -249,7 +252,7 @@ tech-recipes:
     result-item: WINTER_COAT_T2
     result-amount: 1
     required-level: 3
-    exp-reward: 95
+    exp-reward: 30
     description: "厚手ダウン相当（装備で耐寒+16℃）"
     ingredients:
       FIREWOOD: 2
@@ -260,7 +263,7 @@ tech-recipes:
     result-item: KOTATSU_TRAP
     result-amount: 1
     required-level: 2
-    exp-reward: 65
+    exp-reward: 25
     description: "橋や門前に設置し、野盗・子分を誘引して寝落ちさせる罠（周囲に微弱な暖気）"
     ingredients:
       FIREWOOD: 3
@@ -271,7 +274,7 @@ tech-recipes:
     result-item: KARAKURI_SNOWMAN_KIT
     result-amount: 1
     required-level: 1
-    exp-reward: 55
+    exp-reward: 22
     description: "橋や門前に設置する固定お餅砲台（同時上限2体・足止め専用）"
     ingredients:
       FIREWOOD: 2
@@ -282,7 +285,7 @@ tech-recipes:
     result-item: RESCUE_DOG_WHISTLE
     result-amount: 1
     required-level: 1
-    exp-reward: 55
+    exp-reward: 22
     description: "氷漬け救助・資材回収・索敵吠えを行う救助犬を召喚（同時上限1体）"
     ingredients:
       FIREWOOD: 2
@@ -293,7 +296,7 @@ tech-recipes:
     result-item: SNOW_VEHICLE
     result-amount: 1
     required-level: 2
-    exp-reward: 75
+    exp-reward: 29
     description: "橋・市街地を高速探索できる雪上軽トラ（車内防寒+9℃・荷台倉庫・除雪バンパー / 同時上限2台）"
     ingredients:
       FIREWOOD: 3

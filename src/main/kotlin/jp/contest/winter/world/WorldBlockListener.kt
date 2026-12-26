@@ -2,7 +2,9 @@ package jp.contest.winter.world
 
 import com.destroystokyo.paper.event.block.BlockDestroyEvent
 import jp.contest.winter.api.AnchorPoint
+import jp.contest.winter.api.BlockPos
 import jp.contest.winter.api.ItemId
+import jp.contest.winter.api.SkillId
 import jp.contest.winter.api.ZoneId
 import net.kyori.adventure.text.Component
 import jp.contest.winter.setup.MapConfigManager
@@ -19,6 +21,7 @@ import org.bukkit.entity.Player
 import org.bukkit.event.Cancellable
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority.HIGHEST
+import org.bukkit.event.EventPriority.MONITOR
 import org.bukkit.event.Listener
 import org.bukkit.event.block.*
 import org.bukkit.event.entity.EntityChangeBlockEvent
@@ -32,6 +35,7 @@ import org.bukkit.block.data.type.Door
 import org.bukkit.block.data.type.Bed
 import org.bukkit.block.data.type.Piston
 import org.bukkit.event.world.StructureGrowEvent
+import java.util.UUID
 import kotlin.random.Random
 
 internal class WorldBlockListener(
@@ -45,6 +49,10 @@ internal class WorldBlockListener(
     private val sessionId: () -> String
 ) : Listener {
     private val placed get() = rollback.playerPlacedBlocks
+    private val defensePlacementXp = DefensePlacementXp()
+
+    fun resetDefensePlacementXp() = defensePlacementXp.clear()
+
     private fun Player.restricted() = gameMode == GameMode.SURVIVAL || gameMode == GameMode.ADVENTURE
 
     private fun locked(block: Block): Boolean {
@@ -140,6 +148,11 @@ internal class WorldBlockListener(
                     block.world.playSound(center, Sound.BLOCK_STONE_HIT, 1.0f, 1.0f)
                     block.world.spawnParticle(Particle.BLOCK, center, 14, 0.35, 0.35, 0.35, 0.04, original)
                 }
+            },
+            awardTechXp = { xp ->
+                if (canCollectIngredients(event.player) && (rule.pickaxeRequired || zone == ZoneId.MOUNTAIN)) {
+                    skills.addSkillExp(event.player, SkillId.TECH, xp)
+                }
             }
         )
         if (harvested && WorldBlockRules.dropsMountainMushroom(zone, material, Random.nextDouble()) &&
@@ -196,6 +209,21 @@ internal class WorldBlockListener(
             // 既存の雪層やハーフブロックへの追加で元のブロックを破壊可能にしない。
             if (before.type != before.block.type) placed.add(WorldBlock(before.block))
         }
+    }
+
+    @EventHandler(priority = MONITOR, ignoreCancelled = true)
+    fun awardDefensePlacement(event: BlockPlaceEvent) {
+        val block = event.block
+        val player = event.player
+        if (!event.canBuild() || !rollback.tracks(block) || !player.restricted() ||
+            !canCollectIngredients(player) || event.blockReplacedState.type == block.type ||
+            BaseStructureCategory.classify(block.type) != BaseStructureCategory.BARRICADE
+        ) return
+        val local = config.base(block.location) ?: return
+        val town = config.currentConfig.mapAnchors.zones[ZoneId.BASE_TOWN] ?: return
+        if (!town.contains(local)) return
+        val xp = defensePlacementXp.claim(player.uniqueId, BlockPos.from(local), System.nanoTime())
+        if (xp > 0) skills.addSkillExp(player, SkillId.TECH, xp)
     }
 
     @EventHandler(priority = HIGHEST, ignoreCancelled = true)
@@ -313,5 +341,24 @@ internal class WorldBlockListener(
             changed(block)
             if (moving[index]) placed.add(WorldBlock(block))
         }
+    }
+}
+
+internal class DefensePlacementXp {
+    private val creditedPositions = mutableSetOf<BlockPos>()
+    private val lastAward = mutableMapOf<UUID, Long>()
+
+    fun claim(playerId: UUID, pos: BlockPos, now: Long): Int {
+        val last = lastAward[playerId]
+        if (last != null && now - last < 5_000_000_000L) return 0
+        // 節をまたいでも、同じ拠点座標への置き直しで経験値を繰り返し得られないようにする。
+        if (!creditedPositions.add(pos)) return 0
+        lastAward[playerId] = now
+        return 3
+    }
+
+    fun clear() {
+        creditedPositions.clear()
+        lastAward.clear()
     }
 }

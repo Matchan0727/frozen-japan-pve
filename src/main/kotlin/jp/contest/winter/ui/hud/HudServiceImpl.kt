@@ -17,6 +17,7 @@ import jp.contest.winter.api.HudToast
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.SeasonStage
 import jp.contest.winter.api.SessionService
+import jp.contest.winter.api.SkillId
 import jp.contest.winter.api.SkillService
 import jp.contest.winter.api.TemperatureService
 import jp.contest.winter.api.ToastPriority
@@ -84,7 +85,7 @@ class HudServiceImpl(
         var lastToastId: Long = -1L,
         var lastActionBarKey: String = "",
         var lastActionBarSentTick: Long = -999L,
-        var lastSidebarKeys: List<String> = emptyList(),
+        var lastSidebarRows: List<SidebarRow> = emptyList(),
         var bossBar: BossBar? = null,
         var lastBoss: BossHud? = null
     )
@@ -285,7 +286,11 @@ class HudServiceImpl(
                 78, "safe", "×12", ammo = if (secondHalf) MochiAmmoType.ROASTED else MochiAmmoType.FRESH
             ))
             state.lastActionBarSentTick = tickCounter
-            sidebar(state, listOf("24/50", "0", "1/2", "1/1", "2/4人", "大囲炉裏を守ろう"), false)
+            sidebar(state, sidebarRows(
+                ZoneDisplayMeta.BASE_TOWN, 24, 0, 1, 1, "2/4人", false, "大囲炉裏を守ろう",
+                skillService.getSkillProgress(player.uniqueId, SkillId.COOKING),
+                skillService.getSkillProgress(player.uniqueId, SkillId.TECH)
+            ))
             return
         }
         val session = sessionProvider()
@@ -314,7 +319,7 @@ class HudServiceImpl(
         renderBossBar(player, state, session)
         renderToastBar(player, state)
         renderActionBar(player, state, temperature)
-        renderSidebar(state, session, baseDefense)
+        renderSidebar(player, state, session, baseDefense)
     }
 
     /** 雪鬼がいる間、参加者にだけ2段目のボスバーを出す。内容が変わったときだけ送る。 */
@@ -493,7 +498,19 @@ class HudServiceImpl(
 
     internal var waveStatus: () -> String? = { null }
 
+    internal fun updatePlayerSkills(player: Player) {
+        val state = playerStates[player.uniqueId] ?: return
+        val previous = state.lastSidebarRows
+        if (previous.isEmpty()) return
+        val skills = skillSidebarRows(
+            skillService.getSkillProgress(player.uniqueId, SkillId.COOKING),
+            skillService.getSkillProgress(player.uniqueId, SkillId.TECH)
+        )
+        sidebar(state, previous.dropLast(skills.size) + skills)
+    }
+
     private fun renderSidebar(
+        player: Player,
         state: PlayerHudState,
         session: SessionService,
         baseDefense: BaseDefenseService
@@ -505,60 +522,29 @@ class HudServiceImpl(
         val stage = session.currentStage
 
         val (snow, dog) = allyCountProvider()
-        sidebar(state, listOf("$pool/${HudLayout.REPAIR_POOL_DISPLAY_CAP}", broken.toString(), "$snow/2", "$dog/1",
-            "${sleep.sleepingCount}/${sleep.requiredCount}人", waveStatus() ?: stageObjectiveText(stage)), sleepNotice)
+        sidebar(state, sidebarRows(
+            state.tracker.current, pool, broken, snow, dog, "${sleep.sleepingCount}/${sleep.requiredCount}人",
+            sleepNotice, waveStatus() ?: stageObjectiveText(stage),
+            skillService.getSkillProgress(player.uniqueId, SkillId.COOKING),
+            skillService.getSkillProgress(player.uniqueId, SkillId.TECH)
+        ))
     }
 
-    private fun sidebar(state: PlayerHudState, lines: List<String>, notice: Boolean) {
-        val zone = (if (state.previewUntil > tickCounter) ZoneDisplayMeta.BASE_TOWN else state.tracker.current)
-        val keys = lines + notice.toString() + zone.name
-        if (state.lastSidebarKeys == keys) return
-        val previous = state.lastSidebarKeys
-        state.lastSidebarKeys = keys
-        val parts = listOf("repair", "damage", "snow", "dog", "sleep", "goal")
-        if (previous.isEmpty()) state.objective.getScore("padding").apply {
-            score = parts.size * 2 + 3
-            customName(HudStrip("side_pad").build())
-            numberFormat(NumberFormat.blank())
-        }
-        if (zone.name != previous.lastOrNull()) state.objective.getScore("zone").apply {
-            score = parts.size * 2 + 2
-            val strip = HudStrip("side_zone_${zone.name.lowercase()}")
-            customName(strip.build())
-            numberFormat(NumberFormat.blank())
-        }
-        if (previous.isEmpty()) state.objective.getScore("zone_gap").apply {
-            score = parts.size * 2 + 1
-            customName(HudStrip("side_gap").build())
-            numberFormat(NumberFormat.blank())
-        }
-        lines.forEachIndexed { i, value ->
-            val noticeChanged = parts[i] == "sleep" && previous.getOrNull(lines.size) != notice.toString()
-            if (value == previous.getOrNull(i) && !noticeChanged) return@forEachIndexed
-            val score = state.objective.getScore("line_$i")
-            score.score = (lines.size - i) * 2
-            // スコアボードの行高は固定。項目間だけに余白と罫線を挿入する。
-            if (i != parts.lastIndex && (previous.isEmpty() || i == 0)) {
-                val gap = state.objective.getScore("gap_$i")
-                gap.score = score.score - 1
-                val strip = HudStrip(if (i == 0) "side_pad" else "side_gap")
-                if (i == 0) {
-                    val pool = value.substringBefore('/').toInt()
-                    strip.part(18, "repair_${(20.0 * pool / HudLayout.REPAIR_POOL_DISPLAY_CAP).roundToInt().coerceIn(0, 20)}")
+    private fun sidebar(state: PlayerHudState, rows: List<SidebarRow>) {
+        val previous = state.lastSidebarRows
+        if (previous == rows) return
+        rows.forEachIndexed { index, row ->
+            val old = previous.getOrNull(index)
+            if (old == row) return@forEachIndexed
+            state.objective.getScore(row.key).apply {
+                if (old == null) {
+                    score = rows.size - index
+                    numberFormat(NumberFormat.blank())
                 }
-                gap.customName(strip.build())
-                gap.numberFormat(NumberFormat.blank())
+                customName(row.render())
             }
-            val x = 148 - HudLayout.estimateTextWidthPx(value)
-            score.customName(HudStrip("side_${parts[i]}").text(x, value,
-                when (parts[i]) {
-                    "damage" -> if (value == "0") 0x207455 else 0xc73822
-                    "sleep" -> if (notice) 0xb93e20 else 0x4a3423
-                    "goal" -> 0x924313
-                    else -> 0x4a3423
-                }).build())
-            score.numberFormat(NumberFormat.blank())
         }
+        state.lastSidebarRows = rows
     }
 
     private fun playToastSound(player: Player, active: ToastQueue.ActiveToast) {

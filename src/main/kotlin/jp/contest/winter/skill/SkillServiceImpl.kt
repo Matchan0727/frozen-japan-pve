@@ -1,13 +1,13 @@
 package jp.contest.winter.skill
 
 import jp.contest.winter.core.SessionDrops
-import jp.contest.winter.api.HudService
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.RecipeEntry
 import jp.contest.winter.api.SkillId
 import jp.contest.winter.api.SkillProgress
 import jp.contest.winter.api.SkillService
-import jp.contest.winter.api.ToastPriority
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Material
 import org.bukkit.Sound
@@ -33,16 +33,13 @@ data class CraftOutcome(
 internal data class MochiUsuRecipe(
     val ingredient: ItemId = ItemId.SNOW_VEGETABLE,
     val allowEmptyHand: Boolean = false,
-    val expReward: Int = 35
+    val expReward: Int = 18
 )
 
 /**
  * 料理/技術スキル・DataComponentアイテム生成/識別・レシピ管理・技術クラフトサービス。
  */
-class SkillServiceImpl(
-    private val plugin: JavaPlugin,
-    private val hudServiceProvider: () -> HudService
-) : SkillService {
+class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
 
     companion object {
         const val RECIPES_RESOURCE_PATH = "config/recipes.yml"
@@ -50,6 +47,8 @@ class SkillServiceImpl(
 
     private val mm = MiniMessage.miniMessage()
     private val progressMap = mutableMapOf<Pair<UUID, SkillId>, SkillProgress>()
+    private val lastXpSound = mutableMapOf<UUID, Long>()
+    internal var onProgressChanged: (Player) -> Unit = {}
     private val extendedRecipes = mutableListOf<ExtendedRecipeEntry>()
     internal var canCookDirectly: (Player) -> Boolean = { false }
     internal var currentItemSessionId: () -> String? = { null }
@@ -73,12 +72,15 @@ class SkillServiceImpl(
             ?: bundledYaml?.getConfigurationSection("mochi-usu")
         val defaults = MochiUsuRecipe()
         val ingredientId = usu?.getString("ingredient")
+        val mochiXp = (usu?.getInt("exp-reward", defaults.expReward) ?: defaults.expReward).coerceAtLeast(0)
         mochiUsuRecipe = MochiUsuRecipe(
             ingredient = ItemId.entries.firstOrNull { it.name.equals(ingredientId, ignoreCase = true) }
                 ?: ItemId.fromKey(ingredientId)
                 ?: defaults.ingredient,
             allowEmptyHand = usu?.getBoolean("allow-empty-hand", defaults.allowEmptyHand) ?: defaults.allowEmptyHand,
-            expReward = (usu?.getInt("exp-reward", defaults.expReward) ?: defaults.expReward).coerceAtLeast(0)
+            expReward = if (yaml.isConfigurationSection("mochi-usu") && !yaml.getBoolean("rebalanced-xp") &&
+                usu?.contains("exp-reward") == true
+            ) ((mochiXp.toLong() + 1) / 2).toInt() else mochiXp
         )
         val bundled = bundledYaml?.let(::readRecipes).orEmpty()
         bundledCooking = bundled.map { it.entry }.filter { it.requiredSkill == SkillId.COOKING }.associateBy { it.id }
@@ -105,32 +107,36 @@ class SkillServiceImpl(
         progressMap[playerId to skillId] = updated
     }
 
+    internal fun awardCookingExp(player: Player, amount: Int): Int {
+        val previous = getSkillProgress(player.uniqueId, SkillId.COOKING)
+        val updated = addSkillExp(player, SkillId.COOKING, amount)
+        return SkillExpLogic.gainedExp(previous, updated)
+    }
+
     override fun addSkillExp(player: Player, skillId: SkillId, amount: Int): SkillProgress {
         val current = getSkillProgress(player.uniqueId, skillId)
         val (updated, gainedLevels) = SkillExpLogic.addExp(current, amount)
+        if (updated == current) return current
         progressMap[player.uniqueId to skillId] = updated
+        onProgressChanged(player)
 
         if (gainedLevels > 0) {
             player.playSound(player.location, Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.15f)
-            val unlocked = extendedRecipes
-                .filter {
-                    it.entry.requiredSkill == skillId &&
-                        it.entry.requiredLevel in (current.level + 1)..updated.level
-                }
-                .map { it.entry.resultItem.displayName }
-
-            val unlockNote = if (unlocked.isNotEmpty()) "（解放: ${unlocked.joinToString("・")}）" else ""
-            hudServiceProvider().pushToast(
-                mm.deserialize("<gold><bold>${skillId.displayName} Lv.${updated.level}！</bold></gold> <yellow>${unlockNote}</yellow>"),
-                ToastPriority.EVENT,
-                70L
-            )
-            player.sendMessage(
-                mm.deserialize(
-                    "<gold><bold>[スキルUP]</bold></gold> <yellow>${skillId.displayName}</yellow> が " +
-                        "<white>Lv.${updated.level}</white> に上がりました！<gray>$unlockNote</gray>"
-                )
-            )
+            val unlocked = RecipeMatcher.newlyUnlocked(extendedRecipes, skillId, current.level, updated.level)
+            for (level in (current.level + 1)..updated.level) {
+                val title = Component.text("${skillId.displayName} Lv.$level に到達！", NamedTextColor.GOLD)
+                val names = unlocked[level]
+                player.sendMessage(if (names.isNullOrEmpty()) title else title.append(
+                    Component.text(" 解放：${names.joinToString("、")}", NamedTextColor.YELLOW)
+                ))
+            }
+        } else {
+            val now = System.nanoTime()
+            val last = lastXpSound[player.uniqueId]
+            if (last == null || now - last >= 2_000_000_000L) {
+                player.playSound(player.location, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.18f, 1.25f)
+                lastXpSound[player.uniqueId] = now
+            }
         }
         return updated
     }
@@ -359,12 +365,27 @@ class SkillServiceImpl(
 
     override fun resetAllSkills() {
         progressMap.clear()
+        lastXpSound.clear()
     }
 
     private fun readRecipes(yaml: YamlConfiguration): List<ExtendedRecipeEntry> {
         val warn: (String) -> Unit = { plugin.logger.warning("[SkillService] $it") }
-        return RecipeConfig.read(yaml.get("cooking-recipes"), SkillId.COOKING, warn) +
+        val recipes = RecipeConfig.read(yaml.get("cooking-recipes"), SkillId.COOKING, warn) +
             RecipeConfig.read(yaml.get("tech-recipes"), SkillId.TECH, warn)
+        return if (yaml.getBoolean("rebalanced-xp")) recipes else recipes.map(::rebalanceLegacyRecipeXp)
+    }
+
+    private fun rebalanceLegacyRecipeXp(recipe: ExtendedRecipeEntry): ExtendedRecipeEntry {
+        val xp = recipe.expReward
+        val entry = recipe.entry
+        val balanced = if (xp == 0) 0 else when (entry.requiredSkill) {
+            SkillId.COOKING -> (xp / 3).coerceIn(8, 30)
+            SkillId.TECH -> (xp / 3 + 4).coerceIn(12, 30)
+        }
+        val starter = entry.requiredSkill == SkillId.COOKING && entry.requiredLevel == 1 &&
+            (entry.id.equals("roasted_sweet_potato", ignoreCase = true) ||
+                entry.id.equals("grilled_fish", ignoreCase = true))
+        return recipe.copy(entry = if (starter) entry.copy(requiredLevel = 0) else entry, expReward = balanced)
     }
 
     private fun loadBundledRecipesYaml(): YamlConfiguration? {
@@ -395,20 +416,20 @@ class SkillServiceImpl(
         target.addAll(
             listOf(
                 ExtendedRecipeEntry(
-                    RecipeEntry("roasted_sweet_potato", ItemId.ROASTED_SWEET_POTATO, 2, SkillId.COOKING, 1, mapOf(ItemId.SNOW_VEGETABLE to 1), "防寒+5℃・体温小回復"),
-                    25
+                    RecipeEntry("roasted_sweet_potato", ItemId.ROASTED_SWEET_POTATO, 2, SkillId.COOKING, 0, mapOf(ItemId.SNOW_VEGETABLE to 1), "防寒+5℃・体温小回復"),
+                    8
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry("tonjiru", ItemId.TONJIRU, 1, SkillId.COOKING, 1, mapOf(ItemId.SNOW_VEGETABLE to 2, ItemId.FIREWOOD to 1), "中級耐寒バフ・即時解凍"),
-                    45
+                    15
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry("winter_coat_t1", ItemId.WINTER_COAT_T1, 1, SkillId.TECH, 1, mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 2), "耐寒+8℃"),
-                    45
+                    19
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry("mochi_launcher", ItemId.MOCHI_LAUNCHER, 1, SkillId.TECH, 2, mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 4), "お餅ランチャー"),
-                    70
+                    27
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry(
@@ -420,7 +441,7 @@ class SkillServiceImpl(
                         mapOf(ItemId.FIREWOOD to 3, ItemId.SCRAP to 2, ItemId.WINTER_COAT_T1 to 1),
                         "橋や門前に設置し、野盗・子分を誘引して寝落ちさせる罠（周囲に微弱な暖気）"
                     ),
-                    65
+                    25
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry(
@@ -432,7 +453,7 @@ class SkillServiceImpl(
                         mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 3, ItemId.FRESH_MOCHI to 2),
                         "橋や門前に設置する固定お餅砲台（同時上限2体・足止め専用）"
                     ),
-                    55
+                    22
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry(
@@ -444,7 +465,7 @@ class SkillServiceImpl(
                         mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 2, ItemId.SNOW_VEGETABLE to 2),
                         "氷漬け救助・資材回収・索敵吠えを行う救助犬を召喚（同時上限1体）"
                     ),
-                    55
+                    22
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry(
@@ -456,7 +477,7 @@ class SkillServiceImpl(
                         mapOf(ItemId.FIREWOOD to 3, ItemId.SCRAP to 5),
                         "橋・市街地を高速探索できる雪上軽トラ（車内防寒+9℃・荷台倉庫・除雪バンパー / 同時上限2台）"
                     ),
-                    75
+                    29
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry(
@@ -468,7 +489,7 @@ class SkillServiceImpl(
                         mapOf(ItemId.SNOW_VEGETABLE to 1),
                         "豆まきマシンガン用の福豆（36個・雪鬼/子分に1.5倍ダメージ）"
                     ),
-                    25
+                    12
                 ),
                 ExtendedRecipeEntry(
                     RecipeEntry(
@@ -480,7 +501,7 @@ class SkillServiceImpl(
                         mapOf(ItemId.FIREWOOD to 4, ItemId.SCRAP to 6, ItemId.SNOW_VEGETABLE to 2),
                         "福豆を秒間10発で高速連射する節分兵器（鬼特効1.5倍）"
                     ),
-                    85
+                    30
                 )
             )
         )
