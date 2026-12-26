@@ -1,5 +1,6 @@
 package jp.contest.winter.combat
 
+import io.papermc.paper.entity.TeleportFlag
 import com.destroystokyo.paper.entity.Pathfinder
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.EnemyType
@@ -203,7 +204,7 @@ internal class EnemyNavigation(private val type: EnemyType) {
                 if ((1..samples).any { insideTown(origin.clone().add(displacement.clone().multiply(it.toDouble() / samples))) }) continue
                 land.yaw = origin.yaw
                 land.pitch = origin.pitch
-                if (mob.teleport(land)) {
+                if (mob.teleport(land, TeleportFlag.EntityState.RETAIN_PASSENGERS)) {
                     stop(mob)
                     return true
                 }

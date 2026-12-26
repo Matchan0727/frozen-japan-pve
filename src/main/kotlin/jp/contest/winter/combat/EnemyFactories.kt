@@ -6,7 +6,6 @@ import jp.contest.winter.api.EnemyFactory
 import jp.contest.winter.api.EnemyType
 import jp.contest.winter.api.PdcKeys
 import jp.contest.winter.display.bettermodel.EnemyModelDefinition
-import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Color
 import org.bukkit.Location
 import org.bukkit.Material
@@ -19,35 +18,6 @@ import org.bukkit.entity.Vindicator
 import org.bukkit.entity.Zombie
 import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataType
-import kotlin.math.ceil
-
-/**
- * 敵の頭上ネームプレート（名前＋HP）フォーマットヘルパー。
- * 既存 BossBar #1 / #2 と競合しないよう、バニラ BossBar は増やさずカスタム名で描画する。
- */
-object EnemyNameplates {
-    private val mm = MiniMessage.miniMessage()
-
-    fun formatMiniMessage(type: EnemyType, hp: Double, maxHp: Double): String {
-        val maxInt = ceil(maxHp).toInt().coerceAtLeast(1)
-        val hpInt = ceil(hp).toInt().coerceIn(0, maxInt)
-        return when (type) {
-            EnemyType.BANDIT -> "<!italic><gold>吹雪の野盗</gold> <red>♥ $hpInt/$maxInt</red>"
-            EnemyType.ONI_MINION -> "<!italic><aqua>雪鬼の子分</aqua> <red>♥ $hpInt/$maxInt</red>"
-            EnemyType.SNOW_ONI -> "<!italic><aqua><bold>【雪鬼】</bold></aqua> <red>♥ $hpInt/$maxInt</red>"
-        }
-    }
-
-    fun applyIfChanged(entity: LivingEntity, type: EnemyType, lastPlate: String?): String {
-        val maxHp = entity.getAttribute(Attribute.MAX_HEALTH)?.value ?: CombatLogic.computeBaseEnemyHp(type)
-        val nextPlate = formatMiniMessage(type, entity.health, maxHp)
-        if (nextPlate != lastPlate) {
-            entity.customName(mm.deserialize(nextPlate))
-            entity.isCustomNameVisible = true
-        }
-        return nextPlate
-    }
-}
 
 private fun dyedArmor(material: Material, rgb: Int): ItemStack =
     ItemStack.of(material).apply {
@@ -138,7 +108,6 @@ class BanditEnemyFactory(
                 applyVanillaFallbackEquipment(mob, EnemyType.BANDIT)
             }
 
-            EnemyNameplates.applyIfChanged(mob, EnemyType.BANDIT, null)
         }
     }
 }
@@ -230,7 +199,6 @@ class SnowOniEnemyFactory(
         val maxHp = (CombatBalance.SNOW_ONI_BASE_HP * difficultyScale).coerceAtLeast(1.0)
         return world.spawn(location, Zombie::class.java) { mob ->
             configureSnowOniEntity(mob, sessionId, maxHp, preSpawnModelProvider(), tuningProvider())
-            EnemyNameplates.applyIfChanged(mob, EnemyType.SNOW_ONI, null)
         }
     }
 }
@@ -248,7 +216,6 @@ class OniMinionEnemyFactory(
         val maxHp = (CombatBalance.ONI_MINION_BASE_HP * difficultyScale).coerceAtLeast(1.0)
         return world.spawn(location, Stray::class.java) { mob ->
             configureOniMinionEntity(mob, sessionId, maxHp, preSpawnModelProvider(), tuningProvider())
-            EnemyNameplates.applyIfChanged(mob, EnemyType.ONI_MINION, null)
         }
     }
 }

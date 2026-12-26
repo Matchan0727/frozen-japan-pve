@@ -1,5 +1,7 @@
 package jp.contest.winter.ui.hud
 
+import jp.contest.winter.api.BossHud
+import jp.contest.winter.api.HealthText
 import jp.contest.winter.world.zoneAt
 import io.papermc.paper.scoreboard.numbers.NumberFormat
 import jp.contest.winter.api.BaseDefenseService
@@ -57,7 +59,8 @@ class HudServiceImpl(
     private val weaponRegistry: WeaponRegistry,
     private val skillService: SkillService,
     private val allyCountProvider: () -> Pair<Int, Int> = { 0 to 0 },
-    private val downedSnapshotProvider: (UUID) -> jp.contest.winter.temp.DownedHudSnapshot? = { null }
+    private val downedSnapshotProvider: (UUID) -> jp.contest.winter.temp.DownedHudSnapshot? = { null },
+    private val bossProvider: () -> BossHud? = { null }
 ) : HudService, Listener {
 
     private val config: GameConfig get() = configProvider()
@@ -78,7 +81,9 @@ class HudServiceImpl(
         var lastToastId: Long = -1L,
         var lastActionBarKey: String = "",
         var lastActionBarSentTick: Long = -999L,
-        var lastSidebarKeys: List<String> = emptyList()
+        var lastSidebarKeys: List<String> = emptyList(),
+        var bossBar: BossBar? = null,
+        var lastBoss: BossHud? = null
     )
 
     private val plainSerializer = PlainTextComponentSerializer.plainText()
@@ -169,6 +174,7 @@ class HudServiceImpl(
     override fun detachPlayer(player: Player) {
         val state = playerStates.remove(player.uniqueId) ?: return
         player.hideBossBar(state.topBar)
+        state.bossBar?.let(player::hideBossBar)
         player.hideBossBar(state.toastBar)
         player.scoreboard = state.previousBoard ?: Bukkit.getScoreboardManager().mainScoreboard
     }
@@ -242,6 +248,7 @@ class HudServiceImpl(
         for ((uuid, state) in playerStates) {
             val player = Bukkit.getPlayer(uuid) ?: continue
             player.hideBossBar(state.topBar)
+            state.bossBar?.let(player::hideBossBar)
             player.hideBossBar(state.toastBar)
             player.scoreboard = state.previousBoard ?: mainScoreboard
         }
@@ -293,9 +300,45 @@ class HudServiceImpl(
             player.playSound(player.location, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.3f, 1.2f)
         }
         renderTopBar(player, state, session, baseDefense, temperature)
+        renderBossBar(player, state, session)
         renderToastBar(player, state)
         renderActionBar(player, state, temperature)
         renderSidebar(state, session, baseDefense)
+    }
+
+    /** 雪鬼がいる間、参加者にだけ2段目のボスバーを出す。内容が変わったときだけ送る。 */
+    private fun renderBossBar(player: Player, state: PlayerHudState, session: SessionService) {
+        val boss = if (session.phase == GamePhase.ACTIVE && player.gameMode != org.bukkit.GameMode.SPECTATOR &&
+            player.uniqueId in session.getParticipants()
+        ) {
+            bossProvider()
+        } else {
+            null
+        }
+        val shown = state.bossBar
+        if (boss == null) {
+            if (shown != null) {
+                player.hideBossBar(shown)
+                state.bossBar = null
+                state.lastBoss = null
+            }
+            return
+        }
+        if (boss == state.lastBoss && shown != null) return
+        state.lastBoss = boss
+        val ratio = HealthText.ratio(boss.health, boss.maxHealth)
+        if (shown != null) {
+            shown.name(BossPlate.name(boss))
+            shown.progress(ratio)
+            shown.color(BossPlate.color(ratio))
+            return
+        }
+        val bar = BossBar.bossBar(BossPlate.name(boss), ratio, BossPlate.color(ratio), BossBar.Overlay.PROGRESS)
+        state.bossBar = bar
+        // クライアントは追加順に並べるので、通知が出ていれば一度外して下の段に回す
+        if (state.lastToastVisible) player.hideBossBar(state.toastBar)
+        player.showBossBar(bar)
+        if (state.lastToastVisible) player.showBossBar(state.toastBar)
     }
 
     private fun renderTopBar(

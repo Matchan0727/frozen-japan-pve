@@ -1,0 +1,31 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "winter:ui/boss/plate_0.png",
+      "height": 11,
+      "ascent": 8,
+      "chars": [
+        "\ue900"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/boss/plate_1.png",
+      "height": 11,
+      "ascent": 8,
+      "chars": [
+        "\ue901"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/boss/plate_2.png",
+      "height": 11,
+      "ascent": 8,
+      "chars": [
+        "\ue902"
+      ]
+    }
+  ]
+}

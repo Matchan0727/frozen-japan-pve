@@ -1,5 +1,6 @@
 package jp.contest.winter.combat
 
+import io.papermc.paper.entity.TeleportFlag
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.EnemyType
 import jp.contest.winter.api.HudService
@@ -232,7 +233,7 @@ class KotatsuTrapService(
                     mob.teleport(seatLoc.apply {
                         yaw = computeYawToward(this, trapLoc)
                         pitch = 12f
-                    })
+                    }, TeleportFlag.EntityState.RETAIN_PASSENGERS)
                 } else {
                     mob.setRotation(computeYawToward(mob.location, trapLoc), 12f)
                 }
@@ -299,7 +300,7 @@ class KotatsuTrapService(
             val seatLoc = Location(world, trapLoc.x + ox, trapLoc.y, trapLoc.z + oz)
             seatLoc.yaw = computeYawToward(seatLoc, trapLoc)
             seatLoc.pitch = 12f
-            mob.teleport(seatLoc)
+            mob.teleport(seatLoc, TeleportFlag.EntityState.RETAIN_PASSENGERS)
             mob.target = null
             mob.pathfinder.stopPathfinding()
             mob.velocity = Vector(0.0, 0.0, 0.0)

@@ -1,5 +1,6 @@
 package jp.contest.winter
 
+import jp.contest.winter.api.BossHud
 import org.bukkit.configuration.file.YamlConfiguration
 import jp.contest.winter.combat.TwoHandedStanceService
 import jp.contest.winter.combat.WeaponDebug
@@ -180,6 +181,7 @@ class WinterPlugin : JavaPlugin() {
         skillImpl = skillService
         val weaponRegistry = DefaultWeaponRegistry(skillService)
         lateinit var baseDefenseRef: BaseDefenseServiceImpl
+        var bossHud: () -> BossHud? = { null }
         val hudService = HudServiceImpl(
             plugin = this,
             configProvider = configProvider,
@@ -189,7 +191,8 @@ class WinterPlugin : JavaPlugin() {
             weaponRegistry = weaponRegistry,
             skillService = skillService,
             allyCountProvider = { allySummonRef.getActiveCounts() },
-            downedSnapshotProvider = { playerId -> downedRef.getHudSnapshot(playerId) }
+            downedSnapshotProvider = { playerId -> downedRef.getHudSnapshot(playerId) },
+            bossProvider = { bossHud() }
         )
         hudRef = hudService
         val mapStageService = MapStageServiceImpl(this, configProvider, hudService) {
@@ -253,6 +256,7 @@ class WinterPlugin : JavaPlugin() {
             displayFacade = displayFacade,
             onSnowOniDefeated = { sessionRef.onSnowOniDefeated() }
         )
+        bossHud = combatService::snowOniHud
         kotatsuTrapService = KotatsuTrapService(
             sessionProvider = { sessionRef },
             mapStageService = mapStageService,
