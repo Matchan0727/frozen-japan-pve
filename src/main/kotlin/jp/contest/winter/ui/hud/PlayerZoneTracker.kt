@@ -7,6 +7,7 @@ internal enum class ZoneDisplayMeta(val title: String, val short: String, val co
     MOUNTAIN("雪山エリア", "雪山", 0x7CC3E8, "薪や山の幸が豊富な冷える山道"),
     BRIDGE_RIVER("凍河の大橋", "大橋", 0x4DA6FF, "冷たい風が吹き抜ける橋"),
     CITY("凍てついた市街地", "市街地", 0xF05A28, "極寒＆吹雪の野盗が徘徊する危険地帯"),
+    CAVE("極寒の採掘洞窟", "洞窟", 0xA78BFA, "鉱脈が眠る坑道・奥の底冷えに注意"),
     FIELD("雪原", "雪原", 0x94A3B8, "");
 
     companion object {

@@ -56,6 +56,7 @@ class SessionServiceImpl(
     var sleepController: SleepController? = null
     var downedIdsProvider: () -> Set<UUID> = { emptySet() }
     internal var recoverBeforeStart: (() -> Boolean)? = null
+    internal var setupInProgress: (() -> Boolean)? = null
     internal var deferReplayUntilRecovered: ((() -> Unit) -> Boolean)? = null
     var beforeSessionStart: (() -> Unit)? = null
     internal var onWorldTick: ((Long) -> Unit)? = null
@@ -77,6 +78,7 @@ class SessionServiceImpl(
     private var tickTask: BukkitTask? = null
     private var halfSecondCounter: Int = 0
     private var sleepNoticeSent: Boolean = false
+    internal var sessionDrops: SessionDrops? = null
     private var shutdownCompleted: Boolean = false
     val isSleepNoticeActive: Boolean
         get() = sleepNoticeSent
@@ -168,6 +170,10 @@ class SessionServiceImpl(
             stopSession()
         }
 
+        if (setupInProgress?.invoke() == true) {
+            broadcast("<red>マップのセットアップ処理が完了してから試合を開始してください。</red>")
+            return false
+        }
         if (recoverBeforeStart?.invoke() == false) {
             broadcast("<red>前回のブロック復旧が完了していません。サーバーログを確認してください。</red>")
             return false
@@ -247,7 +253,11 @@ class SessionServiceImpl(
         Bukkit.getOnlinePlayers().forEach { resetTargets.add(it.uniqueId) }
         resetTargets.forEach { temperatureService.resetPlayerState(it) }
         baseDefenseService.reset()
-        onSessionStopped?.invoke()
+        try {
+            onSessionStopped?.invoke()
+        } finally {
+            sessionDrops?.cleanup()
+        }
         displayFacade.cleanupSessionEntities(sessionId)
         hudService.clearAll()
         mapStageService.stopCherryParticles()
@@ -303,7 +313,11 @@ class SessionServiceImpl(
         baseDefenseService.restoreAllDestructiblesAcrossWorlds()
         mapStageService.clearAllWorldsWeather()
         mapStageService.releaseAllForceLoadedChunks()
-        onSessionEnded?.invoke(resultPhase)
+        try {
+            onSessionEnded?.invoke(resultPhase)
+        } finally {
+            sessionDrops?.cleanup()
+        }
         resetAllPlayersVitals()
         sleepController?.updateFutonDisplaysIfDirty()
         stopTickScheduler()

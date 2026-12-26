@@ -1,6 +1,7 @@
 package jp.contest.winter.setup
 
 import jp.contest.winter.api.AnchorPoint
+import jp.contest.winter.api.BlockPos
 import jp.contest.winter.api.BoundingBox3i
 import jp.contest.winter.api.MapAnchorsConfig
 import jp.contest.winter.api.PresetsConfig
@@ -9,7 +10,18 @@ import jp.contest.winter.api.StationAnchor
 import jp.contest.winter.api.TimePreset
 import jp.contest.winter.api.ZoneId
 import jp.contest.winter.world.HearthRegion
+import jp.contest.winter.world.CaveParameters
+import jp.contest.winter.world.CaveArea
 import org.bukkit.configuration.file.YamlConfiguration
+import java.util.UUID
+
+internal data class CaveAnchors(
+    val parameters: CaveParameters,
+    val bounds: BoundingBox3i,
+    val core: BlockPos,
+    val radius: Double,
+    val worlds: Set<UUID>
+)
 
 /**
  * 名前付きの破壊可能・自動修復領域（`destructibles.yml` 永続化対象）。
@@ -34,6 +46,66 @@ data class SetupValidationReport(
  * `map-anchors.yml` / `destructibles.yml` / `presets.yml` の読み書きと検証ロジック（単体テスト対象）。
  */
 object MapConfigCodec {
+
+    internal fun writeCave(yaml: YamlConfiguration, cave: CaveAnchors?) {
+        if (cave == null) {
+            for (key in listOf("cave-generation", "cave-region", "cave-entrance", "cave-geothermal-core")) yaml.set(key, null)
+            return
+        }
+        val (origin, length, seed) = cave.parameters
+        writeAnchor(yaml, "cave-generation.origin", origin)
+        yaml.set("cave-generation.length", length)
+        yaml.set("cave-generation.seed", seed)
+        yaml.set("cave-generation.worlds", cave.worlds.map(UUID::toString))
+        writeBox(yaml, "cave-region", cave.bounds)
+        writeAnchor(yaml, "cave-entrance", origin)
+        yaml.set("cave-geothermal-core.x", cave.core.x + 0.5)
+        yaml.set("cave-geothermal-core.y", cave.core.y)
+        yaml.set("cave-geothermal-core.z", cave.core.z + 0.5)
+        yaml.set("cave-geothermal-core.radius", cave.radius)
+    }
+
+    internal fun readCaveArea(yaml: YamlConfiguration): CaveArea? {
+        val region = yaml.getConfigurationSection("cave-region") ?: return null
+        val axes = listOf("x", "y", "z")
+        if (axes.any { !region.isInt("min-$it") || !region.isInt("max-$it") }) return null
+        fun point(key: String): AnchorPoint? {
+            val section = yaml.getConfigurationSection(key) ?: return null
+            if (axes.any { (section.get(it) as? Number)?.toDouble()?.isFinite() != true }) return null
+            return AnchorPoint(section.getDouble("x"), section.getDouble("y"), section.getDouble("z"))
+        }
+        val bounds = BoundingBox3i.of(
+            region.getInt("min-x"), region.getInt("min-y"), region.getInt("min-z"),
+            region.getInt("max-x"), region.getInt("max-y"), region.getInt("max-z")
+        )
+        val radius = yaml.getDouble("cave-geothermal-core.radius")
+        val worldIds = yaml.getStringList("cave-generation.worlds")
+        val worlds = worldIds.mapNotNull { runCatching { UUID.fromString(it) }.getOrNull() }.toSet()
+        if (worldIds.isNotEmpty() && worlds.isEmpty()) return null
+        return CaveArea(bounds, point("cave-entrance"), point("cave-geothermal-core"),
+            radius.takeIf { it.isFinite() && it > 0.0 } ?: 0.0, worlds)
+    }
+
+    internal fun readCave(yaml: YamlConfiguration): CaveAnchors? {
+        val origin = yaml.getConfigurationSection("cave-generation.origin") ?: return null
+        val region = yaml.getConfigurationSection("cave-region") ?: return null
+        val core = yaml.getConfigurationSection("cave-geothermal-core") ?: return null
+        val length = yaml.getInt("cave-generation.length")
+        if (length !in 35..90 || !yaml.contains("cave-generation.seed")) return null
+        val anchor = AnchorPoint(origin.getDouble("x"), origin.getDouble("y"), origin.getDouble("z"), origin.getDouble("yaw").toFloat())
+        val bounds = BoundingBox3i.of(
+            region.getInt("min-x"), region.getInt("min-y"), region.getInt("min-z"),
+            region.getInt("max-x"), region.getInt("max-y"), region.getInt("max-z")
+        )
+        val corePos = AnchorPoint(core.getDouble("x"), core.getDouble("y"), core.getDouble("z")).toBlockPos()
+        val worlds = yaml.getStringList("cave-generation.worlds").mapNotNull {
+            runCatching { UUID.fromString(it) }.getOrNull()
+        }.toSet()
+        return CaveAnchors(
+            CaveParameters(anchor, length, yaml.getLong("cave-generation.seed")),
+            bounds, corePos, core.getDouble("radius"), worlds
+        )
+    }
 
     fun writeMapAnchors(
         yaml: YamlConfiguration,

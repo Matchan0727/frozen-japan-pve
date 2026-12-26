@@ -390,7 +390,7 @@ internal val hudParts = mapOf(
     "warning" to listOf(60567 to 84, 60568 to 84, 60569 to 84, 60570 to 36),
     "alert" to listOf(60571 to 84, 60572 to 32),
     "event" to listOf(60573 to 84, 60574 to 84, 60575 to 84, 60576 to 36),
-    "action" to listOf(60577 to 84, 60578 to 84, 60579 to 84, 60580 to 4),
+    "action" to listOf(60577 to 84, 60578 to 84, 60579 to 84, 60580 to 24),
     "hp_0" to listOf(60581 to 84),
     "hp_1" to listOf(60582 to 84),
     "hp_2" to listOf(60583 to 84),
@@ -502,6 +502,9 @@ internal val hudParts = mapOf(
     "side_zone_city" to listOf(60764 to 84, 60765 to 72),
     "zone_field" to listOf(60766 to 31),
     "side_zone_field" to listOf(60767 to 84, 60768 to 72),
+    "action_warm" to listOf(63488 to 84, 63489 to 84, 63490 to 84, 63491 to 64),
+    "warmer" to listOf(63492 to 34),
+    "beans" to listOf(63493 to 16),
 )
 internal val selectedSlices = mapOf(
     "ally_select_snow" to mapOf(16 to 60769, 17 to 60770, 20 to 60771, 21 to 60772, 22 to 60773, 24 to 60774, 25 to 60775, 26 to 60776, 28 to 60777, 29 to 60778, 30 to 60779, 32 to 60780, 33 to 60781, 34 to 60782, 36 to 60783, 37 to 60784, 40 to 60785, 41 to 60786, 44 to 60787, 45 to 60788, 48 to 60789, 49 to 60790, 52 to 60791, 53 to 60792, 56 to 60793, 60 to 60794, 61 to 60795, 64 to 60796),

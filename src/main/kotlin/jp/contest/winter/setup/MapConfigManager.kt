@@ -10,8 +10,13 @@ import jp.contest.winter.api.StationType
 import jp.contest.winter.api.ZoneId
 import jp.contest.winter.api.BlockPos
 import jp.contest.winter.world.HearthRegion
+import jp.contest.winter.world.CaveGenerationPlan
+import jp.contest.winter.world.CaveParameters
 import org.bukkit.Bukkit
 import java.util.UUID
+import jp.contest.winter.world.CaveArea
+import jp.contest.winter.world.zoneAt
+import org.bukkit.Location
 import org.bukkit.World
 import org.bukkit.configuration.InvalidConfigurationException
 import org.bukkit.configuration.file.YamlConfiguration
@@ -52,6 +57,13 @@ class MapConfigManager(private val plugin: JavaPlugin) {
     var explicitHearthRegion: HearthRegion? = null
         private set
 
+    internal var cave: CaveAnchors? = null
+        private set
+    internal var caveArea: CaveArea? = null
+        private set
+
+    internal fun zoneAt(location: Location) = currentConfig.zoneAt(location, caveArea)
+
     val hearthRegion: HearthRegion
         get() = explicitHearthRegion ?: HearthRegion.defaultFromCenter(currentConfig.mapAnchors.hearth)
 
@@ -84,6 +96,8 @@ class MapConfigManager(private val plugin: JavaPlugin) {
         val af = anchorsFile()
         if (af.exists()) {
             val yaml = YamlConfiguration.loadConfiguration(af)
+            cave = MapConfigCodec.readCave(yaml)
+            caveArea = MapConfigCodec.readCaveArea(yaml)
             dashboardAnchor = MapConfigCodec.readDashboardAnchor(yaml)
             garageAnchor = MapConfigCodec.readGarageAnchor(yaml)
             mochiUsus = MapConfigCodec.readStations(yaml, "mochi_usu", "mochi-usus")
@@ -141,6 +155,34 @@ class MapConfigManager(private val plugin: JavaPlugin) {
         val yaml = if (file.exists()) YamlConfiguration.loadConfiguration(file) else YamlConfiguration()
         MapConfigCodec.writeNamedDestructibles(yaml, namedDestructibles)
         yaml.save(file)
+    }
+
+    internal fun registerCave(plan: CaveGenerationPlan, world: UUID) {
+        val applied = cave?.takeIf { it.parameters == plan.parameters }?.worlds.orEmpty() + world
+        saveCave(CaveAnchors(plan.parameters, plan.bounds, plan.core, plan.radius, applied))
+    }
+
+    internal fun removeCaveWorld(parameters: CaveParameters, world: UUID) {
+        val current = cave?.takeIf { it.parameters == parameters && world in it.worlds } ?: return
+        val remaining = current.worlds - world
+        saveCave(current.copy(worlds = remaining).takeIf { remaining.isNotEmpty() })
+    }
+
+    private fun saveCave(next: CaveAnchors?) {
+        val file = anchorsFile()
+        Files.createDirectories(file.parentFile.toPath())
+        val yaml = YamlConfiguration()
+        if (file.exists()) yaml.load(file)
+        MapConfigCodec.writeCave(yaml, next)
+        val temporary = Files.createTempFile(file.parentFile.toPath(), "cave-anchors-", ".yml")
+        try {
+            yaml.save(temporary.toFile())
+            Files.move(temporary, file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(temporary)
+        }
+        cave = next
+        caveArea = MapConfigCodec.readCaveArea(yaml)
     }
 
     fun savePresets() {

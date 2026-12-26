@@ -137,7 +137,10 @@ class MapStageServiceImpl(
         return anchor.toLocation(targetWorld)
     }
 
-    override fun resolveZone(location: Location): ZoneId = config.zoneAt(location) ?: ZoneId.BASE_TOWN
+    internal var zoneProvider: ((Location) -> ZoneId?)? = null
+
+    override fun resolveZone(location: Location): ZoneId =
+        (zoneProvider?.invoke(location) ?: config.zoneAt(location)) ?: ZoneId.BASE_TOWN
 
     override fun registerBlackoutHook(
         id: String,
@@ -353,5 +356,5 @@ class MapStageServiceImpl(
 }
 
 
-internal fun GameConfig.zoneAt(location: Location): ZoneId? =
-    mapAnchors.zones.entries.firstOrNull { it.value.contains(location) }?.key
+internal fun GameConfig.zoneAt(location: Location, cave: CaveArea? = null): ZoneId? =
+    resolveMapZone(mapAnchors.zones, location, cave)

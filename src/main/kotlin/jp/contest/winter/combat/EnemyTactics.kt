@@ -1,7 +1,6 @@
 package jp.contest.winter.combat
 
 import jp.contest.winter.api.AnchorPoint
-import jp.contest.winter.api.EnemyType
 import java.util.UUID
 import kotlin.math.hypot
 
@@ -19,18 +18,6 @@ internal object EnemyTactics {
     const val SHOCKWAVE_RANGE = 5.5
     const val STALL_DISTANCE = 0.45
     const val BEAN_WINDOW_TICKS = 50L
-
-    fun runSpeed(type: EnemyType) = when (type) {
-        EnemyType.BANDIT -> CombatBalance.BANDIT_RUN_SPEED
-        EnemyType.ONI_MINION -> CombatBalance.ONI_MINION_RUN_SPEED
-        EnemyType.SNOW_ONI -> CombatBalance.SNOW_ONI_RUN_SPEED
-    }
-
-    fun walkSpeed(type: EnemyType) = when (type) {
-        EnemyType.BANDIT -> CombatBalance.BANDIT_MOVE_SPEED
-        EnemyType.ONI_MINION -> CombatBalance.ONI_MINION_MOVE_SPEED
-        EnemyType.SNOW_ONI -> CombatBalance.SNOW_ONI_MOVE_SPEED
-    }
 
     fun routeTarget(from: AnchorPoint, to: AnchorPoint, step: Double = 22.0): AnchorPoint {
         val dx = to.x - from.x

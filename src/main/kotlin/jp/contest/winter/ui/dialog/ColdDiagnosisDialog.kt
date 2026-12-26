@@ -38,12 +38,20 @@ object ColdDiagnosisDialog {
             else -> "耐寒力は十分です"
         }
         val header = Component.text("耐寒診断")
+        val cave = temperature.caveClimateAt(player.location)
+        val warmer = temperature.handWarmerSeconds(player.uniqueId)
+        val locationAndWarmer = listOfNotNull(
+            cave?.let { "洞窟・${it.layer.displayName}" },
+            "カイロ +${breakdown.handWarmerBonusC.roundToInt()}℃ 残${warmer}秒".takeIf { warmer > 0 }
+        ).joinToString("　")
+        val extra = if (locationAndWarmer.isBlank()) emptyArray() else arrayOf(locationAndWarmer)
         val body = CanvasDialogBuilder.banner("防寒診断　・　耐寒の内訳",
             "体温 ${snap.bodyTemp.roundToInt()}%　実効 ${snap.effectiveTempC.roundToInt()}℃",
             "外気 ${snap.ambientTempC.roundToInt()}℃　囲炉裏熱源 +${snap.hearthProximityBonusC.roundToInt()}℃",
             "基礎 +${breakdown.baseResistanceC.roundToInt()}℃　装備 +${breakdown.armorBonusC.roundToInt()}℃　車内 +${breakdown.vehicleBonusC.roundToInt()}℃",
             "料理 +${breakdown.foodBuffBonusC.roundToInt()}℃ 残${breakdown.foodBuffRemainingSeconds}秒　左手 +${breakdown.offhandBonusC.roundToInt()}℃",
             "おしくら +${breakdown.huddleBonusC.roundToInt()}℃　御神火 +${breakdown.blessingBonusC.roundToInt()}℃",
+            *extra,
             (if (!townImmune && deficit > 0) "不足 $deficit℃　" else "") + advice,
             gauge = "heat_${(tempRatio * 20).roundToInt()}"
         )

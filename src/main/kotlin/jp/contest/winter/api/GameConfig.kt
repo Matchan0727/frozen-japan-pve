@@ -263,7 +263,8 @@ data class GameConfig(
                 ZoneId.MOUNTAIN to -6.0,
                 ZoneId.BASE_TOWN to 0.0,
                 ZoneId.BRIDGE_RIVER to -4.0,
-                ZoneId.CITY to -2.0
+                ZoneId.CITY to -2.0,
+                ZoneId.CAVE to 0.0
             )
             val zoneSection = section.getConfigurationSection("zone-temperature-offsets")
             val zoneOffsets = ZoneId.entries.associateWith { zone ->

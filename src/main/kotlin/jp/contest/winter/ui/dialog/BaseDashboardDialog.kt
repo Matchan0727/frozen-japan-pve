@@ -256,12 +256,10 @@ object BaseDashboardDialog {
     internal fun deliverAllMatchingFromInventory(
         player: Player,
         baseDefense: BaseDefenseServiceImpl,
-        skill: SkillServiceImpl
+        skill: SkillServiceImpl,
+        binchotanOnly: Boolean = false
     ): String {
         val required = baseDefense.getRequiredCostsForNextLevel()
-        if (required.isEmpty()) {
-            return "<gold>大囲炉裏はすでに最大レベル（Lv.${baseDefense.currentHearthLevel}）です。</gold>"
-        }
         val inv = player.inventory
         var totalDelivered = 0
         var leveledUpTo: Int? = null
@@ -270,9 +268,20 @@ object BaseDashboardDialog {
             if (leveledUpTo != null) break
             val stack = inv.getItem(slot) ?: continue
             if (stack.type.isAir) continue
-            val currentReq = baseDefense.getRequiredCostsForNextLevel()
-            if (currentReq.isEmpty()) break
             val itemId = skill.identifyItem(stack)
+            if (itemId == ItemId.BINCHOTAN) {
+                val delivery = baseDefense.deliverBinchotan(player, stack.amount)
+                if (delivery.consumed > 0) {
+                    stack.amount -= delivery.consumed
+                    inv.setItem(slot, stack.takeIf { it.amount > 0 })
+                    totalDelivered += delivery.consumed
+                    leveledUpTo = delivery.newLevel
+                }
+                continue
+            }
+            if (binchotanOnly) continue
+            val currentReq = baseDefense.getRequiredCostsForNextLevel()
+            if (currentReq.isEmpty()) continue
             val isYaminabe = ItemFactory.isYaminabe(stack)
             val category = HearthCostCategory.resolveMatchingCategory(
                 itemId = itemId,
@@ -311,6 +320,10 @@ object BaseDashboardDialog {
                 "${cat.displayName} $cur/$req"
             }
             return "<green>[分割納品]</green> 素材 <white>$totalDelivered</white>個を納品しました。<gray>($remainSummary)</gray>"
+        }
+        if (binchotanOnly) return ""
+        if (required.isEmpty()) {
+            return "<gold>大囲炉裏はすでに最大レベル（Lv.${baseDefense.currentHearthLevel}）です。</gold>"
         }
         val needSummary = required.entries.joinToString(", ") { (cat, req) ->
             val cur = baseDefense.hearthUpgradeTracker.getDelivered(cat)

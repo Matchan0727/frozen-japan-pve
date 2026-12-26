@@ -4,10 +4,13 @@ import com.destroystokyo.paper.event.block.BlockDestroyEvent
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.ZoneId
+import net.kyori.adventure.text.Component
 import jp.contest.winter.setup.MapConfigManager
 import jp.contest.winter.skill.SkillServiceImpl
 import org.bukkit.GameMode
 import org.bukkit.Material
+import org.bukkit.Particle
+import org.bukkit.Sound
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
 import org.bukkit.block.BlockState
@@ -23,6 +26,7 @@ import org.bukkit.event.player.PlayerBucketEmptyEvent
 import org.bukkit.event.player.PlayerBucketFillEvent
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.block.data.Bisected
+import org.bukkit.block.data.Waterlogged
 import org.bukkit.block.data.type.Door
 import org.bukkit.block.data.type.Bed
 import org.bukkit.block.data.type.Piston
@@ -33,7 +37,8 @@ internal class WorldBlockListener(
     private val rollback: WorldBlockRollbackService,
     private val harvest: HarvestableBlockService,
     private val snowControl: SnowControl,
-    private val skills: SkillServiceImpl
+    private val skills: SkillServiceImpl,
+    private val chunkTickets: ChunkTicketRegistry
 ) : Listener {
     private val placed get() = rollback.playerPlacedBlocks
     private fun Player.restricted() = gameMode == GameMode.SURVIVAL || gameMode == GameMode.ADVENTURE
@@ -48,7 +53,7 @@ internal class WorldBlockListener(
         return config.currentConfig.mapAnchors.nabePots.any { supports(it.point) } || config.mochiUsus.any(::supports)
     }
 
-    private fun inZone(block: Block) = config.currentConfig.zoneAt(block.location) != null
+    private fun inZone(block: Block) = config.zoneAt(block.location) != null
 
     // 記録に失敗した変更をサーバーがそのまま適用しないようにする。
     private inline fun Cancellable.persist(action: () -> Unit) {
@@ -62,30 +67,73 @@ internal class WorldBlockListener(
 
     private fun checkBreak(event: BlockBreakEvent) {
         val block = event.block
-        if (!rollback.tracks(block) || !event.player.restricted()) return
+        if (!rollback.tracks(block)) return
         val key = WorldBlock(block)
+        if (event.player.gameMode == GameMode.CREATIVE) return
+        if (harvest.waiting(key)) {
+            event.isCancelled = true
+            if (harvest.shouldNotifyWaiting(key)) {
+                event.player.sendActionBar(Component.text("この採取ポイントは復活待ちです。"))
+            }
+            return
+        }
+        if (!event.player.restricted()) return
         val playerPlaced = key in placed
         val zones = config.currentConfig.mapAnchors.zones
         val town = zones[ZoneId.BASE_TOWN]
         val protected = locked(block) || WorldBlockRules.protectedLog(town, key.pos, block.type)
-        // 設置した薪を原木として無限に再採取できないよう、設置物は通常破壊する。
-        if (!protected && !playerPlaced && tryHarvest(event, key)) return
+        if (!playerPlaced) {
+            val zone = config.zoneAt(block.location.add(0.5, 0.5, 0.5))
+            val waterAbove = block.type == Material.MAGMA_BLOCK && zone == ZoneId.CAVE &&
+                block.getRelative(BlockFace.UP).type == Material.WATER
+            when (harvest.breakDecision(block.type, zone, waterAbove, protected)) {
+                HarvestBreak.HARVEST -> if (tryHarvest(event, key)) return
+                HarvestBreak.PROTECT -> {
+                    event.isCancelled = true
+                    return
+                }
+                HarvestBreak.NORMAL -> Unit
+            }
+        }
         if (!WorldBlockRules.canBreak(zones, key.pos, playerPlaced, protected)) event.isCancelled = true
     }
 
     private fun tryHarvest(event: BlockBreakEvent, key: WorldBlock): Boolean {
         val block = event.block
+        val material = block.type
+        val rule = harvest.ruleFor(material) ?: return false
+        if (rule.pickaxeRequired && !event.player.inventory.itemInMainHand.type.name.endsWith("_PICKAXE")) {
+            event.isCancelled = true
+            return true
+        }
         val original = block.blockData
-        return harvest.harvest(key, block.type,
-            restore = { block.setBlockData(original, false) },
+        val ticket = "harvest:${key.world}:${key.pos}"
+        return harvest.harvest(key, material,
+            restore = {
+                block.setBlockData(original, false)
+                chunkTickets.release(ticket)
+            },
             replace = {
                 event.isCancelled = true
                 event.isDropItems = false
                 event.expToDrop = 0
                 rollback.record(block)
-                block.setType(it, false)
+                chunkTickets.hold(ticket, block.world, block.x.toDouble(), block.z.toDouble(), 0.0)
+                try {
+                    block.setType(it, false)
+                } catch (e: Exception) {
+                    chunkTickets.release(ticket)
+                    throw e
+                }
             },
-            give = { item, count -> reward(event.player, item, count) }
+            give = { item, count ->
+                reward(event.player, item, count)
+                if (rule.pickaxeRequired) {
+                    val center = block.location.add(0.5, 0.5, 0.5)
+                    block.world.playSound(center, Sound.BLOCK_STONE_HIT, 1.0f, 1.0f)
+                    block.world.spawnParticle(Particle.BLOCK, center, 14, 0.35, 0.35, 0.35, 0.04, original)
+                }
+            }
         )
     }
 
@@ -158,7 +206,10 @@ internal class WorldBlockListener(
     fun decay(event: LeavesDecayEvent) = event.persist { changed(event.block) }
 
     @EventHandler(priority = HIGHEST, ignoreCancelled = true)
-    fun destroy(event: BlockDestroyEvent) = event.persist { changed(event.block) }
+    fun destroy(event: BlockDestroyEvent) = event.persist {
+        if (harvest.waiting(WorldBlock(event.block))) event.isCancelled = true
+        else changed(event.block)
+    }
 
     @EventHandler(priority = HIGHEST, ignoreCancelled = true)
     fun grow(event: BlockGrowEvent) = event.persist { rollback.record(event.block) }
@@ -185,7 +236,10 @@ internal class WorldBlockListener(
     fun fill(event: PlayerBucketFillEvent) = event.persist { changed(event.block) }
 
     @EventHandler(priority = HIGHEST, ignoreCancelled = true)
-    fun entity(event: EntityChangeBlockEvent) = event.persist { changed(event.block) }
+    fun entity(event: EntityChangeBlockEvent) = event.persist {
+        if (harvest.waiting(WorldBlock(event.block))) event.isCancelled = true
+        else changed(event.block)
+    }
 
     private fun explosion(blocks: MutableList<Block>) {
         blocks.removeIf { rollback.tracks(it) && (locked(it) || (inZone(it) && WorldBlock(it) !in placed)) }

@@ -2,6 +2,9 @@ package jp.contest.winter.ui.hud
 
 import jp.contest.winter.api.BossHud
 import jp.contest.winter.api.HealthText
+import jp.contest.winter.temp.TemperatureServiceImpl
+import org.bukkit.Location
+import jp.contest.winter.api.ZoneId
 import jp.contest.winter.world.zoneAt
 import io.papermc.paper.scoreboard.numbers.NumberFormat
 import jp.contest.winter.api.BaseDefenseService
@@ -40,6 +43,7 @@ import org.bukkit.scoreboard.Criteria
 import org.bukkit.scoreboard.DisplaySlot
 import org.bukkit.scoreboard.Objective
 import org.bukkit.scoreboard.Scoreboard
+import java.util.Locale
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -92,6 +96,8 @@ class HudServiceImpl(
 
     private var schedulerTask: BukkitTask? = null
     private var tickCounter: Long = 0L
+
+    internal var zoneProvider: ((Location) -> ZoneId?)? = null
 
     override fun onEnable() {
         startScheduler()
@@ -261,7 +267,9 @@ class HudServiceImpl(
             val previewKey = "preview|$secondHalf"
             if (state.lastTopBarKey == previewKey) {
                 if (tickCounter - state.lastActionBarSentTick >= HudLayout.ACTIONBAR_REFRESH_INTERVAL_TICKS) {
-                    player.sendActionBar(action(78, "safe", secondHalf, "×12"))
+                    player.sendActionBar(TemperatureActionBar.build(
+                        78, "safe", "×12", ammo = if (secondHalf) MochiAmmoType.ROASTED else MochiAmmoType.FRESH
+                    ))
                     state.lastActionBarSentTick = tickCounter
                 }
                 return
@@ -273,7 +281,9 @@ class HudServiceImpl(
             state.lastToastId = -1
             state.lastTopBarKey = previewKey
             state.lastActionBarKey = ""
-            player.sendActionBar(action(78, "safe", secondHalf, "×12"))
+            player.sendActionBar(TemperatureActionBar.build(
+                78, "safe", "×12", ammo = if (secondHalf) MochiAmmoType.ROASTED else MochiAmmoType.FRESH
+            ))
             state.lastActionBarSentTick = tickCounter
             sidebar(state, listOf("24/50", "0", "1/2", "1/1", "2/4人", "大囲炉裏を守ろう"), false)
             return
@@ -286,14 +296,15 @@ class HudServiceImpl(
         val silent = session.phase != GamePhase.ACTIVE || state.zoneContext != context
         state.zoneContext = context.takeIf { session.phase == GamePhase.ACTIVE }
         val previous = state.tracker.current
-        val notify = state.tracker.observe(config.zoneAt(player.location), tickCounter, silent)
+        val notify = state.tracker.observe(zoneProvider?.invoke(player.location) ?: config.zoneAt(player.location), tickCounter, silent)
         val zone = state.tracker.current
         if (silent || previous != zone) {
             state.entry?.let(state.queue::discard)
             state.entry = null
         }
         if (notify) {
-            val text = listOf(zone.title, zone.description).filter(String::isNotEmpty).joinToString("  ")
+            val text = if (zone == ZoneDisplayMeta.CAVE) zone.description
+                else listOf(zone.title, zone.description).filter(String::isNotEmpty).joinToString("  ")
             val entry = HudToast(Component.text(text), ToastPriority.INFO, 50L)
             state.entry = entry
             state.queue.push(entry)
@@ -366,7 +377,11 @@ class HudServiceImpl(
         val time = formatStageTime(stage, remaining)
         return HudStrip("top").part(28, "hp_${(20.0 * hp / max).roundToInt().coerceIn(0, 20)}")
             .part(120, "stage_${stage.name.lowercase()}").text(113 - HudLayout.estimateTextWidthPx(health), health)
-            .text(170, time, 0x295574).text(218, "$temp℃", 0x295574).part(253, "zone_${zone.name.lowercase()}").build()
+            .text(170, time, 0x295574).text(218, "$temp℃", 0x295574)
+            .apply {
+                if (zone == ZoneDisplayMeta.CAVE) text(257, zone.short, zone.color)
+                else part(253, "zone_${zone.name.lowercase()}")
+            }.build()
     }
 
     private fun warning(message: String, critical: Boolean = true): Component {
@@ -464,47 +479,18 @@ class HudServiceImpl(
             frozen -> "しゃがんでSOS"
             handler != null && player.gameMode == GameMode.CREATIVE -> "×∞"
             handler != null && count == 0 -> "弾切れ"
-            cooldown > 0 -> "×$count 装填%.1fs".format(cooldown / 1000.0)
+            cooldown > 0 -> "×$count 装填%.1fs".format(Locale.ROOT, cooldown / 1000.0)
             else -> "×$count"
         }
         val flash = blink && danger in listOf(DangerLevel.CRITICAL, DangerLevel.WARNING, DangerLevel.FROZEN)
-        val key = "$pct|$badge|${handler?.weaponItemId?.key}|${ammo?.name}|$label|$flash"
+        val warmerSeconds = if (frozen) 0 else
+            (temperature as? TemperatureServiceImpl)?.handWarmerSeconds(player.uniqueId) ?: 0
+        val key = "$warmerSeconds|$pct|$badge|${handler?.weaponItemId?.key}|${ammo?.name}|$label|$flash"
         if (key == state.lastActionBarKey &&
             tickCounter - state.lastActionBarSentTick < HudLayout.ACTIONBAR_REFRESH_INTERVAL_TICKS) return
-        player.sendActionBar(action(pct, badge, ammo == MochiAmmoType.ROASTED, label, flash, ammo, isBeanGun))
+        player.sendActionBar(TemperatureActionBar.build(pct, badge, label, flash, ammo, isBeanGun, warmerSeconds))
         state.lastActionBarKey = key
         state.lastActionBarSentTick = tickCounter
-    }
-
-    private fun action(
-        pct: Int,
-        badge: String,
-        baked: Boolean,
-        label: String,
-        flash: Boolean = false,
-        ammo: MochiAmmoType? = null,
-        isBeanGun: Boolean = false
-    ): Component {
-        val frozen = badge == "frozen"
-        val gauge = if (frozen) "thaw" else "heat"
-        val line = HudStrip("action").part(10, "${gauge}_${(pct + 2) / 5}")
-            .part(92, if (flash && !frozen) "critical_flash" else badge)
-            .text(10, (if (frozen) "解凍 " else "体温 ") + " $pct%", if (flash) 0xc22e24 else 0x4a3423)
-        if (!frozen) line.part(137, if (isBeanGun || baked || ammo == MochiAmmoType.ROASTED) "roasted" else "fresh")
-        val ammoLabel = when {
-            frozen -> ""
-            isBeanGun -> "福豆  "
-            ammo == MochiAmmoType.ZUNDA -> "ずんだ  "
-            baked || ammo == MochiAmmoType.ROASTED -> "焼き餅  "
-            else -> "餅弾  "
-        }
-        val textColor = when {
-            frozen -> 0x4a3423
-            isBeanGun -> 0xb86b00
-            ammo == MochiAmmoType.ZUNDA -> 0x2f7d32
-            else -> 0x4a3423
-        }
-        return line.text(156, ammoLabel + label, textColor).build()
     }
 
     private fun renderSidebar(
@@ -537,7 +523,9 @@ class HudServiceImpl(
         }
         if (zone.name != previous.lastOrNull()) state.objective.getScore("zone").apply {
             score = parts.size * 2 + 2
-            customName(HudStrip("side_zone_${zone.name.lowercase()}").build())
+            val strip = if (zone == ZoneDisplayMeta.CAVE) HudStrip("side_pad").text(9, zone.title, zone.color)
+                else HudStrip("side_zone_${zone.name.lowercase()}")
+            customName(strip.build())
             numberFormat(NumberFormat.blank())
         }
         if (previous.isEmpty()) state.objective.getScore("zone_gap").apply {

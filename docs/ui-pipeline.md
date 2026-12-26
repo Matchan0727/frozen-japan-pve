@@ -35,6 +35,8 @@ python scripts/validate_rp.py
 
 ## HUD とゲーム画面の確認
 
+体温 ActionBar の高さは `scripts/ui_pipeline/actionbar.py` の `ACTIONBAR_Y_SHIFT` で調整する。再生成すると `winter:ui_actionbar` の画像・文字と [選択アイテム名ガイド付きプレビュー](ui-mockups/actionbar_check.png) に反映される。
+
 `ui-src/hud/index.html` を開くと配置例、末尾に `?parts` を付けると各部品を確認できる。再生成時に `build/ui-preview/` に HUD の配置例と各 Dialog の背景を出力する。HUD は実寸の 2 倍で撮影し、幅 96px 以下の帯に分けて `winter:ui_hud` に登録する。HP と体温は空を含む 0〜20。白色のバニラ BossBar は透過するため、同じパックを使う他の白色バーにも影響する。
 
 `ui-src/dialogs/` は300×144px。交渉カードの固定座標は工房と分けて管理する。詳細画面は共通の罫線入り背景を必要な行だけ使い、入力、確認、アイテムのプレビューには Paper の標準部品を併用する。画像内の操作は表示ごとの識別子とセッション、有効期限、プレイヤーを照合する。

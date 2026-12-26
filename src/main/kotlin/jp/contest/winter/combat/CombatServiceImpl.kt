@@ -103,6 +103,10 @@ class CombatServiceImpl(
     private data class EnemyRuntimeState(
         val type: EnemyType,
         val homeLocation: Location,
+        val profile: EnemyProfile = EnemyProfile.resolve(type, null),
+        val extraPlayers: Int = 0,
+        var desiredModel: EnemyModelDefinition? = null,
+        var modelAttempts: Int = 0,
         var lastNameplate: String? = null,
         var boulderCooldownTicks: Long = CombatBalance.SNOW_ONI_BOULDER_INITIAL_COOLDOWN_TICKS,
         var summonCooldownTicks: Long = CombatBalance.SNOW_ONI_SUMMON_INITIAL_COOLDOWN_TICKS,
@@ -213,12 +217,15 @@ class CombatServiceImpl(
     private var lastAnnouncedEscalationTier: Int = 0
     private var snowOniSpawnedThisStage: Boolean = false
     private var nextSpawnWarningTick = 0L
-    private var pendingSpawnModelDef: EnemyModelDefinition? = null
+    private var pendingSpawnStats: EnemyStats? = null
+    private var enemySettings = EnemySettings()
+    private var enemySettingsLoading = false
+    private val warnedModelFallbacks = mutableSetOf<String>()
 
     init {
-        registerEnemyFactory(EnemyType.BANDIT, BanditEnemyFactory { pendingSpawnModelDef })
-        registerEnemyFactory(EnemyType.SNOW_ONI, SnowOniEnemyFactory({ pendingSpawnModelDef }, { combatTuning }))
-        registerEnemyFactory(EnemyType.ONI_MINION, OniMinionEnemyFactory({ pendingSpawnModelDef }, { combatTuning }))
+        registerEnemyFactory(EnemyType.BANDIT, BanditEnemyFactory { pendingSpawnStats ?: EnemyProfile.BANDIT.defaults })
+        registerEnemyFactory(EnemyType.SNOW_ONI, SnowOniEnemyFactory({ pendingSpawnStats ?: EnemyProfile.SNOW_ONI.defaults }, { combatTuning }))
+        registerEnemyFactory(EnemyType.ONI_MINION, OniMinionEnemyFactory { pendingSpawnStats ?: EnemyProfile.ONI_MINION.defaults })
     }
 
     override fun onEnable() {
@@ -241,6 +248,7 @@ class CombatServiceImpl(
         }
         displayFacade.addTwoTickHook(::tickEnemyActions)
         startAiScheduler()
+        reloadEnemySettings(plugin.logger::info)
     }
 
     override fun onDisable() {
@@ -305,18 +313,16 @@ class CombatServiceImpl(
             .takeIf { it > 0 }
             ?: Bukkit.getOnlinePlayers().size.coerceAtLeast(1)
         val scaling = config.presets.playerScaling
-        val difficultyScale = 1.0 + scaling.enemyHpPerExtraPlayer * scaling.extraPlayers(playerCount)
-
-        val preResolvedDef = if (modelBridge.isAvailable) {
-            modelConfig.resolveEnemyBinding(type)?.takeIf { modelBridge.isModelLoaded(it.modelId) }
-        } else {
-            null
-        }
+        val extraPlayers = scaling.extraPlayers(playerCount)
+        // モデルが未ロードでも抽選済みの個体種とステータスを維持する。
+        val modelDef = modelConfig.resolveEnemyBinding(type)
+        val profile = EnemyProfile.resolve(type, modelDef?.modelId)
+        val parameters = enemySettings[profile]
         val entity = try {
-            pendingSpawnModelDef = preResolvedDef
-            factory.spawn(spawnLoc, sessionService.sessionId, difficultyScale)
+            pendingSpawnStats = parameters
+            factory.spawn(spawnLoc, sessionService.sessionId, parameters.hpMultiplier(extraPlayers))
         } finally {
-            pendingSpawnModelDef = null
+            pendingSpawnStats = null
         }
         entity.persistentDataContainer.set(PdcKeys.SESSION_ID, PersistentDataType.STRING, sessionService.sessionId)
         entity.persistentDataContainer.set(PdcKeys.ENEMY_TYPE, PersistentDataType.STRING, type.name)
@@ -329,7 +335,6 @@ class CombatServiceImpl(
             val goals = Bukkit.getMobGoals()
             goals.getAllGoals(entity).filter { it.key != VanillaGoal.FLOAT }.forEach { goals.removeGoal(entity, it) }
         }
-        val modelDef = attachConfiguredEnemyModel(entity, type, preResolvedDef)
         if (type == EnemyType.SNOW_ONI) {
             entity.world.playSound(entity.location, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 1.0f, 0.5f)
             entity.world.playSound(entity.location, Sound.ITEM_TRIDENT_THUNDER, 0.55f, 0.65f)
@@ -337,80 +342,118 @@ class CombatServiceImpl(
         enemyRuntimeStates[entity.uniqueId] = EnemyRuntimeState(
             type = type,
             homeLocation = Location(world, spawnLoc.x, spawnLoc.y, spawnLoc.z),
-            modelDef = modelDef,
-            // 出現の動作は、モデルの長さぶん移動アニメーションで上書きしない
-            oneShotAnimTicks = modelDef?.animation("spawn")
-                ?.let { EnemyAnimationTiming.protectTicks(40L, modelBridge.animationTicks(entity, it), 1.0f) } ?: 0L
+            profile = profile,
+            extraPlayers = extraPlayers,
+            desiredModel = modelDef
         )
         updateNameplate(entity, type)
         return entity
     }
 
-    private fun attachConfiguredEnemyModel(
-        entity: LivingEntity,
-        type: EnemyType,
-        preResolvedDef: EnemyModelDefinition?
-    ): EnemyModelDefinition? {
-        if (!modelBridge.isAvailable) return null
-        val def = preResolvedDef
-            ?: modelConfig.resolveEnemyBinding(type)?.takeIf { modelBridge.isModelLoaded(it.modelId) }
-            ?: return null
-        if (!modelBridge.attachEntityModel(entity, def.modelId, def.scale.toFloat())) {
-            // アタッチ失敗時のみバニラ表示へ安全復元
-            entity.isInvisible = false
-            applyVanillaFallbackEquipment(entity, type)
-            if (type == EnemyType.SNOW_ONI) {
-                entity.isSilent = true
-                entity.getAttribute(Attribute.SCALE)?.baseValue = combatTuning.snowOniVanillaScale
-                entity.getAttribute(Attribute.STEP_HEIGHT)?.baseValue = combatTuning.snowOniStepHeight
-            }
-            return null
+    fun reloadEnemySettings(report: (String) -> Unit) {
+        if (enemySettingsLoading) {
+            report("敵パラメータを読み込み中です。")
+            return
         }
-
-        if (type == EnemyType.SNOW_ONI) {
-            entity.isSilent = true
-            entity.getAttribute(Attribute.STEP_HEIGHT)?.baseValue = combatTuning.snowOniStepHeight
-        }
-        def.entityScaleOverride?.let { scale ->
-            entity.getAttribute(Attribute.SCALE)?.baseValue = scale
-        }
-        val spawnAnim = def.animation("spawn")
-        if (spawnAnim != null) {
-            modelBridge.playAnimation(entity, spawnAnim, loop = null)
-        } else {
-            def.animation("idle")?.let { modelBridge.playAnimation(entity, it, loop = true) }
-        }
-        return def
+        enemySettingsLoading = true
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, Runnable {
+            val result = runCatching { EnemySettings.load(plugin) }
+            if (!plugin.isEnabled) return@Runnable
+            Bukkit.getScheduler().runTask(plugin, Runnable {
+                enemySettingsLoading = false
+                result.onSuccess { loaded ->
+                    enemySettings = loaded
+                    for ((id, state) in enemyRuntimeStates) {
+                        val mob = Bukkit.getEntity(id) as? LivingEntity ?: continue
+                        if (mob.isDead || !mob.isValid) continue
+                        val parameters = loaded[state.profile]
+                        val maxHealth = mob.getAttribute(Attribute.MAX_HEALTH)?.value ?: mob.health
+                        parameters.applyTo(mob, parameters.hpMultiplier(state.extraPlayers), mob.health / maxHealth)
+                        state.modelDef?.let {
+                            modelBridge.updateEntityScale(id, parameters.scale.toFloat())
+                            applyModelHitbox(mob, state, it)
+                        }
+                        displayFacade.removeEnemyNameplate(id)
+                        state.lastNameplate = null
+                    }
+                    report("enemies.yml を読み込み、敵パラメータを反映しました。")
+                }.onFailure {
+                    report("enemies.yml の読み込みに失敗しました。現在の設定を維持します。 ${it.message}")
+                }
+            })
+        })
     }
 
-    /**
-     * `/winter model attach <modelId>` で既存敵のモデルを上書きした際、
-     * AIアニメーション・口ボーン判定・スケールを新モデル定義へ同期する。
-     */
+    private fun bossPlayerDamage(specialDamage: Double): Double =
+        specialDamage * enemySettings[EnemyProfile.SNOW_ONI].attackDamage / EnemyProfile.SNOW_ONI.defaults.attackDamage
+
+    private fun bossHearthDamage(specialDamage: Double): Double =
+        specialDamage * enemySettings[EnemyProfile.SNOW_ONI].hearthDamage / EnemyProfile.SNOW_ONI.defaults.hearthDamage
+
+    private fun applyModelHitbox(mob: LivingEntity, state: EnemyRuntimeState, def: EnemyModelDefinition) {
+        val parameters = enemySettings[state.profile]
+        val hitboxScale = def.entityScaleOverride?.let { it * parameters.scale / def.scale }
+            ?: parameters.fallbackScale
+        mob.getAttribute(Attribute.SCALE)?.baseValue = hitboxScale.coerceIn(0.0625, 16.0)
+    }
+
+    private fun updateEnemyModel(mob: LivingEntity, state: EnemyRuntimeState) {
+        val attached = state.modelDef
+        if (attached != null) {
+            if (modelBridge.hasEntityModel(mob.uniqueId)) return
+            modelBridge.detachModel(mob)
+            state.modelDef = null
+            state.oneShotAnimTicks = 0
+            mob.getAttribute(Attribute.SCALE)?.baseValue = enemySettings[state.profile].fallbackScale
+            displayFacade.removeEnemyNameplate(mob.uniqueId)
+            state.lastNameplate = null
+        }
+        if (state.modelAttempts >= 3) {
+            warnModelFallback(state)
+            return
+        }
+        state.modelAttempts++
+        val def = state.desiredModel
+        if (def == null || !modelBridge.isAvailable ||
+            !tryAttachEnemyModel(modelBridge, mob, def.modelId, enemySettings[state.profile].scale.toFloat())
+        ) {
+            if (def == null || !modelBridge.isAvailable) state.modelAttempts = 3
+            if (state.modelAttempts == 3) warnModelFallback(state)
+            return
+        }
+        state.modelDef = def
+        applyModelHitbox(mob, state, def)
+        displayFacade.removeEnemyNameplate(mob.uniqueId)
+        state.lastNameplate = null
+        val spawn = def.animation("spawn")
+        if (spawn != null && modelBridge.playAnimation(mob, spawn)) {
+            state.oneShotAnimTicks = EnemyAnimationTiming.protectTicks(40L, modelBridge.animationTicks(mob, spawn), 1.0f)
+        } else {
+            def.animation("idle")?.let { modelBridge.playAnimation(mob, it, loop = true) }
+        }
+    }
+
+    private fun warnModelFallback(state: EnemyRuntimeState) {
+        val key = state.desiredModel?.modelId ?: state.type.name
+        if (warnedModelFallbacks.add(key)) {
+            plugin.logger.warning("敵モデル '$key' を表示できないため、バニラ表示を使用します。")
+        }
+    }
+
+    /** 管理コマンドで適用したモデルへアニメーション・当たり判定を同期する。 */
     fun syncAttachedModelOverride(entity: Entity, modelId: String) {
         val state = enemyRuntimeStates[entity.uniqueId] ?: return
-        val newDef = modelConfig.enemies[modelId]
-        state.modelDef = newDef
+        val definition = modelConfig.enemies[modelId]
+        state.desiredModel = definition
+        state.modelDef = definition
+        state.modelAttempts = 1
         state.oneShotAnimTicks = 0L
-        displayFacade.removeEnemyNameplate(entity.uniqueId) // 高さが変わるので作り直す
+        displayFacade.removeEnemyNameplate(entity.uniqueId)
         state.lastNameplate = null
-        if (entity is LivingEntity) {
-            if (state.type == EnemyType.SNOW_ONI) {
-                entity.isSilent = true
-            }
-            configureUndeadDaylightImmunity(entity)
-            val scaleAttr = entity.getAttribute(Attribute.SCALE)
-            if (newDef?.entityScaleOverride != null) {
-                scaleAttr?.baseValue = newDef.entityScaleOverride
-            } else {
-                scaleAttr?.baseValue = when (state.type) {
-                    EnemyType.SNOW_ONI -> combatTuning.snowOniVanillaScale
-                    EnemyType.ONI_MINION -> 0.78
-                    EnemyType.BANDIT -> 1.0
-                }
-            }
-            newDef?.animation("idle")?.let { idleAnim ->
-                modelBridge.playAnimation(entity, idleAnim, loop = true, forceRestart = true)
+        if (entity is LivingEntity && definition != null) {
+            applyModelHitbox(entity, state, definition)
+            definition.animation("idle")?.let {
+                modelBridge.playAnimation(entity, it, loop = true, forceRestart = true)
             }
         }
     }
@@ -662,7 +705,7 @@ class CombatServiceImpl(
                         if (bossHp == null) {
                             bossHp = entity.health
                             bossMaxHp = entity.getAttribute(Attribute.MAX_HEALTH)?.value
-                                ?: CombatBalance.SNOW_ONI_BASE_HP
+                                ?: enemySettings[EnemyProfile.SNOW_ONI].maxHp
                         }
                     }
                     EnemyType.ONI_MINION -> minions++
@@ -1487,11 +1530,8 @@ class CombatServiceImpl(
         val slowed = isMovementRestricted(mob, state)
         val running = player != null && !slowed
         val pathSpeed = if (running) 1.05 else EnemyTactics.MARCH_PATH_SPEED
-        val moveSpeed = when (type) {
-            EnemyType.BANDIT -> if (running) combatTuning.banditMoveSpeedRun else combatTuning.banditMoveSpeedWalk
-            EnemyType.ONI_MINION -> if (running) combatTuning.oniMinionMoveSpeedRun else combatTuning.oniMinionMoveSpeedWalk
-            EnemyType.SNOW_ONI -> if (running) combatTuning.snowOniMoveSpeedRun else combatTuning.snowOniMoveSpeedWalk
-        }
+        val parameters = enemySettings[state.profile]
+        val moveSpeed = if (running) parameters.runSpeed else parameters.walkSpeed
         mob.getAttribute(Attribute.MOVEMENT_SPEED)?.baseValue = moveSpeed
         if (boss && !slowed && combatTick >= state.nextFootstepSoundTick) {
             state.nextFootstepSoundTick = combatTick + 16L
@@ -1610,7 +1650,7 @@ class CombatServiceImpl(
     private fun holdEnemy(mob: Mob, state: EnemyRuntimeState) {
         state.navigation.stop(mob)
         mob.target = null
-        mob.getAttribute(Attribute.MOVEMENT_SPEED)?.baseValue = EnemyTactics.walkSpeed(state.type)
+        mob.getAttribute(Attribute.MOVEMENT_SPEED)?.baseValue = enemySettings[state.profile].walkSpeed
         mob.velocity = Vector(0.0, mob.velocity.y, 0.0)
     }
 
@@ -1642,14 +1682,10 @@ class CombatServiceImpl(
         for (victim in victims) {
             if (!eligibleDefender(victim, mob) || !mob.hasLineOfSight(victim) ||
                 !landsInArc(mob, strike.facing, victim.location, range, cosine)) continue
-            val damage = when (state.type) {
-                EnemyType.BANDIT -> combatTuning.banditAttackDamage
-                EnemyType.ONI_MINION -> combatTuning.oniMinionAttackDamage
-                EnemyType.SNOW_ONI -> when (move) {
-                    EnemyStrike.SWEEP -> combatTuning.snowOniAttackDamageSweep
-                    EnemyStrike.STOMP -> combatTuning.snowOniAttackDamageStomp
-                    else -> combatTuning.snowOniAttackDamageLeftRight
-                }
+            val damage = when (move) {
+                EnemyStrike.SWEEP -> bossPlayerDamage(combatTuning.snowOniAttackDamageSweep)
+                EnemyStrike.STOMP -> bossPlayerDamage(combatTuning.snowOniAttackDamageStomp)
+                else -> enemySettings[state.profile].attackDamage
             }
             val previousHealth = victim.health + victim.absorptionAmount
             damageFromEnemy(victim, damage, mob)
@@ -1675,14 +1711,10 @@ class CombatServiceImpl(
             val hearthRange = if (boss) combatTuning.snowOniHearthMeleeRange else if (state.type == EnemyType.BANDIT) 2.2 else 2.0
             if (hearthRegion.distanceToSurface(mob.location) <= hearthRange &&
                 (move != EnemyStrike.SWEEP || landsInArc(mob, strike.facing, surface, combatTuning.snowOniHearthMeleeRange + 0.5, cosine))) {
-                val damage = when (state.type) {
-                    EnemyType.BANDIT -> combatTuning.banditHearthDamage
-                    EnemyType.ONI_MINION -> combatTuning.oniMinionHearthDamage
-                    EnemyType.SNOW_ONI -> when (move) {
-                        EnemyStrike.SWEEP -> combatTuning.snowOniHearthDamageSweep
-                        EnemyStrike.STOMP -> combatTuning.snowOniHearthDamageStomp
-                        else -> combatTuning.snowOniHearthDamageMelee
-                    }
+                val damage = when (move) {
+                    EnemyStrike.SWEEP -> bossHearthDamage(combatTuning.snowOniHearthDamageSweep)
+                    EnemyStrike.STOMP -> bossHearthDamage(combatTuning.snowOniHearthDamageStomp)
+                    else -> enemySettings[state.profile].hearthDamage
                 }
                 baseDefenseService.damageHearth(damage, state.type.name.lowercase())
                 playStrikeImpact(surface.add(0.0, 0.8, 0.0))
@@ -2023,7 +2055,7 @@ class CombatServiceImpl(
             val playerLocation = player.location
             if (playerLocation.distanceSquared(center) > radiusSq) continue
             val prev = player.health + player.absorptionAmount
-            damageFromEnemy(player, combatTuning.snowOniJumpLandDamage, mob)
+            damageFromEnemy(player, bossPlayerDamage(combatTuning.snowOniJumpLandDamage), mob)
             if (player.health + player.absorptionAmount < prev && !player.isDead) {
                 val push = EnemyNavigation.forward(center, playerLocation) ?: Vector(state.jumpDirX, 0.0, state.jumpDirZ)
                 player.velocity = push.multiply(0.55).setY(0.38)
@@ -2035,10 +2067,12 @@ class CombatServiceImpl(
         if (enemyRuntimeStates.isEmpty()) return
         val activeGame = sessionService.phase == GamePhase.ACTIVE
         for ((id, state) in enemyRuntimeStates.toList()) {
-            val mob = Bukkit.getEntity(id) as? Mob ?: continue
-            if (!mob.isValid || mob.isDead) continue
-            updateNameplate(mob, state.type)
-            displayFacade.alignEnemyNameplate(mob)
+            val entity = Bukkit.getEntity(id) as? LivingEntity ?: continue
+            if (!entity.isValid || entity.isDead) continue
+            updateEnemyModel(entity, state)
+            updateNameplate(entity, state.type)
+            displayFacade.alignEnemyNameplate(entity)
+            val mob = entity as? Mob ?: continue
             if (kotatsuTrapService?.isEnemySleeping(id) == true) {
                 state.pendingStrike = null
                 state.pendingImpulse = null
@@ -2326,11 +2360,11 @@ class CombatServiceImpl(
         val state = enemyRuntimeStates[entity.uniqueId] ?: return
         if (!entity.isValid || entity.isDead) return
         val health = entity.health
-        val maxHealth = entity.getAttribute(Attribute.MAX_HEALTH)?.value ?: CombatLogic.computeBaseEnemyHp(type)
+        val maxHealth = entity.getAttribute(Attribute.MAX_HEALTH)?.value ?: enemySettings[state.profile].maxHp
         val key = "$health/$maxHealth"
         if (key == state.lastNameplate && displayFacade.hasEnemyNameplate(entity)) return
         state.lastNameplate = key
-        // バニラの名前札は、モデル使用中の透明な本体には描画されないため使わない
+        // ベースモブとモデルで共通の名前札を表示する。
         entity.customName(Component.text(EnemyNameplates.name(type)))
         entity.isCustomNameVisible = false
         val style = EnemyNameplates.style(type)
@@ -2338,7 +2372,9 @@ class CombatServiceImpl(
             target = entity,
             text = nameplateText.deserialize(EnemyNameplates.formatMiniMessage(type, health, maxHealth)),
             sessionId = sessionService.sessionId,
-            height = EnemyNameplates.modelHeight(state.modelDef?.modelId) ?: (entity.height + 0.35),
+            height = state.modelDef?.let { def ->
+                EnemyNameplates.modelHeight(def.modelId)?.let { it * enemySettings[state.profile].scale / def.scale }
+            } ?: (entity.height + 0.35),
             scale = style.scale,
             viewRange = style.viewRange,
             heightBlocks = style.heightBlocks
@@ -2813,10 +2849,11 @@ class CombatServiceImpl(
 
             kotatsuTrapService?.checkAndSmashByOniBoulder(impactLoc)
             if (hearthRegion.distanceToSurface(impactLoc) <= combatTuning.snowOniBoulderHearthHitRadius) {
-                baseDefenseService.damageHearth(combatTuning.snowOniBoulderHearthDamage, "snow_oni_boulder")
+                baseDefenseService.damageHearth(bossHearthDamage(combatTuning.snowOniBoulderHearthDamage), "snow_oni_boulder")
             }
 
             val shooter = proj.shooter as? LivingEntity
+            val damage = bossPlayerDamage(combatTuning.snowOniBoulderPlayerDamage)
             val splashRadiusSq = combatTuning.snowOniBoulderSplashRadius * combatTuning.snowOniBoulderSplashRadius
             for (player in world.players) {
                 if (player.isDead ||
@@ -2830,9 +2867,9 @@ class CombatServiceImpl(
                 val directHit = player == event.hitEntity
                 if (directHit || player.location.distanceSquared(impactLoc) <= splashRadiusSq) {
                     if (shooter != null) {
-                        damageFromEnemy(player, combatTuning.snowOniBoulderPlayerDamage, shooter)
+                        damageFromEnemy(player, damage, shooter)
                     } else {
-                        player.damage(combatTuning.snowOniBoulderPlayerDamage)
+                        player.damage(damage)
                     }
                     val nextTemp = temperatureService.getBodyTemperature(player.uniqueId) -
                         combatTuning.snowOniBoulderBodyTempDrop
@@ -2859,16 +2896,11 @@ class CombatServiceImpl(
         event.drops.clear()
         event.droppedExp = 0
         val deadState = enemyRuntimeStates.remove(entity.uniqueId)
-        if (deadState?.modelDef != null || modelBridge.hasEntityModel(entity.uniqueId)) {
-            // 死亡モーション（20tick）中に元モブが再表示されないよう透明化を維持し、トラッカーは消滅時(EntityRemoveFromWorldEvent)に破棄する
-            entity.isInvisible = true
-            entity.equipment?.clear()
-            if (deadState?.modelDef != null) {
-                // 元の生き物は 20tick で消えるので、その間に倒れきる速さにする
-                val clipTicks = deadState.modelDef?.animation("defeat")?.let { modelBridge.animationTicks(entity, it) }
-                val speed = EnemyAnimationTiming.speedToFit(clipTicks, DEATH_TICKS, DEATH_TICKS)
-                playEnemyStateAnim(entity, deadState, "defeat", loop = null, forceRestart = true, speed = speed)
-            }
+        if (deadState?.modelDef != null && modelBridge.hasEntityModel(entity.uniqueId)) {
+            // トラッカーは死亡モーションの終了後、エンティティ消滅時に破棄する。
+            val clipTicks = deadState.modelDef?.animation("defeat")?.let { modelBridge.animationTicks(entity, it) }
+            val speed = EnemyAnimationTiming.speedToFit(clipTicks, DEATH_TICKS, DEATH_TICKS)
+            playEnemyStateAnim(entity, deadState, "defeat", loop = null, forceRestart = true, speed = speed)
         }
         kotatsuTrapService?.onEnemyRemoved(entity.uniqueId)
         displayFacade.removeEnemyAlertPlate(entity.uniqueId)

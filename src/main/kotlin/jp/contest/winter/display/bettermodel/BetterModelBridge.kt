@@ -1,6 +1,5 @@
 package jp.contest.winter.display.bettermodel
 
-import jp.contest.winter.api.PdcKeys
 import kr.toxicity.model.api.BetterModel
 import kr.toxicity.model.api.animation.AnimationIterator
 import kr.toxicity.model.api.animation.AnimationModifier
@@ -11,12 +10,9 @@ import kr.toxicity.model.api.tracker.EntityTracker
 import kr.toxicity.model.api.tracker.ModelScaler
 import kr.toxicity.model.api.tracker.Tracker
 import kr.toxicity.model.api.tracker.TrackerModifier
-import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.entity.Entity
-import org.bukkit.entity.LivingEntity
 import org.bukkit.entity.Player
-import org.bukkit.persistence.PersistentDataType
 import java.util.UUID
 import java.util.logging.Logger
 
@@ -32,8 +28,7 @@ class BetterModelBridge(
         val entityId: UUID,
         val modelId: String,
         val worldName: String,
-        val tracker: EntityTracker,
-        val wasInitiallyInvisible: Boolean
+        val tracker: EntityTracker
     )
 
     private data class PropEntry(
@@ -61,50 +56,50 @@ class BetterModelBridge(
         }.getOrDefault(emptySet())
 
     override fun attachEntityModel(entity: Entity, modelId: String, scale: Float): Boolean {
-        val renderer = BetterModel.modelOrNull(modelId) ?: return false
-        val previous = entityTrackers.remove(entity.uniqueId)
-        val initialInvisible = previous?.wasInitiallyInvisible ?: ((entity as? LivingEntity)?.isInvisible == true)
-        previous?.let {
-            playback.clearTarget("entity:${entity.uniqueId}")
-            closeQuietly(it.tracker)
-        }
-        val safeScale = scale.takeIf { it.isFinite() && it > 0f } ?: 1.0f
-
+        var createdTracker: EntityTracker? = null
         return try {
-            val adapted = BukkitAdapter.adapt(entity)
-            val hideOption = EntityHideOption(
-                /* equipment = */ true,
-                /* fire = */ true,
-                /* visibility = */ true,
-                /* glowing = */ false
-            )
-            val tracker = renderer.getOrCreate(adapted, TrackerModifier.DEFAULT) { created ->
-                created.hideOption(hideOption)
-                // models.yml の scale を明示適用し、ベース entity Attribute.SCALE と二重乗算させない
+            val renderer = BetterModel.modelOrNull(modelId) ?: return false
+            detachModel(entity)
+            val hideBase = EntityHideOption(true, true, true, false)
+            val safeScale = scale.takeIf { it.isFinite() && it > 0f } ?: 1.0f
+            val tracker = renderer.getOrCreate(BukkitAdapter.adapt(entity), TrackerModifier.DEFAULT) { created ->
+                createdTracker = created
                 created.scaler(ModelScaler.value(safeScale))
+                // 配信開始前に検証し、モデルを受信した視聴者にだけ非表示を適用する。
+                created.hideOption(
+                    if (!created.isClosed && created.bones().isNotEmpty()) hideBase else EntityHideOption.FALSE
+                )
             }
-            if (entity is LivingEntity) {
-                // サーバー側でも透明化・装備解除して、死亡時20tick間や初期同期で元のモブが見えないようにする
-                entity.isInvisible = true
-                entity.equipment?.clear()
+            createdTracker = tracker
+            if (tracker.isClosed || tracker.bones().isEmpty()) {
+                closeQuietly(tracker)
+                return false
             }
-            entityTrackers[entity.uniqueId] = EntityEntry(
-                entityId = entity.uniqueId,
-                modelId = modelId,
-                worldName = entity.world.name,
-                tracker = tracker,
-                wasInitiallyInvisible = initialInvisible
-            )
+            // BetterModel がモデルを配信した視聴者にだけベース非表示を適用する。
+            // 未配信の視聴者にはバニラ表示が残る。
+            tracker.hideOption(hideBase)
+            entityTrackers[entity.uniqueId] = EntityEntry(entity.uniqueId, modelId, entity.world.name, tracker)
             true
         } catch (t: Throwable) {
-            logger.warning("[BetterModelBridge] Failed to attach model '$modelId' to entity ${entity.uniqueId}: ${t.message}")
+            createdTracker?.let(::closeQuietly)
+            logger.warning("[BetterModelBridge] モデル '$modelId' を ${entity.uniqueId} に適用できません: ${t.message}")
             false
         }
     }
 
-    override fun hasEntityModel(entityId: UUID): Boolean = entityTrackers.containsKey(entityId)
+    override fun hasEntityModel(entityId: UUID): Boolean {
+        val entry = entityTrackers[entityId] ?: return false
+        if (!entry.tracker.isClosed) return true
+        detachModel(entityId)
+        return false
+    }
 
-    override fun getAttachedModelId(entityId: UUID): String? = entityTrackers[entityId]?.modelId
+    override fun getAttachedModelId(entityId: UUID): String? =
+        entityTrackers[entityId]?.takeUnless { it.tracker.isClosed }?.modelId
+
+    override fun updateEntityScale(entityId: UUID, scale: Float) {
+        entityTrackers[entityId]?.tracker?.takeUnless { it.isClosed }?.scaler(ModelScaler.value(scale))
+    }
 
     override fun spawnPropModel(key: String, location: Location, modelId: String, yaw: Float): Boolean {
         val world = location.world ?: return false
@@ -341,16 +336,6 @@ class BetterModelBridge(
         playback.clearTarget("entity:$entityId")
         val entry = entityTrackers.remove(entityId) ?: return false
         closeQuietly(entry.tracker)
-        val entity = Bukkit.getEntity(entityId)
-        if (
-            entity is LivingEntity &&
-            entity.isValid &&
-            !entity.isDead &&
-            !entry.wasInitiallyInvisible &&
-            !entity.persistentDataContainer.has(PdcKeys.ENEMY_TYPE, PersistentDataType.STRING)
-        ) {
-            entity.isInvisible = false
-        }
         return true
     }
 

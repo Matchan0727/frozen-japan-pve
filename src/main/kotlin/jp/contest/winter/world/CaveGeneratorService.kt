@@ -1,0 +1,207 @@
+package jp.contest.winter.world
+
+import jp.contest.winter.api.AnchorPoint
+import jp.contest.winter.api.BlockPos
+import jp.contest.winter.api.BoundingBox3i
+import jp.contest.winter.api.SeasonStage
+import jp.contest.winter.api.ZoneId
+import jp.contest.winter.setup.MapConfigManager
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.NamedTextColor
+import org.bukkit.Bukkit
+import org.bukkit.World
+import org.bukkit.block.Block
+import org.bukkit.block.TileState
+import org.bukkit.block.data.BlockData
+import org.bukkit.entity.Player
+import org.bukkit.plugin.java.JavaPlugin
+import org.bukkit.scheduler.BukkitTask
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
+import java.util.logging.Level
+import kotlin.random.Random
+
+class CaveGeneratorService(
+    private val plugin: JavaPlugin,
+    private val manager: MapConfigManager,
+    private val stages: MapStageServiceImpl,
+    private val tickets: ChunkTicketRegistry,
+    private val available: () -> Boolean
+) {
+    private companion object {
+        const val BLOCKS_PER_TICK = 300
+        const val TICKET_OWNER = "setup-cave"
+        val protectedZones = listOf(ZoneId.BASE_TOWN, ZoneId.BRIDGE_RIVER, ZoneId.CITY)
+    }
+
+    private class Rejected(message: String) : RuntimeException(message)
+    private val undo = CaveUndoStore(plugin.dataFolder.toPath().resolve("cave-undo"))
+    private var task: BukkitTask? = null
+    private val heldChunks = mutableSetOf<String>()
+    val busy get() = task != null
+
+    fun generate(player: Player, length: Int = 60, seed: Long = Random.nextLong()): Int {
+        val location = player.location
+        val origin = AnchorPoint(location.x, location.y, location.z, location.yaw)
+        val parameters = CaveParameters(origin, length.coerceIn(35, 90), seed)
+        val world = player.world
+        return start(player) { notify ->
+            notify("洞窟生成を準備します（長さ ${parameters.length}、シード $seed）。")
+            val plan = await(background { CaveTerrainPlanner.plan(parameters) })
+            generateIn(world, plan, notify)
+        }
+    }
+
+    fun sync(player: Player): Int = start(player) { notify ->
+        val cave = manager.cave ?: throw Rejected("同期する洞窟が登録されていません。")
+        val targets = SeasonStage.entries.map { stage ->
+            stages.getDedicatedWorld(stage) ?: throw Rejected("${stage.displayName}の登録ワールドが未ロードです。")
+        }.distinctBy { it.uid }
+        val plan = await(background { CaveTerrainPlanner.plan(cave.parameters) })
+        for (world in targets) validate(world, plan.bounds)
+        val remaining = targets.filterNot { it.uid in cave.worlds }
+        for (world in remaining) generateIn(world, plan, notify)
+        notify("洞窟同期完了（今回 ${remaining.size}／対象 ${targets.size} ワールド、シード ${cave.parameters.seed}）。")
+    }
+
+    fun undo(player: Player): Int {
+        val world = player.world
+        return start(player) { notify ->
+            val worldId = world.uid
+            val snapshot = await(background { undo.read(worldId) })
+                ?: throw Rejected("${world.name} に復元用の洞窟スナップショットがありません。")
+            val bounds = snapshot.bounds
+            validate(world, bounds)
+            loadChunks(world, snapshot.blocks.keys, generate = false)
+            // 生成後に置かれたチェスト等も、内容を失わないよう全件確認する。
+            visit(world, bounds, snapshot.blocks.keys) { pos -> checkTile(world, pos) }
+            val data = parseData(snapshot.blocks.values)
+            visit(world, bounds, snapshot.blocks.entries) { (pos, value) ->
+                setBlock(world, pos, data.getValue(value))
+            }
+            manager.removeCaveWorld(snapshot.parameters, world.uid)
+            await(background { undo.remove(worldId) })
+            notify("洞窟 Undo 完了（${world.name}、${snapshot.blocks.size} ブロック）。")
+        }
+    }
+
+    fun close() {
+        task?.cancel()
+        task = null
+        releaseChunks()
+    }
+
+    private fun start(player: Player, work: suspend SequenceScope<Unit>.((String) -> Unit) -> Unit): Int {
+        fun notify(message: String, color: NamedTextColor) = player.sendMessage(Component.text(message, color))
+        if (!available() || busy) {
+            notify(if (busy) "別の洞窟処理が進行中です。" else "洞窟操作はブロック復旧済みのロビーで実行してください。", NamedTextColor.RED)
+            return 0
+        }
+        val steps = sequence { work { notify(it, NamedTextColor.GREEN) } }.iterator()
+        task = Bukkit.getScheduler().runTaskTimer(plugin, Runnable {
+            try {
+                if (steps.hasNext()) steps.next() else close()
+            } catch (exception: Exception) {
+                val cause = (exception as? CompletionException)?.cause ?: exception
+                if (cause is Rejected) {
+                    notify(cause.message.orEmpty(), NamedTextColor.RED)
+                } else {
+                    plugin.logger.log(Level.WARNING, "洞窟処理を中断しました。保存済みの Undo データは保持します。", cause)
+                    notify("洞窟処理を中断しました。詳細はサーバーログを確認してください。", NamedTextColor.RED)
+                }
+                close()
+            }
+        }, 1L, 1L)
+        return 1
+    }
+
+    private suspend fun SequenceScope<Unit>.generateIn(world: World, plan: CaveGenerationPlan, notify: (String) -> Unit) {
+        validate(world, plan.bounds)
+        val worldId = world.uid
+        val data = parseData(plan.blocks.values)
+        val previous = await(background { undo.read(worldId) })
+        loadChunks(world, plan.blocks.keys, generate = true)
+        val original = LinkedHashMap<BlockPos, String>(plan.blocks.size)
+        visit(world, plan.bounds, plan.blocks.keys) { pos ->
+            val block = checkTile(world, pos)
+            original[pos] = block.blockData.asString
+        }
+        // 同一計画の再試行では、部分適用済みでも最初の生成前データを残す。
+        if (previous?.parameters != plan.parameters || previous.blocks.keys != plan.blocks.keys) {
+            await(background { undo.write(worldId, CaveUndoSnapshot(plan.parameters, original)) })
+        }
+        visit(world, plan.bounds, plan.blocks.entries) { (pos, value) ->
+            setBlock(world, pos, data.getValue(value))
+        }
+        manager.registerCave(plan, world.uid)
+        releaseChunks()
+        notify("洞窟生成完了（${world.name}、${plan.blocks.size} ブロック、シード ${plan.parameters.seed}）。")
+    }
+
+    private fun checkTile(world: World, pos: BlockPos): Block {
+        val block = world.getBlockAt(pos.x, pos.y, pos.z)
+        if (block.state is TileState) {
+            throw Rejected("${world.name} の (${pos.x}, ${pos.y}, ${pos.z}) に内容を持つブロックがあるため、処理を中止しました。")
+        }
+        return block
+    }
+
+    private fun setBlock(world: World, pos: BlockPos, data: BlockData) {
+        val block = checkTile(world, pos)
+        if (block.blockData != data) block.setBlockData(data, false)
+    }
+
+    private fun parseData(values: Collection<String>) = values.toSet().associateWith { value ->
+        Bukkit.createBlockData(if (':' in value.substringBefore('[')) value else "minecraft:$value")
+    }
+
+    private fun validate(world: World, bounds: BoundingBox3i) {
+        if (Bukkit.getWorld(world.uid) !== world) throw Rejected("${world.name} が未ロードです。")
+        if (bounds.minY < world.minHeight || bounds.maxY >= world.maxHeight) {
+            throw Rejected("${world.name} の高さ制限と生成・復元範囲が重なります。")
+        }
+        val zones = manager.currentConfig.mapAnchors.zones
+        val regions = protectedZones.associate { zone ->
+            zone.name to (zones[zone] ?: throw Rejected("保護領域 ${zone.name} を登録してください。"))
+        } + ("HearthRegion" to manager.hearthRegion.toBoundingBox3i())
+        val conflict = bounds.protectionConflict(regions)
+        if (conflict != null) throw Rejected("洞窟の範囲が保護領域 $conflict と重なります。")
+    }
+
+    private suspend fun SequenceScope<Unit>.loadChunks(world: World, positions: Set<BlockPos>, generate: Boolean) {
+        for ((x, z) in positions.mapTo(linkedSetOf()) { (it.x shr 4) to (it.z shr 4) }) {
+            val chunk = await(world.getChunkAtAsync(x, z, generate))
+            if (chunk == null || !world.isChunkLoaded(x, z)) {
+                throw Rejected("${world.name} のチャンク ($x, $z) を読み込めませんでした。")
+            }
+            val owner = "$TICKET_OWNER:$x:$z"
+            tickets.hold(owner, world, x * 16.0 + 8, z * 16.0 + 8, 0.0)
+            heldChunks.add(owner)
+            yield(Unit)
+        }
+    }
+
+    private fun releaseChunks() {
+        heldChunks.forEach(tickets::release)
+        heldChunks.clear()
+    }
+
+    private suspend fun <T> SequenceScope<Unit>.visit(
+        world: World, bounds: BoundingBox3i, entries: Iterable<T>, action: (T) -> Unit
+    ) {
+        val iterator = entries.iterator()
+        while (iterator.hasNext()) {
+            validate(world, bounds)
+            var count = 0
+            while (iterator.hasNext() && count++ < BLOCKS_PER_TICK) action(iterator.next())
+            yield(Unit)
+        }
+    }
+
+    private fun <T> background(action: () -> T) = CompletableFuture.supplyAsync(action)
+
+    private suspend fun <T> SequenceScope<Unit>.await(future: CompletableFuture<T>): T {
+        while (!future.isDone) yield(Unit)
+        return future.join()
+    }
+}

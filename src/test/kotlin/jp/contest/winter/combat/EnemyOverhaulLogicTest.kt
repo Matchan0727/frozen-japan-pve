@@ -327,9 +327,9 @@ class EnemyOverhaulLogicTest {
         assertTrue(tuning.snowOniBoulderWindupTicks <= 15L)
 
         // 雪鬼の攻撃力（大幅強化）
-        assertTrue(tuning.snowOniAttackDamageLeftRight >= 12.0)
+        assertTrue(EnemyProfile.SNOW_ONI.defaults.attackDamage >= 12.0)
         assertTrue(tuning.snowOniAttackDamageSweep >= 14.0)
-        assertTrue(tuning.snowOniHearthDamageMelee >= 18.0)
+        assertTrue(EnemyProfile.SNOW_ONI.defaults.hearthDamage >= 18.0)
         assertTrue(tuning.snowOniBoulderPlayerDamage >= 10.0)
         assertTrue(tuning.snowOniBoulderHearthDamage >= 14.0)
 

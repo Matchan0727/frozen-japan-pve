@@ -57,6 +57,13 @@ internal class UiClickRouter(
         private val points = mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 2, ItemId.REPAIR_KIT to 5)
     }
 
+    private fun plainHearthDelivery(player: Player, binchotanOnly: Boolean = false): String {
+        val message = jp.contest.winter.ui.dialog.BaseDashboardDialog
+            .deliverAllMatchingFromInventory(player, base(), skill(), binchotanOnly)
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+            .serialize(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize(message))
+    }
+
     fun forget(player: Player) {
         views.remove(player)
         shaders.remove(player)
@@ -126,7 +133,7 @@ internal class UiClickRouter(
                 fields += screen.field("sleep", "${sleep.sleepingCount}/${sleep.requiredCount}")
                 fields += screen.field("upgradeCost", progressText)
                 tips["upgrade"] = "大囲炉裏 Lv.${levelSpec.level} ${levelSpec.displayName}\n$progressText"
-                tips["deposit"] = "薪・スクラップ・応急修復材をすべて納品"
+                tips["deposit"] = "薪・スクラップ・応急修復材を修復資材へ納品。備長炭は大囲炉裏へ納品"
             }
             "cold" -> with(temp().diagnose(p)) {
                 val r = temp().getPlayerResistance(p)
@@ -134,6 +141,16 @@ internal class UiClickRouter(
                 val hearthLv = base().currentHearthLevel
                 val values = listOf(effectiveTempC, r.baseResistanceC, r.armorBonusC, r.foodBuffBonusC,
                     r.offhandBonusC + r.huddleBonusC + r.vehicleBonusC + r.blessingBonusC)
+                val caveLayer = temp().caveClimateAt(p.location)?.layer?.displayName
+                val warmerSeconds = temp().handWarmerSeconds(p.uniqueId)
+                val status = listOfNotNull(
+                    caveLayer?.let { "洞窟・$it" },
+                    "カイロ +${r.handWarmerBonusC.roundToInt()}℃ 残${warmerSeconds}秒".takeIf { warmerSeconds > 0 }
+                ).joinToString("　")
+                if (status.isNotBlank()) {
+                    val line = screen.field("advice", status, 0x693C89)
+                    fields += line.copy(row = line.row - 1)
+                }
                 values.forEachIndexed { i, value ->
                     val bar = screen.slots.getValue("bar$i")
                     val step = (kotlin.math.abs(value) / 2.0).roundToInt().coerceIn(0, 20)
@@ -164,7 +181,7 @@ internal class UiClickRouter(
                 tips["details"] = "必要素材・キット作成"
             }
             "craft" -> {
-                tips["recipes"] = "全レシピ・応急修復材・雪上軽トラ"
+                tips["recipes"] = "全レシピ・携帯カイロ・応急修復材・雪上軽トラ"
                 val recipes = skill().getRecipes().associateBy { it.id }
                 for (b in screen.buttons.filter { it.hover != null }) {
                     val r = recipes[b.hover] ?: continue
@@ -226,21 +243,16 @@ internal class UiClickRouter(
             }
             "deposit" -> {
                 val materials = counts.filterKeys { it in points }
-                if (materials.isEmpty()) "納品できる資材がありません"
-                else {
-                    var delivered = 0
-                    for ((item, n) in materials) {
-                        if (service.consumeItem(p, item, n)) delivered += points.getValue(item) * n
-                    }
-                    if (delivered > 0) base().addRepairMaterial(delivered, p.uniqueId)
-                    "修復資材 ＋$delivered"
+                var delivered = 0
+                for ((item, n) in materials) {
+                    if (service.consumeItem(p, item, n)) delivered += points.getValue(item) * n
                 }
+                if (delivered > 0) base().addRepairMaterial(delivered, p.uniqueId)
+                val charcoal = plainHearthDelivery(p, binchotanOnly = true)
+                listOfNotNull("修復資材 ＋$delivered".takeIf { delivered > 0 }, charcoal.takeIf { it.isNotBlank() })
+                    .joinToString("　").ifBlank { "納品できる資材がありません" }
             }
-            "upgrade" -> {
-                val rawMsg = jp.contest.winter.ui.dialog.BaseDashboardDialog.deliverAllMatchingFromInventory(p, base(), service)
-                net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
-                    .serialize(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize(rawMsg))
-            }
+            "upgrade" -> plainHearthDelivery(p)
             "summon" -> {
                 val type = if (view.selected == "snow") AllyType.SNOWMAN else AllyType.DOG
                 if (!enough(counts, AllySummonBalance.costFor(type))) "召喚素材が不足しています"

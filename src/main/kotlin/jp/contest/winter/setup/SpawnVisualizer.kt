@@ -1,5 +1,6 @@
 package jp.contest.winter.setup
 
+import jp.contest.winter.api.BoundingBox3i
 import jp.contest.winter.api.PdcKeys
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
@@ -93,7 +94,10 @@ class SpawnVisualizer(
     private fun render(player: Player, preview: Preview) {
         val world = player.world
         preview.labels.values.removeIf { !it.isValid }
-        renderHearthRegionOutline(player, preview)
+        renderRegionOutline(player, manager.hearthRegion.toBoundingBox3i(), Color.ORANGE, 0.5)
+        manager.cave?.takeIf { world.uid in it.worlds }?.let {
+            renderRegionOutline(player, it.bounds, Color.AQUA, 1.5)
+        }
         for (kind in PointKind.entries.filter { it != PointKind.FUTON }) {
             manager.points(kind).forEachIndexed { index, point ->
                 val loc = point.toLocation(world)
@@ -143,26 +147,21 @@ class SpawnVisualizer(
         }
     }
 
-    private fun renderHearthRegionOutline(player: Player, preview: Preview) {
+    private fun renderRegionOutline(player: Player, region: BoundingBox3i, color: Color, step: Double) {
         val world = player.world
-        val region = manager.hearthRegion
-        val center = region.center()
-        if (!world.isChunkLoaded(center.x.toInt() shr 4, center.z.toInt() shr 4)) return
-        val dx = center.x - player.location.x
-        val dy = center.y - player.location.y
-        val dz = center.z - player.location.z
-        if (dx * dx + dy * dy + dz * dz > 128.0 * 128.0) return
-
-        val minX = region.boxMinX
-        val minY = region.boxMinY
-        val minZ = region.boxMinZ
-        val maxX = region.boxMaxX
-        val maxY = region.boxMaxY
-        val maxZ = region.boxMaxZ
-        val orangeDust = Particle.DustOptions(Color.fromRGB(255, 140, 0), 1.3f)
-        val step = 0.5
+        val location = player.location
+        val minX = region.minX.toDouble()
+        val minY = region.minY.toDouble()
+        val minZ = region.minZ.toDouble()
+        val maxX = region.maxX + 1.0
+        val maxY = region.maxY + 1.0
+        val maxZ = region.maxZ + 1.0
+        val dust = Particle.DustOptions(color, 1.3f)
         fun edgeDot(x: Double, y: Double, z: Double) {
-            player.spawnParticle(Particle.DUST, x, y, z, 1, 0.0, 0.0, 0.0, 0.0, orangeDust)
+            if (world.isChunkLoaded(kotlin.math.floor(x).toInt() shr 4, kotlin.math.floor(z).toInt() shr 4) &&
+                location.distanceSquared(org.bukkit.Location(world, x, y, z)) <= 128.0 * 128.0) {
+                player.spawnParticle(Particle.DUST, x, y, z, 1, 0.0, 0.0, 0.0, 0.0, dust)
+            }
         }
         var x = minX
         while (x <= maxX + 1.0e-6) {

@@ -253,6 +253,8 @@ class DialogStationController(
         if (HearthWeaponGuard.shouldIgnoreRightClick(mainCustomId, mainHand.type, mainSpecial, extraIgnored)) {
             return
         }
+        if (skillService.identifyItem(offHand) == ItemId.HAND_WARMER &&
+            mainCustomId != ItemId.BINCHOTAN && mainCustomId != ItemId.YUNOHANA) return
         if (mainHand.type.isAir) {
             val offSpecial = offHand.persistentDataContainer.has(setupWandKey, PersistentDataType.BYTE) ||
                 offHand.persistentDataContainer.has(lobbyItemKey, PersistentDataType.BYTE)
@@ -303,6 +305,32 @@ class DialogStationController(
         }
 
         val session = sessionProvider()
+        if (session.phase == GamePhase.ACTIVE && player.uniqueId in session.getParticipants()) {
+            when (mainCustomId) {
+                ItemId.BINCHOTAN -> {
+                    val delivery = baseDefense.deliverBinchotan(player, 1)
+                    if (delivery.consumed > 0) {
+                        mainHand.amount -= delivery.consumed
+                        player.inventory.setItemInMainHand(mainHand.takeIf { it.amount > 0 })
+                        val detail = delivery.newLevel?.let { " 大囲炉裏 Lv.$it に強化！" } ?: ""
+                        player.sendActionBar(Component.text("備長炭を納品（薪 +${delivery.firewood}）$detail"))
+                    } else {
+                        player.sendActionBar(Component.text("大囲炉裏のHPと必要な薪は満たされています"))
+                    }
+                    return
+                }
+                ItemId.YUNOHANA -> {
+                    mainHand.amount -= 1
+                    player.inventory.setItemInMainHand(mainHand.takeIf { it.amount > 0 })
+                    baseDefense.infuseYunohana(player.world, session.getParticipants()) { id, amount ->
+                        temperatureService.setBodyTemperature(id, temperatureService.getBodyTemperature(id) + amount)
+                    }
+                    player.sendActionBar(Component.text("湯の花投入！ 大囲炉裏と近くの味方が回復"))
+                    return
+                }
+                else -> Unit
+            }
+        }
         if (session.phase == GamePhase.ACTIVE &&
             baseDefense.currentHearthLevel < baseDefense.hearthUpgradeConfig.maxLevel &&
             !mainHand.type.isAir

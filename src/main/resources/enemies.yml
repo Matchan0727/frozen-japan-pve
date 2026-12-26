@@ -1,0 +1,48 @@
+# 最大HP = max-hp × (1 + 追加参加者数 × player-count-hp-step)
+# 参加者数の上下限は config/presets.yml、実効最大HPの上限はサーバー属性設定に従います。
+# scale はモデル表示倍率。fallback-scale は省略時、標準のバニラ倍率に scale の変更比を適用します。
+winter_bandit:
+  max-hp: 28
+  player-count-hp-step: 0.25
+  attack-damage: 5.5
+  hearth-damage: 5.5
+  walk-speed: 0.31
+  run-speed: 0.43
+  knockback-resistance: 0.0
+  scale: 1.0
+winter_bandit_firewood:
+  max-hp: 34
+  player-count-hp-step: 0.25
+  attack-damage: 6.0
+  hearth-damage: 6.0
+  walk-speed: 0.29
+  run-speed: 0.40
+  knockback-resistance: 0.12
+  scale: 1.0
+winter_bandit_food:
+  max-hp: 24
+  player-count-hp-step: 0.25
+  attack-damage: 5.0
+  hearth-damage: 5.0
+  walk-speed: 0.33
+  run-speed: 0.45
+  knockback-resistance: 0.0
+  scale: 1.0
+oni_minion:
+  max-hp: 18
+  player-count-hp-step: 0.25
+  attack-damage: 3.8
+  hearth-damage: 4.5
+  walk-speed: 0.39
+  run-speed: 0.46
+  knockback-resistance: 0.0
+  scale: 0.85
+snow_oni:
+  max-hp: 600
+  player-count-hp-step: 0.17
+  attack-damage: 13.0
+  hearth-damage: 20.0
+  walk-speed: 0.29
+  run-speed: 0.38
+  knockback-resistance: 0.80
+  scale: 1.5

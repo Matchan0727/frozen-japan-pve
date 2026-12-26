@@ -89,6 +89,17 @@ cooking-recipes:
       SCRAP: 1
 
 tech-recipes:
+  - id: hand_warmer
+    result-item: HAND_WARMER
+    result-amount: 2
+    required-level: 1
+    exp-reward: 25
+    description: "右クリックで60秒間、耐寒 +12℃"
+    ingredients:
+      YUNOHANA: 1
+      BINCHOTAN: 2
+      SCRAP: 1
+
   - id: repair_kit
     result-item: REPAIR_KIT
     result-amount: 1

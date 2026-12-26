@@ -4,6 +4,7 @@ import com.mojang.brigadier.Command
 import com.mojang.brigadier.LiteralMessage
 import com.mojang.brigadier.arguments.DoubleArgumentType
 import com.mojang.brigadier.arguments.IntegerArgumentType
+import com.mojang.brigadier.arguments.LongArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.context.CommandContext
 import io.papermc.paper.command.brigadier.CommandSourceStack
@@ -48,6 +49,7 @@ import jp.contest.winter.ui.dialog.DialogService
 import jp.contest.winter.ui.dialog.DialogTestScreens
 import jp.contest.winter.ui.hud.HudServiceImpl
 import jp.contest.winter.world.BaseDefenseServiceImpl
+import jp.contest.winter.world.CaveGeneratorService
 import jp.contest.winter.world.SnowVehicleService
 import jp.contest.winter.world.VehicleBalance
 import net.kyori.adventure.text.Component
@@ -87,8 +89,14 @@ object WinterCommand {
         modelAssetDeployer: BetterModelAssetDeployer,
         requestBetterModelReload: () -> Boolean,
         hearthVisualService: HearthVisualService,
-        hearthTemplateManager: HearthTemplateManager
+        hearthTemplateManager: HearthTemplateManager,
+        caveGenerator: CaveGeneratorService,
+        itemCatalog: ItemCatalog
     ) {
+        fun openItemCatalog(ctx: CommandContext<CommandSourceStack>): Int = runAsPlayer(ctx) { player ->
+            itemCatalog.open(player)
+            Command.SINGLE_SUCCESS
+        }
         val modelCommand = ModelDebugCommand.buildSubcommand(
             modelBridgeProvider = { modelBridge },
             modelConfigProvider = { modelConfig },
@@ -421,6 +429,11 @@ object WinterCommand {
             .then(
                 Commands.literal("enemy")
                     .requires { it.sender.isOp || it.sender.hasPermission("winter.admin") }
+                    .then(Commands.literal("reload").executes { ctx ->
+                        val sender = ctx.source.sender
+                        combatImpl.reloadEnemySettings { sender.sendMessage(Component.text(it)) }
+                        Command.SINGLE_SUCCESS
+                    })
                     .then(Commands.literal("knockback").executes { ctx -> debugEnemyImpact(ctx, combatImpl, false) })
                     .then(Commands.literal("blowaway").executes { ctx -> debugEnemyImpact(ctx, combatImpl, true) })
             )
@@ -657,8 +670,15 @@ object WinterCommand {
                     )
             )
             .then(
+                Commands.literal("items")
+                    .requires { WinterPermissions.hasAdmin(it) }
+                    .executes(::openItemCatalog)
+            )
+            .then(
                 Commands.literal("give")
                     .requires { WinterPermissions.hasAdmin(it) }
+                    .executes(::openItemCatalog)
+                    .then(Commands.literal("gui").executes(::openItemCatalog))
                     .then(
                         Commands.argument("itemId", StringArgumentType.word())
                             .suggests { _, builder ->
@@ -969,6 +989,26 @@ object WinterCommand {
                 Commands.literal("setup")
                     .requires { WinterPermissions.hasAdmin(it) }
                     .executes { ctx -> openDialogWith(ctx) { setupDialog.openMain(it) } }
+                    .then(Commands.literal("generate").then(
+                        Commands.literal("cave")
+                            .executes { ctx -> runAsPlayer(ctx) { caveGenerator.generate(it) } }
+                            .then(Commands.argument("length", IntegerArgumentType.integer())
+                                .executes { ctx -> runAsPlayer(ctx) {
+                                    caveGenerator.generate(it, IntegerArgumentType.getInteger(ctx, "length"))
+                                } }
+                                .then(Commands.argument("seed", LongArgumentType.longArg())
+                                    .executes { ctx -> runAsPlayer(ctx) {
+                                        caveGenerator.generate(it, IntegerArgumentType.getInteger(ctx, "length"), LongArgumentType.getLong(ctx, "seed"))
+                                    } }
+                                )
+                            )
+                    ))
+                    .then(Commands.literal("undo").then(
+                        Commands.literal("cave").executes { ctx -> runAsPlayer(ctx, caveGenerator::undo) }
+                    ))
+                    .then(Commands.literal("sync").then(
+                        Commands.literal("cave").executes { ctx -> runAsPlayer(ctx, caveGenerator::sync) }
+                    ))
                     .then(Commands.literal("visualize").apply {
                         executes { ctx -> openDialogWith(ctx) { setupWandController.visualize(it) } }
                         for (mode in listOf("on", "off", "toggle")) {
@@ -1306,14 +1346,19 @@ object WinterCommand {
         return Command.SINGLE_SUCCESS
     }
 
-    private fun openDialogWith(ctx: CommandContext<CommandSourceStack>, opener: (Player) -> Unit): Int {
+    private fun openDialogWith(ctx: CommandContext<CommandSourceStack>, opener: (Player) -> Unit): Int =
+        runAsPlayer(ctx) { player ->
+            opener(player)
+            Command.SINGLE_SUCCESS
+        }
+
+    private fun runAsPlayer(ctx: CommandContext<CommandSourceStack>, action: (Player) -> Int): Int {
         val sender = ctx.source.sender
         if (sender !is Player) {
             sender.sendMessage(miniMessage.deserialize("<red>このコマンドはプレイヤーのみ実行できます。</red>"))
             return 0
         }
-        opener(sender)
-        return Command.SINGLE_SUCCESS
+        return action(sender)
     }
 
     private fun giveCustomItem(

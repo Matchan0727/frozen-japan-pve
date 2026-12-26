@@ -318,7 +318,7 @@ class WorldBlockServiceTest {
     }
 
     @Test
-    fun logsGiveFirewoodOnceUntilRegrowthAndStopDiscardsTimers() {
+    fun logsGiveFirewoodOnceUntilRegrowthAndStopRestoresImmediately() {
         val harvest = HarvestableBlockService(listOf(HarvestableBlockRule.logs()))
         var block = Material.STRIPPED_BIRCH_WOOD
         val rewards = mutableListOf<Pair<ItemId, Int>>()
@@ -334,7 +334,9 @@ class WorldBlockServiceTest {
         harvest.tick(10)
         assertEquals(Material.STRIPPED_BIRCH_WOOD, block)
         assertTrue(cut())
-        harvest.clear()
+        harvest.restoreAll()
+        assertEquals(Material.STRIPPED_BIRCH_WOOD, block)
+        assertFalse(harvest.waiting(key))
         block = Material.STONE
         harvest.tick(500)
         assertEquals(Material.STONE, block)

@@ -2,6 +2,7 @@ import json
 import re
 from PIL import Image
 from build_pack_and_kt import PACK, KT, PREVIEW, ROOT, strip_at, SCALE, TILE, COLUMNS
+from actionbar import ACTIONBAR_PREVIEW, ACTIONBAR_Y_SHIFT, TEXT_GROUPS, uses_actionbar
 
 
 def validate():
@@ -96,6 +97,39 @@ def validate():
         assert unit.size == (10*SCALE, 8*SCALE) and unit.getchannel("A").getbbox()[2] == 10*SCALE
     gauges = json.loads((PACK / "font/ui_gauge.json").read_text())["providers"]
     assert len(gauges) == 105 and all(p["height"] == p["ascent"] == 4 for p in gauges)
+    hud = json.loads((PACK / "font/ui_hud.json").read_text())["providers"]
+    expected = {}
+    for p in hud:
+        name = p["file"].split("/")[-1].removeprefix("hud_").removesuffix(".png").rsplit("_", 1)[0]
+        if uses_actionbar(name):
+            expected[p["chars"][0]] = p
+    actionbar = json.loads((PACK / "font/ui_actionbar.json").read_text())["providers"]
+    actual = set()
+    for p in actionbar:
+        chars, = p["chars"]
+        assert not actual.intersection(chars)
+        actual.update(chars)
+        original = expected.get(chars)
+        base_ascent = original["ascent"] if original else 7
+        base_height = original["height"] if original else 8
+        assert p["ascent"] == base_ascent + ACTIONBAR_Y_SHIFT
+        assert p["height"] == max(base_height, p["ascent"])
+        with Image.open(PACK / "textures" / p["file"].split(":")[1]) as im:
+            assert im.height == p["height"] * SCALE and max(im.size) <= 256
+            assert im.getchannel("A").getbbox()[3] <= base_height * SCALE
+            if original:
+                with Image.open(PACK / "textures" / original["file"].split(":")[1]) as before:
+                    assert im.width == before.width
+                    assert im.crop((0, 0, before.width, before.height)).tobytes() == before.tobytes()
+            else:
+                advance = dict((text, width) for width, text in TEXT_GROUPS)[chars]
+                cell = (advance - 1) * SCALE
+                assert im.width == cell * len(chars)
+                for x in range(0, im.width, cell):
+                    assert im.getchannel("A").crop((x, 0, x+cell, im.height)).getbbox()[2] == cell
+    assert actual == expected.keys() | set("".join(text for _, text in TEXT_GROUPS))
+    with Image.open(ACTIONBAR_PREVIEW) as preview:
+        assert preview.size == (704*SCALE, 138*SCALE)
     assert Image.open(PREVIEW).size == (300*SCALE, 189*SCALE)
     print(f"UI OK ({len(seen)} glyphs)")
 

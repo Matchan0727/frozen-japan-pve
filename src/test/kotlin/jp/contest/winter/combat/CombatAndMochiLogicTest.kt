@@ -135,12 +135,7 @@ class CombatAndMochiLogicTest {
     }
 
     @Test
-    fun `enemy hp and wave spawn plan scale by player count and stage`() {
-        val soloOniHp = CombatLogic.computeScaledEnemyMaxHp(EnemyType.SNOW_ONI, 1, defaultScaling)
-        val fiveOniHp = CombatLogic.computeScaledEnemyMaxHp(EnemyType.SNOW_ONI, 5, defaultScaling)
-        assertEquals(180.0, soloOniHp, 1.0e-6)
-        assertEquals(360.0, fiveOniHp, 1.0e-6)
-
+    fun `wave spawn plan scales by player count and stage`() {
         val stage1Solo = CombatLogic.computeStageSpawnPlan(SeasonStage.SHIWASU, 1, 10, 90, defaultScaling)
         val stage1Party = CombatLogic.computeStageSpawnPlan(SeasonStage.SHIWASU, 5, 10, 90, defaultScaling)
         assertEquals(0, stage1Solo.maxConcurrentMinions)
@@ -165,7 +160,7 @@ class CombatAndMochiLogicTest {
 
     @Test
     fun `snow oni uses giant scale`() {
-        assertEquals(9.0, CombatBalance.SNOW_ONI_SCALE, 1.0e-6)
+        assertEquals(9.0, EnemyProfile.SNOW_ONI.defaults.fallbackScale, 1.0e-6)
     }
 
     @Test

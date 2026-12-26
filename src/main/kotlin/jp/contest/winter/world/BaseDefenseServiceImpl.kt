@@ -33,6 +33,7 @@ import org.bukkit.block.data.type.Lantern
 import jp.contest.winter.combat.EnemyBlockBreakRules
 import org.bukkit.entity.Display
 import org.bukkit.entity.Interaction
+import org.bukkit.entity.Player
 import org.bukkit.entity.TextDisplay
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -228,6 +229,35 @@ class BaseDefenseServiceImpl(
             applyLevelSpecAfterChange(outcome.newLevel, heal = true, isDebug = false)
         }
         return outcome
+    }
+
+    internal fun deliverBinchotan(player: Player, available: Int): BinchotanDelivery {
+        val category = HearthCostCategory.FIREWOOD
+        val needed = hearthUpgradeTracker.remainingFor(category, getRequiredCostsForNextLevel())
+        val result = HearthCaveSupplies.deliverBinchotan(
+            available, needed, hearthMaxHp - hearthHp, { deliverUpgradeMaterial(category, it) }, ::healHearth
+        )
+        if (result.consumed > 0) playCaveSupplyEffect(player.world, steam = false)
+        return result
+    }
+
+    internal fun infuseYunohana(world: World, participants: Set<UUID>, warm: (UUID, Double) -> Unit) {
+        HearthCaveSupplies.infuseYunohana(::healHearth) { amount ->
+            for (player in world.players) {
+                if (player.uniqueId in participants && !player.isDead &&
+                    hearthRegion.distanceToSurface(player.location) <= HearthCaveSupplies.YUNOHANA_RADIUS) {
+                    warm(player.uniqueId, amount)
+                }
+            }
+        }
+        playCaveSupplyEffect(world, steam = true)
+    }
+
+    private fun playCaveSupplyEffect(world: World, steam: Boolean) {
+        val center = hearthRegion.center().toLocation(world)
+        val particle = if (steam) Particle.CAMPFIRE_COSY_SMOKE else Particle.FLAME
+        world.spawnParticle(particle, center, 12, 0.65, 0.5, 0.65, 0.012)
+        world.playSound(center, Sound.BLOCK_CAMPFIRE_CRACKLE, 0.9f, if (steam) 1.2f else 0.9f)
     }
 
     fun setHearthLevelDebug(level: Int): HearthLevelSpec {

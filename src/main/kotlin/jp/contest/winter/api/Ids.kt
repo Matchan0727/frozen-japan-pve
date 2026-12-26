@@ -44,7 +44,8 @@ enum class ZoneId(val displayName: String) {
     MOUNTAIN("裏山"),
     BASE_TOWN("拠点町"),
     BRIDGE_RIVER("橋・川辺"),
-    CITY("市街地")
+    CITY("市街地"),
+    CAVE("極寒の採掘洞窟")
 }
 
 /**
@@ -116,7 +117,10 @@ enum class ItemId(
     WINTER_COAT_T1_FEET("winter_coat_t1_feet", "雪沓 T1", Material.LEATHER_BOOTS, ItemCategory.ARMOR),
     WINTER_COAT_T2_HEAD("winter_coat_t2_head", "厚手防寒フード T2", Material.LEATHER_HELMET, ItemCategory.ARMOR),
     WINTER_COAT_T2_LEGS("winter_coat_t2_legs", "厚手防寒ズボン T2", Material.LEATHER_LEGGINGS, ItemCategory.ARMOR),
-    WINTER_COAT_T2_FEET("winter_coat_t2_feet", "厚手防寒ブーツ T2", Material.LEATHER_BOOTS, ItemCategory.ARMOR);
+    WINTER_COAT_T2_FEET("winter_coat_t2_feet", "厚手防寒ブーツ T2", Material.LEATHER_BOOTS, ItemCategory.ARMOR),
+    BINCHOTAN("binchotan", "備長炭", Material.CHARCOAL, ItemCategory.MATERIAL),
+    YUNOHANA("yunohana", "湯の花", Material.AMETHYST_SHARD, ItemCategory.MATERIAL),
+    HAND_WARMER("hand_warmer", "携帯カイロ", Material.PAPER, ItemCategory.TOOL);
 
     companion object {
         private val byKey: Map<String, ItemId> = entries.associateBy { it.key }

@@ -22,6 +22,7 @@ import jp.contest.winter.api.ThawSource
 import jp.contest.winter.api.ToastPriority
 import jp.contest.winter.world.BaseDefenseServiceImpl
 import jp.contest.winter.world.MapStageServiceImpl
+import jp.contest.winter.world.CaveArea
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Bukkit
 import org.bukkit.Color
@@ -38,6 +39,10 @@ import org.bukkit.entity.Interaction
 import org.bukkit.entity.Player
 import org.bukkit.entity.TextDisplay
 import org.bukkit.event.EventHandler
+import org.bukkit.event.EventPriority
+import org.bukkit.event.block.Action
+import org.bukkit.event.player.PlayerChangedWorldEvent
+import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.event.Listener
 import org.bukkit.event.entity.EntityDamageByEntityEvent
 import org.bukkit.event.entity.EntityDismountEvent
@@ -89,6 +94,13 @@ class TemperatureServiceImpl(
 
     private val bodyTemperatures = mutableMapOf<UUID, Double>()
     private val lastBodyTempDeltas = mutableMapOf<UUID, Double>()
+    private val handWarmers = HandWarmerEffects()
+    internal var caveAreaProvider: () -> CaveArea? = { null }
+
+    internal fun caveClimateAt(location: Location) = caveAreaProvider()?.climateAt(location)
+    internal fun handWarmerSeconds(playerId: UUID) = handWarmers.secondsRemaining(playerId, Bukkit.getCurrentTick())
+    internal fun clearHandWarmers() = handWarmers.clear()
+
     private val warmthBuffs = mutableMapOf<UUID, WarmthBuff>()
     private val hearthBlessings = mutableMapOf<UUID, WarmthBuff>()
     private val sneezeDebuffs = mutableMapOf<UUID, SneezeDebuff>()
@@ -120,6 +132,7 @@ class TemperatureServiceImpl(
 
     override fun onDisable() {
         stopTickScheduler()
+        clearHandWarmers()
         (mapStageService as? MapStageServiceImpl)?.unregisterPreTeleportHook(PRE_TELEPORT_HOOK_ID)
         mapStageService.unregisterBlackoutHook("winter_temp_sync")
         despawnAllFrozenEntities()
@@ -167,7 +180,8 @@ class TemperatureServiceImpl(
         val spec = impl?.currentLevelSpec
         val extraRadius = spec?.heatRadiusBonus ?: 0.0
         val radiusResist = spec?.heatRadiusResistBonus ?: 0.0
-        val ambientBase = TemperatureLogic.calculateAmbientWithoutHearth(zone, stage, config.presets)
+        val ambientBase = caveClimateAt(location)?.ambientC
+            ?: TemperatureLogic.calculateAmbientWithoutHearth(zone, stage, config.presets)
         val hearthBonus = TemperatureLogic.calculateHearthHeatBonus(distance, hpRatio, extraRadius, radiusResist)
         val extraHeat = extraHeatProvider?.invoke(location) ?: 0.0
         val townBonus = if (hpRatio > 0.0 && zone == jp.contest.winter.api.ZoneId.BASE_TOWN) {
@@ -233,7 +247,7 @@ class TemperatureServiceImpl(
             nearbyUnfrozenCount = nearbyUnfrozenCount,
             vehicleBonusC = vehicleBonus,
             blessingBonusC = blessingBonus
-        )
+        ).copy(handWarmerBonusC = handWarmers.bonus(player.uniqueId, Bukkit.getCurrentTick()))
     }
 
     override fun getColdResistance(player: Player): Double =
@@ -315,7 +329,8 @@ class TemperatureServiceImpl(
     override fun diagnose(player: Player): ColdDiagnosisSnapshot {
         val stage = sessionService.currentStage
         val zone = mapStageService.resolveZone(player.location)
-        val ambientNoHearth = debugTempOverride ?: TemperatureLogic.calculateAmbientWithoutHearth(
+        val ambientNoHearth = debugTempOverride ?: caveClimateAt(player.location)?.ambientC
+            ?: TemperatureLogic.calculateAmbientWithoutHearth(
             zone = zone,
             stage = stage,
             presets = config.presets
@@ -361,7 +376,7 @@ class TemperatureServiceImpl(
 
         return ColdDiagnosisSnapshot(
             ambientTempC = ambientNoHearth,
-            baseResistanceC = resistance.baseResistanceC + resistance.offhandBonusC + resistance.huddleBonusC + resistance.vehicleBonusC + resistance.blessingBonusC,
+            baseResistanceC = resistance.baseResistanceC + resistance.offhandBonusC + resistance.huddleBonusC + resistance.vehicleBonusC + resistance.blessingBonusC + resistance.handWarmerBonusC,
             armorBonusC = resistance.armorBonusC,
             foodBuffBonusC = resistance.foodBuffBonusC,
             hearthProximityBonusC = hearthBonus,
@@ -558,6 +573,7 @@ class TemperatureServiceImpl(
         bodyTemperatures.remove(playerId)
         lastBodyTempDeltas.remove(playerId)
         warmthBuffs.remove(playerId)
+        handWarmers.remove(playerId)
         hearthBlessings.remove(playerId)
         sneezeDebuffs.remove(playerId)
         frozenStates.remove(playerId)
@@ -570,9 +586,16 @@ class TemperatureServiceImpl(
         tickCounter++
         val activeSession = sessionService.phase == GamePhase.ACTIVE
         val participants = sessionService.getParticipants()
+        val now = Bukkit.getCurrentTick()
+        handWarmers.expire(now)
+        if (activeSession) mapStageService.getWorld(sessionService.currentStage)?.let(::emitGeothermalSteam)
 
         for (player in Bukkit.getOnlinePlayers()) {
             val id = player.uniqueId
+            if (handWarmers.bonus(id, now) > 0.0) {
+                player.world.spawnParticle(Particle.FLAME, player.location.add(0.0, 0.9, 0.0),
+                    2, 0.25, 0.25, 0.25, 0.002)
+            }
 
             if (TemperatureLogic.isColdExemptGameMode(player.gameMode)) {
                 if (id in frozenStates) {
@@ -722,7 +745,18 @@ class TemperatureServiceImpl(
         return TemperatureLogic.requiredRescueTicks(onlineParticipants.size, frozenCount)
     }
 
+    private fun emitGeothermalSteam(world: World) {
+        val cave = caveAreaProvider()?.takeIf { it.appliesTo(world.uid) && it.radius > 0.0 } ?: return
+        val center = cave.core?.toLocation(world)?.add(0.0, 0.45, 0.0) ?: return
+        if (!world.isChunkLoaded(center.blockX shr 4, center.blockZ shr 4) ||
+            world.players.none { it.location.distanceSquared(center) <= 32.0 * 32.0 }) return
+        world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, center, 3, 1.4, 0.18, 1.4, 0.004)
+        world.spawnParticle(Particle.FLAME, center, 1, 1.2, 0.15, 1.2, 0.002)
+    }
+
     private fun handleWorldBlackout(targetStage: SeasonStage, targetWorld: World) {
+        clearHandWarmers()
+        if (targetStage != SeasonStage.RISSHUN) emitGeothermalSteam(targetWorld)
         val frozenIds = frozenStates.keys.toList()
         if (frozenIds.isEmpty()) return
 
@@ -989,8 +1023,39 @@ class TemperatureServiceImpl(
         player.freezeTicks = 0
     }
 
+    @EventHandler(priority = EventPriority.HIGH)
+    fun onUseHandWarmer(event: PlayerInteractEvent) {
+        if (event.action != Action.RIGHT_CLICK_AIR && event.action != Action.RIGHT_CLICK_BLOCK) return
+        val player = event.player
+        val hand = event.hand ?: return
+        val stack = player.inventory.getItem(hand)
+        if (skillService.identifyItem(stack) != ItemId.HAND_WARMER) return
+
+        event.isCancelled = true
+        val id = player.uniqueId
+        if (sessionService.phase != GamePhase.ACTIVE || id !in sessionService.getParticipants() ||
+            player.isDead || player.gameMode == GameMode.SPECTATOR || isFrozen(id) || downedCheckProvider(id) ||
+            player.world != mapStageService.getWorld(sessionService.currentStage)) return
+
+        val now = Bukkit.getCurrentTick()
+        if (handWarmers.activatedThisTick(id, now) ||
+            (hand == EquipmentSlot.OFF_HAND &&
+                skillService.identifyItem(player.inventory.itemInMainHand) == ItemId.HAND_WARMER)) return
+
+        stack.amount -= 1
+        player.inventory.setItem(hand, stack.takeIf { it.amount > 0 })
+        handWarmers.refresh(id, now)
+        player.playSound(player.location, Sound.ITEM_FIRECHARGE_USE, 0.35f, 1.45f)
+    }
+
+    @EventHandler
+    fun onHandWarmerWorldChange(event: PlayerChangedWorldEvent) {
+        handWarmers.remove(event.player.uniqueId)
+    }
+
     @EventHandler
     fun onQuit(event: PlayerQuitEvent) {
+        handWarmers.remove(event.player.uniqueId)
         despawnFrozenVisuals(event.player.uniqueId)
     }
 

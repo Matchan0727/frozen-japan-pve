@@ -174,7 +174,8 @@ class UiEngineTest {
             assertEquals(116, hudParts.getValue("heat_$step").sumOf { it.second })
         }
         assertEquals(288, hudParts.getValue("top").sumOf { it.second })
-        assertEquals(256, hudParts.getValue("action").sumOf { it.second })
+        assertEquals(276, hudParts.getValue("action").sumOf { it.second })
+        assertEquals(316, hudParts.getValue("action_warm").sumOf { it.second })
         val actions = mapOf(
             "lobby" to "quick standard long gate custom start",
             "negotiate" to "food threat throw",

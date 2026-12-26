@@ -1,0 +1,976 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_action_0.png",
+      "height": 25,
+      "ascent": 25,
+      "chars": [
+        "\ueca1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_action_1.png",
+      "height": 25,
+      "ascent": 25,
+      "chars": [
+        "\ueca2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_action_2.png",
+      "height": 25,
+      "ascent": 25,
+      "chars": [
+        "\ueca3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_action_3.png",
+      "height": 25,
+      "ascent": 25,
+      "chars": [
+        "\ueca4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_0_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecba"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_0_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecbb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_1_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecbc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_1_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecbd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_2_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecbe"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_2_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecbf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_3_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecc0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_3_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecc1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_4_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecc2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_4_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecc3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_5_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecc4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_5_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecc5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_6_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecc6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_6_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecc7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_7_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecc8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_7_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecc9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_8_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecca"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_8_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ueccb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_9_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ueccc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_9_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ueccd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_10_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecce"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_10_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ueccf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_11_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecd0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_11_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecd1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_12_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecd2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_12_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecd3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_13_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecd4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_13_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecd5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_14_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecd6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_14_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecd7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_15_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecd8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_15_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecd9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_16_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecda"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_16_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecdb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_17_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecdc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_17_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecdd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_18_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecde"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_18_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecdf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_19_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uece0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_19_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uece1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_20_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uece2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_heat_20_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uece3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_0_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uece4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_0_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uece5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_1_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uece6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_1_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uece7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_2_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uece8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_2_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uece9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_3_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecea"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_3_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ueceb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_4_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecec"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_4_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ueced"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_5_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecee"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_5_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecef"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_6_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecf0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_6_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecf1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_7_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecf2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_7_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecf3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_8_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecf4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_8_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecf5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_9_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecf6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_9_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecf7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_10_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecf8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_10_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecf9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_11_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecfa"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_11_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecfb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_12_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecfc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_12_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecfd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_13_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecfe"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_13_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\uecff"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_14_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ued00"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_14_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ued01"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_15_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ued02"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_15_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ued03"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_16_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ued04"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_16_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ued05"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_17_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ued06"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_17_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ued07"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_18_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ued08"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_18_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ued09"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_19_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ued0a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_19_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ued0b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_20_0.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ued0c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_thaw_20_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ued0d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_safe_0.png",
+      "height": 24,
+      "ascent": 24,
+      "chars": [
+        "\ued38"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_caution_0.png",
+      "height": 24,
+      "ascent": 24,
+      "chars": [
+        "\ued39"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_warning_badge_0.png",
+      "height": 24,
+      "ascent": 24,
+      "chars": [
+        "\ued3a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_critical_0.png",
+      "height": 24,
+      "ascent": 24,
+      "chars": [
+        "\ued3b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_critical_flash_0.png",
+      "height": 24,
+      "ascent": 24,
+      "chars": [
+        "\ued3c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_frozen_0.png",
+      "height": 24,
+      "ascent": 24,
+      "chars": [
+        "\ued3d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_fresh_0.png",
+      "height": 24,
+      "ascent": 24,
+      "chars": [
+        "\ued3e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_roasted_0.png",
+      "height": 24,
+      "ascent": 24,
+      "chars": [
+        "\ued3f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_action_warm_0.png",
+      "height": 25,
+      "ascent": 25,
+      "chars": [
+        "\uf800"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_action_warm_1.png",
+      "height": 25,
+      "ascent": 25,
+      "chars": [
+        "\uf801"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_action_warm_2.png",
+      "height": 25,
+      "ascent": 25,
+      "chars": [
+        "\uf802"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_action_warm_3.png",
+      "height": 25,
+      "ascent": 25,
+      "chars": [
+        "\uf803"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_warmer_0.png",
+      "height": 23,
+      "ascent": 23,
+      "chars": [
+        "\uf804"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_beans_0.png",
+      "height": 24,
+      "ascent": 24,
+      "chars": [
+        "\uf805"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_text_0.png",
+      "height": 21,
+      "ascent": 21,
+      "chars": [
+        "."
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_text_1.png",
+      "height": 21,
+      "ascent": 21,
+      "chars": [
+        "0123456789%s\u00d7SO"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_text_2.png",
+      "height": 21,
+      "ascent": 21,
+      "chars": [
+        "\u221e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_text_3.png",
+      "height": 21,
+      "ascent": 21,
+      "chars": [
+        "\u4f53\u6e29\u89e3\u51cd\u3057\u3083\u304c\u3093\u3067\u798f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_text_4.png",
+      "height": 21,
+      "ascent": 21,
+      "chars": [
+        "\u8c46\u305a\u3060\u713c\u304d\u9905\u5f3e\u5207\u308c\u88c5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/actionbar_text_5.png",
+      "height": 21,
+      "ascent": 21,
+      "chars": [
+        "\u586b"
+      ]
+    }
+  ]
+}

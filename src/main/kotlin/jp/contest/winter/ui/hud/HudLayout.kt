@@ -26,7 +26,7 @@ object HudLayout {
     private val spaceFont = Key.key("winter:ui_space")
 
     // 中央揃えされる行では、旧パックやフォント設定に左右されない固定幅の空白を送る。
-    internal fun appendText(line: TextComponent.Builder, text: String, color: Int): Int {
+    internal fun appendText(line: TextComponent.Builder, text: String, color: Int, font: Key = textFont): Int {
         var start = 0
         var width = 0
         while (start < text.length) {
@@ -36,7 +36,7 @@ object HudLayout {
             val run = text.substring(start, end)
             val advance = estimateTextWidthPx(run)
             if (blank) line.append(Component.text(SpaceEncoder.encode(advance)).font(spaceFont))
-            else line.append(Component.text(run, TextColor.color(color)).font(textFont))
+            else line.append(Component.text(run, TextColor.color(color)).font(font))
             width += advance
             start = end
         }

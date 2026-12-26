@@ -12,7 +12,7 @@ scaling:
 
 interaction:
   # 右クリック時の大囲炉裏UI起動・素材納品から追加除外したいアイテムID / Material名（*_SUFFIX可）
-  ignore-right-click-items: []
+  ignore-right-click-items: [hand_warmer]
 
 visual:
   # ブロックテンプレート未登録時、HearthRegion 内の既存ブロック（バニラ焚き火や旧石枠）を自動で AIR 化して DisplayEntity 大囲炉裏のみを描画する

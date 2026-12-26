@@ -20,10 +20,11 @@ data class ColdResistanceBreakdown(
     val huddleBonusC: Double,
     val foodBuffRemainingSeconds: Int,
     val vehicleBonusC: Double = 0.0,
-    val blessingBonusC: Double = 0.0
+    val blessingBonusC: Double = 0.0,
+    val handWarmerBonusC: Double = 0.0
 ) {
     val totalResistanceC: Double
-        get() = baseResistanceC + armorBonusC + foodBuffBonusC + offhandBonusC + huddleBonusC + vehicleBonusC + blessingBonusC
+        get() = baseResistanceC + armorBonusC + foodBuffBonusC + offhandBonusC + huddleBonusC + vehicleBonusC + blessingBonusC + handWarmerBonusC
 }
 
 /**

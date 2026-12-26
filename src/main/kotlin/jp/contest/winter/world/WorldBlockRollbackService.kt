@@ -11,6 +11,7 @@ import org.bukkit.block.TileState
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
+import kotlin.random.Random
 
 internal data class WorldBlock(val world: UUID, val pos: BlockPos) {
     constructor(block: Block) : this(block.world.uid, BlockPos(block.x, block.y, block.z))
@@ -147,10 +148,30 @@ data class HarvestableBlockRule(
     val item: ItemId,
     val amount: Int,
     val temporary: Material,
-    val respawnSeconds: Int
+    val respawnSeconds: Int,
+    val maxAmount: Int = amount,
+    val deepslateTemporary: Material = temporary,
+    val pickaxeRequired: Boolean = false
 ) {
+    fun replacement(material: Material) =
+        if (material.name.startsWith("DEEPSLATE_")) deepslateTemporary else temporary
     companion object {
         fun isLog(material: Material) = material.name.endsWith("_LOG") || material.name.endsWith("_WOOD")
+
+        fun ores() = listOf(
+            HarvestableBlockRule(
+                { it == Material.COAL_ORE || it == Material.DEEPSLATE_COAL_ORE },
+                ItemId.BINCHOTAN, 1, Material.COBBLESTONE, 30, 2, Material.COBBLED_DEEPSLATE, true
+            ),
+            HarvestableBlockRule(
+                { it == Material.IRON_ORE || it == Material.DEEPSLATE_IRON_ORE },
+                ItemId.SCRAP, 1, Material.COBBLESTONE, 35, 2, Material.COBBLED_DEEPSLATE, true
+            ),
+            HarvestableBlockRule(
+                { it == Material.GOLD_ORE || it == Material.DEEPSLATE_GOLD_ORE || it == Material.MAGMA_BLOCK },
+                ItemId.YUNOHANA, 1, Material.BASALT, 60, 1, Material.COBBLED_DEEPSLATE, true
+            )
+        )
 
         fun logs(seconds: Int = 25) = HarvestableBlockRule(
             ::isLog,
@@ -159,20 +180,38 @@ data class HarvestableBlockRule(
     }
 }
 
+internal enum class HarvestBreak { NORMAL, PROTECT, HARVEST }
+
 internal class HarvestableBlockService(private val rules: List<HarvestableBlockRule>) {
-    private data class Pending(val deadline: Long, val restore: () -> Unit)
+    private data class Pending(val deadline: Long, val restore: () -> Unit, var nextNotice: Long = 0)
     private val pending = mutableMapOf<WorldBlock, Pending>()
     private var now = 0L
 
     fun waiting(key: WorldBlock) = key in pending
 
+    fun shouldNotifyWaiting(key: WorldBlock): Boolean {
+        val entry = pending[key] ?: return false
+        if (now < entry.nextNotice) return false
+        entry.nextNotice = now + 40
+        return true
+    }
+
+    fun breakDecision(material: Material, zone: ZoneId?, waterAbove: Boolean, protected: Boolean): HarvestBreak {
+        val rule = ruleFor(material) ?: return HarvestBreak.NORMAL
+        if (!rule.pickaxeRequired) return if (protected) HarvestBreak.NORMAL else HarvestBreak.HARVEST
+        if (zone != ZoneId.CAVE) return HarvestBreak.NORMAL
+        return if (material == Material.MAGMA_BLOCK && waterAbove) HarvestBreak.PROTECT else HarvestBreak.HARVEST
+    }
+
+    fun ruleFor(material: Material) = rules.firstOrNull { it.matches(material) }
+
     fun harvest(key: WorldBlock, material: Material, restore: () -> Unit,
                 replace: (Material) -> Unit, give: (ItemId, Int) -> Unit): Boolean {
         if (waiting(key)) return false
-        val rule = rules.firstOrNull { it.matches(material) } ?: return false
-        replace(rule.temporary)
+        val rule = ruleFor(material) ?: return false
+        replace(rule.replacement(material))
         pending[key] = Pending(now + rule.respawnSeconds * 20L, restore)
-        give(rule.item, rule.amount)
+        give(rule.item, Random.nextInt(rule.amount, rule.maxAmount + 1))
         return true
     }
 
@@ -185,7 +224,13 @@ internal class HarvestableBlockService(private val rules: List<HarvestableBlockR
         }
     }
 
-    fun clear() = pending.clear()
+    fun restoreAll() {
+        val entries = pending.values.iterator()
+        while (entries.hasNext()) {
+            entries.next().restore()
+            entries.remove()
+        }
+    }
 }
 
 internal object WorldBlockRules {

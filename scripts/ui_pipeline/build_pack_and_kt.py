@@ -4,6 +4,7 @@ import json
 from PIL import Image, ImageDraw
 from render_ui import ROOT, WIDTH, SCALE, TILE, COLUMNS, render, render_hud
 from gen_hitbox import hitbox
+from actionbar import shifted, text_atlases, uses_actionbar, write_preview
 
 PACK = ROOT / "resourcepack/assets/winter"
 OUT = PACK / "textures/ui/generated"
@@ -27,21 +28,26 @@ def build():
         for sign, offset in [(1, 0), (-1, 10)] for i in range(10)
     }}]}
     ids = iter(range(0xe900, 0xf800))
+    # カイロ枠などを追加しても、既存の Dialog 差し替え帯の番号を維持する。
+    action_ids = iter(range(0xf800, 0xf900))
     glyphs = {}
 
-    def bitmap(name, image, height, kind="slices", ascent=7):
+    def provider(name, image, height, ascent, chars):
+        assert max(image.size) <= 256 and ascent <= height
+        target = OUT / (name + ".png")
+        data = BytesIO()
+        image.save(data, format="PNG")
+        if not target.exists() or target.read_bytes() != data.getvalue():
+            temp = target.with_suffix(".tmp")
+            temp.write_bytes(data.getvalue())
+            temp.replace(target)
+        return dict(type="bitmap", file="winter:ui/generated/"+name+".png",
+                    height=height, ascent=ascent, chars=[chars])
+
+    def bitmap(name, image, height, kind="slices", ascent=7, codepoints=ids):
         if name not in glyphs:
-            code = next(ids)
-            assert max(image.size) <= 256
-            target = OUT / (name + ".png")
-            data = BytesIO()
-            image.save(data, format="PNG")
-            if not target.exists() or target.read_bytes() != data.getvalue():
-                temp = target.with_suffix(".tmp")
-                temp.write_bytes(data.getvalue())
-                temp.replace(target)
-            fonts[kind].append(dict(type="bitmap", file="winter:ui/generated/"+name+".png",
-                                    height=height, ascent=ascent, chars=[chr(code)]))
+            code = next(codepoints)
+            fonts[kind].append(provider(name, image, height, ascent, chr(code)))
             glyphs[name] = code
         return glyphs[name]
 
@@ -153,6 +159,9 @@ internal val screens = listOf(""" % TILE]
     ImageDraw.Draw(square).rectangle((0,5,179,174), outline="#e4a212", width=6)
     lines.append(f'internal const val HUB_HIGHLIGHT = {bitmap("hub_highlight", square, 36)}')
     parts = {}
+    action_parts = {}
+    action_letters = {}
+    fonts["actionbar"] = []
     for name, image, ascent in render_hud():
         if name == "celsius":
             image.save(OUT / "celsius.png")
@@ -165,11 +174,26 @@ internal val screens = listOf(""" % TILE]
             ]
             continue
         strips = parts.setdefault(name, [])
-        code = bitmap(f"hud_{name}_{len(strips)}", image, image.height//SCALE, "hud", ascent)
+        index = len(strips)
+        height = image.height // SCALE
+        codepoints = action_ids if name in ("action_warm", "warmer", "beans") else ids
+        code = bitmap(f"hud_{name}_{index}", image, height, "hud", ascent, codepoints)
         if name.startswith(("heat_", "hp_", "thaw_")):
             # 次行の背景に隠れないよう Dialog では同じ行の上から 3px に描く。
             fonts.setdefault("gauge", []).append(dict(fonts["hud"][-1], ascent=4))
         strips.append(f"{code} to {image.width//SCALE}")
+        if uses_actionbar(name):
+            padded, shifted_height, shifted_ascent = shifted(image, height, ascent)
+            fonts["actionbar"].append(provider(f"actionbar_{name}_{index}", padded, shifted_height,
+                                               shifted_ascent, chr(code)))
+            action_parts.setdefault(name, []).append((padded, shifted_ascent))
+    for index, (chars, atlas) in enumerate(text_atlases()):
+        padded, height, ascent = shifted(atlas, 8, 7)
+        fonts["actionbar"].append(provider(f"actionbar_text_{index}", padded, height, ascent, chars))
+        width = padded.width // len(chars)
+        for i, char in enumerate(chars):
+            action_letters[char] = (padded.crop((i * width, 0, (i + 1) * width, padded.height)), ascent)
+    write_preview(action_parts, action_letters)
     lines.append("internal val hudParts = mapOf(")
     for name, strips in parts.items():
         lines.append(f'    "{name}" to listOf({", ".join(strips)}),')

@@ -7,7 +7,11 @@ import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.ShadowColor
 
 /** HTML の論理ピクセルで背景とゲーム値を合成する。 */
-internal class HudStrip(background: String) {
+internal class HudStrip(
+    background: String,
+    private val partFont: Key = Key.key("winter:ui_hud"),
+    private val textFont: Key = HudLayout.textFont
+) {
     private val line = Component.text().shadowColor(ShadowColor.none())
     private var cursor = 0
     private val width = hudParts.getValue(background).sumOf { it.second }
@@ -22,7 +26,7 @@ internal class HudStrip(background: String) {
     fun part(x: Int, name: String) = apply {
         move(x)
         for ((code, size) in hudParts.getValue(name)) {
-            line.append(Component.text(code.toChar().toString()).font(Key.key("winter:ui_hud")))
+            line.append(Component.text(code.toChar().toString()).font(partFont))
             cursor += size + 1
             move(cursor - 1)
         }
@@ -30,7 +34,7 @@ internal class HudStrip(background: String) {
 
     fun text(x: Int, value: String, color: Int = 0x4a3423) = apply {
         move(x)
-        cursor += HudLayout.appendText(line, value, color)
+        cursor += HudLayout.appendText(line, value, color, textFont)
     }
 
     fun build(): Component {

@@ -30,7 +30,7 @@ part('top',288,19,10,snow+at(1,8,flake)+at(8,16,fire)+'<b>大囲炉裏</b>'+at(1
 part('warning',288,16,10,at(8,11,alertIcon)+at(267,11,alertIcon))
 part('alert',116,16,10,at(7,11,alertIcon),'warning')
 part('event',288,16,10,at(8,11,flake)+at(267,11,flake),'plate')
-part('action',256,20,11,'','plate')
+part('action',276,20,11,'','plate')
 part('hp',84,4,-2,'','gauge')
 part('heat',116,4,-2,'','gauge')
 part('thaw',116,4,-2,'','gauge')
@@ -50,6 +50,9 @@ for(const [id,label,title,color] of [
  part('zone_'+id,31,11,9,at(1,7,pin)+label,'pill','padding-left:6px;--tint:'+color+';--fg:#182d34')
  part('side_zone_'+id,156,9,7,pin+'現在地：'+title,'side location','--tint:'+color)
 }
+part('action_warm',316,20,11,'','plate')
+part('warmer',34,11,9,at(3,8,fire),'pill','--tint:#ffd27c')
+part('beans',16,16,10,'<img style="width:100%;image-rendering:pixelated" src="../../resourcepack/assets/winter/textures/item/roasted_beans.png">')
 if(!location.search){
  document.body.replaceChildren()
  document.body.className='sample'
@@ -72,5 +75,5 @@ if(!location.search){
   put(['24/50','0','1/2','1/1','2/4人','大囲炉裏を守ろう'][i],0,y).style.cssText='right:12px;top:'+y+'px'
  })
  put('repair',498,150,50)
- put('action',192,308);put('体温 78%',202,308);put('heat',202,308,80);put('safe',284,308);put('fresh',329,308);put('餅弾 ×12',348,308)
+ put('action',182,308);put('体温 78%',192,308);put('heat',192,308,80);put('safe',274,308);put('fresh',319,308);put('餅弾 ×12',338,308)
 }

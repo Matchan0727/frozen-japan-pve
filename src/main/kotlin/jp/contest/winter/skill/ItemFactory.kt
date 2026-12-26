@@ -55,6 +55,9 @@ object ItemFactory {
             else -> ""
         }
         val nameColor = when (itemId) {
+            ItemId.BINCHOTAN -> "<gray>"
+            ItemId.YUNOHANA -> "<yellow>"
+            ItemId.HAND_WARMER -> "<gold>"
             ItemId.FIREWOOD -> "<gold>"
             ItemId.SCRAP -> "<gray>"
             ItemId.SNOW_VEGETABLE -> "<green>"
@@ -291,6 +294,9 @@ object ItemFactory {
 
     private fun buildLore(itemId: ItemId, qualityTier: Int): List<String> {
         val base = when (itemId) {
+            ItemId.BINCHOTAN -> listOf("<gray>大囲炉裏への納品で薪3本分、HP +40</gray>")
+            ItemId.YUNOHANA -> listOf("<gray>携帯カイロの素材。大囲炉裏へ投入するとHPと味方の体温を回復</gray>")
+            ItemId.HAND_WARMER -> listOf("<gray>右クリックで60秒間、耐寒 +12℃</gray>")
             ItemId.FIREWOOD -> listOf(
                 "<gray>大囲炉裏で右クリック: HP・燃料を回復</gray>",
                 "<gray>修復資材置き場に納品: +2 ポイント</gray>"

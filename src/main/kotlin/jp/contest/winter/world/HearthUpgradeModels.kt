@@ -450,7 +450,8 @@ object HearthWeaponGuard {
         ItemId.KOTATSU_TRAP,
         ItemId.KARAKURI_SNOWMAN_KIT,
         ItemId.RESCUE_DOG_WHISTLE,
-        ItemId.SNOW_VEHICLE
+        ItemId.SNOW_VEHICLE,
+        ItemId.HAND_WARMER
     )
 
     private val IGNORED_VANILLA_MATERIALS: Set<String> = setOf(

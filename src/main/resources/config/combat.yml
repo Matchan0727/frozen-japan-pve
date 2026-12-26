@@ -1,11 +1,7 @@
-# 敵戦闘テンポ・雪鬼サイズ・ブロック破壊・開口頻度の調整設定
+# 特殊攻撃・ブロック破壊・開口頻度の調整設定。基礎ステータスは enemies.yml を参照。
 # 変更後はプラグイン再起動（または再読み込み）で反映されます。
 
 bandit:
-  attack-damage: 5.5
-  hearth-damage: 5.5
-  move-speed-walk: 0.31
-  move-speed-run: 0.43
   melee-cooldown-ticks: 4
   block-hits-to-break: 2
   mouth-open-interval-min-ticks: 420
@@ -13,23 +9,13 @@ bandit:
   mouth-open-duration-ticks: 30
 
 oni-minion:
-  attack-damage: 3.8
-  hearth-damage: 4.5
-  move-speed-walk: 0.39
-  move-speed-run: 0.46
   block-hits-to-break: 2
 
 snow-oni:
-  # バニラフォールバック表示時のスケール（BetterModel使用時は models.yml の scale / entity-scale-override を使用）
-  vanilla-scale: 9.0
   step-height: 2.2
-  move-speed-walk: 0.29
-  move-speed-run: 0.38
   melee-cooldown-ticks: 6
-  attack-damage-left-right: 13.0
   attack-damage-sweep: 14.5
   attack-damage-stomp: 11.0
-  hearth-damage-melee: 20.0
   hearth-damage-sweep: 24.0
   hearth-damage-stomp: 20.0
   player-melee-range: 8.2

@@ -36,6 +36,7 @@ object RecipeCraftDialog {
         val cookProg = skill.getSkillProgress(player.uniqueId, SkillId.COOKING)
         val techProg = skill.getSkillProgress(player.uniqueId, SkillId.TECH)
         val counts = skill.buildInventoryItemCounts(player)
+        val openedSession = session.sessionId
 
         val bodies = mutableListOf<DialogBody>()
         bodies.add(CanvasDialogBuilder.banner("冬囲い工房　・　レシピ図鑑",
@@ -129,7 +130,7 @@ object RecipeCraftDialog {
                     .description(
                         DialogBody.plainMessage(
                             mm.deserialize(
-                                "$statusBadge <aqua>${r.resultItem.displayName}</aqua>\n" +
+                                "$statusBadge <aqua>${r.resultItem.displayName}</aqua> ×${r.resultAmount}\n" +
                                     "<gray>必要: $ingText</gray>$descLine"
                             )
                         )
@@ -157,6 +158,10 @@ object RecipeCraftDialog {
                                 }
                                 if (temperature.isFrozen(p.uniqueId)) {
                                     p.sendMessage(mm.deserialize("<aqua>氷漬け中のためクラフトできません。</aqua>"))
+                                    return@customClick
+                                }
+                                if (session.sessionId != openedSession || p.uniqueId !in session.getParticipants() ||
+                                    !p.hasPermission("winter.ui") || p.isDead || p.gameMode == org.bukkit.GameMode.SPECTATOR) {
                                     return@customClick
                                 }
                                 val outcome = skill.craftTechRecipe(p, r.id)

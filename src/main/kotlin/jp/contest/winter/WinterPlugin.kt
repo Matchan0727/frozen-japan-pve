@@ -28,6 +28,8 @@ import jp.contest.winter.cooking.MochiUsuStation
 import jp.contest.winter.cooking.NabeStationService
 import jp.contest.winter.core.SessionServiceImpl
 import jp.contest.winter.core.SleepController
+import jp.contest.winter.core.ItemCatalog
+import jp.contest.winter.core.SessionDrops
 import jp.contest.winter.core.WinterCommand
 import jp.contest.winter.display.DefaultDisplayFacade
 import jp.contest.winter.display.HearthVisualService
@@ -53,6 +55,7 @@ import jp.contest.winter.ui.hud.HudServiceImpl
 import jp.contest.winter.world.BaseDefenseServiceImpl
 import jp.contest.winter.world.ChunkTicketRegistry
 import jp.contest.winter.world.HarvestableBlockRule
+import jp.contest.winter.world.CaveGeneratorService
 import jp.contest.winter.world.HarvestableBlockService
 import jp.contest.winter.world.WorldBlockListener
 import jp.contest.winter.world.SnowControl
@@ -107,6 +110,7 @@ class WinterPlugin : JavaPlugin() {
     private lateinit var downedService: PlayerDownedService
     private lateinit var hudImpl: HudServiceImpl
     private lateinit var skillImpl: SkillServiceImpl
+    private lateinit var itemCatalog: ItemCatalog
     private lateinit var nabeStationService: NabeStationService
     private lateinit var mochiUsuStation: MochiUsuStation
     private lateinit var dialogService: DialogService
@@ -115,6 +119,7 @@ class WinterPlugin : JavaPlugin() {
     private lateinit var mapConfigManager: MapConfigManager
     private lateinit var setupWandController: SetupWandController
     private lateinit var setupDialog: SetupDialog
+    private lateinit var caveGenerator: CaveGeneratorService
     private lateinit var lobbyItemController: LobbyItemController
     private lateinit var resourcePackService: ResourcePackService
     private lateinit var twoHandedStance: TwoHandedStanceService
@@ -194,10 +199,12 @@ class WinterPlugin : JavaPlugin() {
             downedSnapshotProvider = { playerId -> downedRef.getHudSnapshot(playerId) },
             bossProvider = { bossHud() }
         )
+        hudService.zoneProvider = mapConfigManager::zoneAt
         hudRef = hudService
         val mapStageService = MapStageServiceImpl(this, configProvider, hudService) {
             mapConfigManager.spawns.run { bandits + oni }
         }
+        mapStageService.zoneProvider = mapConfigManager::zoneAt
         mapStageService.onWorldLeaving = { oldWorldName ->
             if (::setupWandController.isInitialized) setupWandController.stopPreviews()
             modelBridge.purgeWorldTrackers(oldWorldName)
@@ -230,6 +237,7 @@ class WinterPlugin : JavaPlugin() {
             skillService = skillService,
             hudService = hudService
         )
+        temperatureService.caveAreaProvider = { mapConfigManager.caveArea }
         temperatureRef = temperatureService
         val playerDownedService = PlayerDownedService(
             plugin = this,
@@ -440,6 +448,9 @@ class WinterPlugin : JavaPlugin() {
         val weaponUseListener = WeaponUseListener(weaponRegistry, skillService, combatService::isAttributedWeaponDamage)
 
         val rollback = baseDefenseService.rollback
+        caveGenerator = CaveGeneratorService(this, mapConfigManager, mapStageService, chunkTickets) {
+            sessionImpl.phase == jp.contest.winter.api.GamePhase.LOBBY && !rollback.pendingRecovery && !rollback.active
+        }
         fun spawnAllBaseStations(world: World, sid: String) {
             if (rollback.pendingRecovery) return
             baseDefenseService.bindSessionContext(sid) { mapStageService.getWorld(sessionImpl.currentStage) }
@@ -452,9 +463,14 @@ class WinterPlugin : JavaPlugin() {
             hearthVisualService.rebuildInWorld(world, sid, applyTemplate = true)
         }
 
-        val harvest = HarvestableBlockService(listOf(HarvestableBlockRule.logs(mapConfigManager.logRespawnSeconds)))
+        val harvest = HarvestableBlockService(
+            listOf(HarvestableBlockRule.logs(mapConfigManager.logRespawnSeconds)) + HarvestableBlockRule.ores()
+        )
+        mapStageService.registerBlackoutHook("winter_harvest_restore", priority = 90) { _, _, _ ->
+            harvest.restoreAll()
+        }
         server.pluginManager.registerEvents(snowControl, this)
-        server.pluginManager.registerEvents(WorldBlockListener(mapConfigManager, rollback, harvest, snowControl, skillService), this)
+        server.pluginManager.registerEvents(WorldBlockListener(mapConfigManager, rollback, harvest, snowControl, skillService, chunkTickets), this)
         sessionImpl.onWorldTick = { ticks ->
             harvest.tick(ticks)
             snowControl.tick()
@@ -494,11 +510,13 @@ class WinterPlugin : JavaPlugin() {
 
         fun finishWorldChanges() {
             snowControl.reset()
-            harvest.clear()
+            harvest.restoreAll()
+            temperatureService.clearHandWarmers()
             rollback.finish()
             if (!disabling) recoverWorldChanges()
         }
 
+        sessionImpl.setupInProgress = { caveGenerator.busy }
         sessionImpl.recoverBeforeStart = ::recoverWorldChanges
         sessionImpl.deferReplayUntilRecovered = { replay ->
             if (recoverWorldChanges()) false else {
@@ -538,6 +556,19 @@ class WinterPlugin : JavaPlugin() {
                 skillService.grantStarterKit(player)
             }
         }
+        val sessionDrops = SessionDrops(
+            stageWorlds = { jp.contest.winter.api.SeasonStage.entries.mapNotNull { mapStageService.getWorld(it) }.distinct() },
+            activeSession = {
+                sessionImpl.sessionId.takeIf {
+                    sessionImpl.phase == jp.contest.winter.api.GamePhase.ACTIVE ||
+                        sessionImpl.phase == jp.contest.winter.api.GamePhase.TRANSITIONING
+                }
+            }
+        )
+        sessionImpl.sessionDrops = sessionDrops
+        itemCatalog = ItemCatalog(this, skillImpl)
+        server.pluginManager.registerEvents(sessionDrops, this)
+        server.pluginManager.registerEvents(itemCatalog, this)
         sessionImpl.onSessionStopped = {
             playerDownedService.resetAll()
             mochiLauncherHandler.resetAll()
@@ -691,7 +722,9 @@ class WinterPlugin : JavaPlugin() {
                 modelAssetDeployer,
                 ::requestBetterModelReload,
                 hearthVisualService,
-                hearthTemplateManager
+                hearthTemplateManager,
+                caveGenerator,
+                itemCatalog
             )
         }
 
@@ -756,7 +789,9 @@ class WinterPlugin : JavaPlugin() {
     }
 
     override fun onDisable() {
+        if (::caveGenerator.isInitialized) caveGenerator.close()
         disabling = true
+        if (::itemCatalog.isInitialized) itemCatalog.closeAll()
         // 1. 他サービスがまだ有効なうちにセッションを停止（ロビー用ステーションの再生成は行わない）
         try {
             if (::serviceContainer.isInitialized && ::sessionImpl.isInitialized) sessionImpl.shutdownForDisable()

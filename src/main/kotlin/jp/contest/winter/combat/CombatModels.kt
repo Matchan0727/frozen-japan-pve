@@ -56,36 +56,20 @@ object CombatBalance {
     const val AI_TICK_INTERVAL: Long = 10L
 
     // ---- 吹雪の野盗（BANDIT） ----
-    const val BANDIT_BASE_HP: Double = 22.0
-    const val BANDIT_ATTACK_DAMAGE: Double = 5.5
-    const val BANDIT_HEARTH_DAMAGE: Double = 5.5
-    const val BANDIT_MOVE_SPEED: Double = 0.31
-    const val BANDIT_RUN_SPEED: Double = 0.43
     const val BANDIT_MELEE_COOLDOWN_TICKS: Long = 4L
     const val BANDIT_BLOCK_HITS_TO_BREAK: Int = 2
 
     // ---- 雪鬼の子分（ONI_MINION） ----
-    const val ONI_MINION_BASE_HP: Double = 12.0
-    const val ONI_MINION_ATTACK_DAMAGE: Double = 3.8
-    const val ONI_MINION_HEARTH_DAMAGE: Double = 4.5
-    const val ONI_MINION_MOVE_SPEED: Double = 0.39
-    const val ONI_MINION_RUN_SPEED: Double = 0.46
     const val ONI_MINION_BLOCK_HITS_TO_BREAK: Int = 2
 
     // ---- 雪鬼（SNOW_ONI: 第3節ボス） ----
-    const val SNOW_ONI_BASE_HP: Double = 180.0
-    const val SNOW_ONI_ATTACK_DAMAGE: Double = 13.0
     const val SNOW_ONI_SWEEP_PLAYER_DAMAGE: Double = 14.5
     const val SNOW_ONI_STOMP_PLAYER_DAMAGE: Double = 11.0
-    const val SNOW_ONI_HEARTH_MELEE_DAMAGE: Double = 20.0
     const val SNOW_ONI_SWEEP_HEARTH_DAMAGE: Double = 24.0
     const val SNOW_ONI_STOMP_HEARTH_DAMAGE: Double = 20.0
-    const val SNOW_ONI_MOVE_SPEED: Double = 0.29
-    const val SNOW_ONI_RUN_SPEED: Double = 0.38
     const val SNOW_ONI_MELEE_COOLDOWN_TICKS: Long = 6L
     const val SNOW_ONI_MODEL_SCALE_DEFAULT: Double = 1.5
     const val SNOW_ONI_ENTITY_SCALE_OVERRIDE_DEFAULT: Double = 5.1
-    const val SNOW_ONI_SCALE: Double = 9.0
     const val SNOW_ONI_STEP_HEIGHT: Double = 2.2
     const val SNOW_ONI_PLAYER_MELEE_RANGE: Double = 8.2
     const val SNOW_ONI_HEARTH_MELEE_RANGE: Double = 6.2
@@ -163,29 +147,16 @@ internal class SnowOniBreakBudget(configuredLimit: Int) {
  * `config/combat.yml` から読み込む敵戦闘バランス調整パラメータ。
  */
 data class CombatTuning(
-    val banditAttackDamage: Double = CombatBalance.BANDIT_ATTACK_DAMAGE,
-    val banditHearthDamage: Double = CombatBalance.BANDIT_HEARTH_DAMAGE,
-    val banditMoveSpeedWalk: Double = CombatBalance.BANDIT_MOVE_SPEED,
-    val banditMoveSpeedRun: Double = CombatBalance.BANDIT_RUN_SPEED,
     val banditMeleeCooldownTicks: Long = CombatBalance.BANDIT_MELEE_COOLDOWN_TICKS,
     val banditBlockHitsToBreak: Int = CombatBalance.BANDIT_BLOCK_HITS_TO_BREAK,
     val banditMouthOpenIntervalMinTicks: Long = CombatBalance.BANDIT_MOUTH_OPEN_INTERVAL_MIN_TICKS,
     val banditMouthOpenIntervalMaxTicks: Long = CombatBalance.BANDIT_MOUTH_OPEN_INTERVAL_MAX_TICKS,
     val banditMouthOpenDurationTicks: Long = CombatBalance.BANDIT_MOUTH_OPEN_DURATION_TICKS,
-    val oniMinionAttackDamage: Double = CombatBalance.ONI_MINION_ATTACK_DAMAGE,
-    val oniMinionHearthDamage: Double = CombatBalance.ONI_MINION_HEARTH_DAMAGE,
-    val oniMinionMoveSpeedWalk: Double = CombatBalance.ONI_MINION_MOVE_SPEED,
-    val oniMinionMoveSpeedRun: Double = CombatBalance.ONI_MINION_RUN_SPEED,
     val oniMinionBlockHitsToBreak: Int = CombatBalance.ONI_MINION_BLOCK_HITS_TO_BREAK,
-    val snowOniVanillaScale: Double = CombatBalance.SNOW_ONI_SCALE,
     val snowOniStepHeight: Double = CombatBalance.SNOW_ONI_STEP_HEIGHT,
-    val snowOniMoveSpeedWalk: Double = CombatBalance.SNOW_ONI_MOVE_SPEED,
-    val snowOniMoveSpeedRun: Double = CombatBalance.SNOW_ONI_RUN_SPEED,
     val snowOniMeleeCooldownTicks: Long = CombatBalance.SNOW_ONI_MELEE_COOLDOWN_TICKS,
-    val snowOniAttackDamageLeftRight: Double = CombatBalance.SNOW_ONI_ATTACK_DAMAGE,
     val snowOniAttackDamageSweep: Double = CombatBalance.SNOW_ONI_SWEEP_PLAYER_DAMAGE,
     val snowOniAttackDamageStomp: Double = CombatBalance.SNOW_ONI_STOMP_PLAYER_DAMAGE,
-    val snowOniHearthDamageMelee: Double = CombatBalance.SNOW_ONI_HEARTH_MELEE_DAMAGE,
     val snowOniHearthDamageSweep: Double = CombatBalance.SNOW_ONI_SWEEP_HEARTH_DAMAGE,
     val snowOniHearthDamageStomp: Double = CombatBalance.SNOW_ONI_STOMP_HEARTH_DAMAGE,
     val snowOniPlayerMeleeRange: Double = CombatBalance.SNOW_ONI_PLAYER_MELEE_RANGE,
@@ -257,10 +228,6 @@ data class CombatTuning(
                 ?: d.snowOniMouthOpenIntervalMaxTicks).coerceAtLeast(sMin)
 
             return CombatTuning(
-                banditAttackDamage = b?.getDouble("attack-damage", d.banditAttackDamage) ?: d.banditAttackDamage,
-                banditHearthDamage = b?.getDouble("hearth-damage", d.banditHearthDamage) ?: d.banditHearthDamage,
-                banditMoveSpeedWalk = b?.getDouble("move-speed-walk", d.banditMoveSpeedWalk) ?: d.banditMoveSpeedWalk,
-                banditMoveSpeedRun = b?.getDouble("move-speed-run", d.banditMoveSpeedRun) ?: d.banditMoveSpeedRun,
                 banditMeleeCooldownTicks = (b?.getLong("melee-cooldown-ticks", d.banditMeleeCooldownTicks)
                     ?: d.banditMeleeCooldownTicks).coerceAtLeast(0L),
                 banditBlockHitsToBreak = (b?.getInt("block-hits-to-break", d.banditBlockHitsToBreak)
@@ -269,28 +236,16 @@ data class CombatTuning(
                 banditMouthOpenIntervalMaxTicks = bMax,
                 banditMouthOpenDurationTicks = (b?.getLong("mouth-open-duration-ticks", d.banditMouthOpenDurationTicks)
                     ?: d.banditMouthOpenDurationTicks).coerceAtLeast(10L),
-                oniMinionAttackDamage = m?.getDouble("attack-damage", d.oniMinionAttackDamage) ?: d.oniMinionAttackDamage,
-                oniMinionHearthDamage = m?.getDouble("hearth-damage", d.oniMinionHearthDamage) ?: d.oniMinionHearthDamage,
-                oniMinionMoveSpeedWalk = m?.getDouble("move-speed-walk", d.oniMinionMoveSpeedWalk) ?: d.oniMinionMoveSpeedWalk,
-                oniMinionMoveSpeedRun = m?.getDouble("move-speed-run", d.oniMinionMoveSpeedRun) ?: d.oniMinionMoveSpeedRun,
                 oniMinionBlockHitsToBreak = (m?.getInt("block-hits-to-break", d.oniMinionBlockHitsToBreak)
                     ?: d.oniMinionBlockHitsToBreak).coerceAtLeast(1),
-                snowOniVanillaScale = (s?.getDouble("vanilla-scale", d.snowOniVanillaScale)
-                    ?: d.snowOniVanillaScale).coerceAtLeast(1.0),
                 snowOniStepHeight = (s?.getDouble("step-height", d.snowOniStepHeight)
                     ?: d.snowOniStepHeight).coerceAtLeast(0.6),
-                snowOniMoveSpeedWalk = s?.getDouble("move-speed-walk", d.snowOniMoveSpeedWalk) ?: d.snowOniMoveSpeedWalk,
-                snowOniMoveSpeedRun = s?.getDouble("move-speed-run", d.snowOniMoveSpeedRun) ?: d.snowOniMoveSpeedRun,
                 snowOniMeleeCooldownTicks = (s?.getLong("melee-cooldown-ticks", d.snowOniMeleeCooldownTicks)
                     ?: d.snowOniMeleeCooldownTicks).coerceAtLeast(0L),
-                snowOniAttackDamageLeftRight = s?.getDouble("attack-damage-left-right", d.snowOniAttackDamageLeftRight)
-                    ?: d.snowOniAttackDamageLeftRight,
                 snowOniAttackDamageSweep = s?.getDouble("attack-damage-sweep", d.snowOniAttackDamageSweep)
                     ?: d.snowOniAttackDamageSweep,
                 snowOniAttackDamageStomp = s?.getDouble("attack-damage-stomp", d.snowOniAttackDamageStomp)
                     ?: d.snowOniAttackDamageStomp,
-                snowOniHearthDamageMelee = s?.getDouble("hearth-damage-melee", d.snowOniHearthDamageMelee)
-                    ?: d.snowOniHearthDamageMelee,
                 snowOniHearthDamageSweep = s?.getDouble("hearth-damage-sweep", d.snowOniHearthDamageSweep)
                     ?: d.snowOniHearthDamageSweep,
                 snowOniHearthDamageStomp = s?.getDouble("hearth-damage-stomp", d.snowOniHearthDamageStomp)
@@ -1017,18 +972,6 @@ object CombatLogic {
         val dz = boneZ - cz
         return (dx * dx + dy * dy + dz * dz) <= hitRadius * hitRadius
     }
-
-    fun computeBaseEnemyHp(type: EnemyType): Double = when (type) {
-        EnemyType.BANDIT -> CombatBalance.BANDIT_BASE_HP
-        EnemyType.SNOW_ONI -> CombatBalance.SNOW_ONI_BASE_HP
-        EnemyType.ONI_MINION -> CombatBalance.ONI_MINION_BASE_HP
-    }
-
-    fun computeScaledEnemyMaxHp(
-        type: EnemyType,
-        playerCount: Int,
-        scaling: PlayerScalingConfig
-    ): Double = scaling.scaleEnemyHp(computeBaseEnemyHp(type), playerCount)
 
     fun computeStageSpawnPlan(
         stage: SeasonStage,
