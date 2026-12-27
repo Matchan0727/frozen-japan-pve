@@ -1009,6 +1009,7 @@ class TemperatureServiceImpl(
 
     @EventHandler
     fun onInteractEntity(event: PlayerInteractEntityEvent) {
+        if (jp.contest.winter.core.RuleBookService.isRuleBook(event.player.inventory.getItem(event.hand))) return
         if (event.hand != EquipmentSlot.HAND) return
         val targetId = resolveFrozenTargetId(event.rightClicked) ?: return
         event.isCancelled = true

@@ -595,6 +595,7 @@ class PlayerDownedService(
 
     @EventHandler(priority = EventPriority.HIGH)
     fun onInteractEntity(event: PlayerInteractEntityEvent) {
+        if (jp.contest.winter.core.RuleBookService.isRuleBook(event.player.inventory.getItem(event.hand))) return
         val actor = event.player
         if (isDowned(actor.uniqueId)) {
             event.isCancelled = true

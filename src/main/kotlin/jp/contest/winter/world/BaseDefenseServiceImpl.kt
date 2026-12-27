@@ -680,6 +680,7 @@ class BaseDefenseServiceImpl(
 
     @EventHandler
     fun onRepairDepotInteract(event: PlayerInteractEntityEvent) {
+        if (jp.contest.winter.core.RuleBookService.isRuleBook(event.player.inventory.getItem(event.hand))) return
         if (event.hand != EquipmentSlot.HAND) return
         val entity = event.rightClicked
         if (entity !is Interaction) return

@@ -213,6 +213,7 @@ object PdcKeys {
     const val KEY_WEAPON_ID = "winter_weapon_id"
     const val KEY_PROJECTILE_ID = "winter_projectile_id"
 
+    val RULE_BOOK: NamespacedKey = NamespacedKey(NAMESPACE, "winter_rule_book")
     val SESSION_ID: NamespacedKey = NamespacedKey(NAMESPACE, KEY_SESSION_ID)
     val ITEM_ID: NamespacedKey = NamespacedKey(NAMESPACE, KEY_ITEM_ID)
     val STATION_ID: NamespacedKey = NamespacedKey(NAMESPACE, KEY_STATION_ID)

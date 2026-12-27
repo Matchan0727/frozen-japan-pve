@@ -38,6 +38,7 @@ dependencies {
     testImplementation("io.papermc.paper:paper-api:26.3.build.+")
     testCompileOnly("io.github.toxicity188:bettermodel-bukkit-api:3.9.0")
     testImplementation("org.junit.jupiter:junit-jupiter:5.12.2")
+    testImplementation("org.mockito:mockito-core:5.20.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.12.2")
 }
 

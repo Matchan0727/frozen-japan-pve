@@ -155,6 +155,13 @@ class DialogService(
         }
     }
 
+    private val guide = RuleBookDialog(plugin) {
+        val config = baseDefenseProvider().hearthUpgradeConfig
+        GuideSettings(config.healLimit, config.maxLevel, skillProvider().skillXpConfig, combat.guideWaves)
+    }
+
+    fun openGuide(player: Player) = guide.show(player)
+
     fun openLobby(player: Player) {
         val session = sessionProvider()
         val voteService = lobbyVoteProvider()

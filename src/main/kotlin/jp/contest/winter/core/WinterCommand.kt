@@ -128,6 +128,8 @@ object WinterCommand {
         )
 
         val root = Commands.literal("winter")
+            .then(Commands.literal("guide").executes { ctx -> openDialogWith(ctx, dialogService::openGuide) })
+            .then(Commands.literal("rules").executes { ctx -> openDialogWith(ctx, dialogService::openGuide) })
             .then(modelCommand)
             .then(
                 Commands.literal("status")

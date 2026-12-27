@@ -457,7 +457,13 @@ class WinterPlugin : JavaPlugin() {
         )
         sessionImpl.onShowResult = { player, result -> dialogService.openResult(player, result) }
         sessionImpl.onResultPresented = { lobbyVoteService.onResultPresented() }
-        sessionImpl.onLobbyEntered = { lobbyVoteService.onLobbyEntered() }
+        val ruleBooks = jp.contest.winter.core.RuleBookService(this, open = dialogService::openGuide)
+        server.pluginManager.registerEvents(ruleBooks, this)
+        server.onlinePlayers.forEach(ruleBooks::ensure)
+        sessionImpl.onLobbyEntered = {
+            lobbyVoteService.onLobbyEntered()
+            server.onlinePlayers.forEach(ruleBooks::ensure)
+        }
         sessionImpl.onSessionStartedVoteReset = { lobbyVoteService.onSessionStarted() }
         sessionImpl.onParticipantLeftForVote = {
             if (sessionImpl.phase == GamePhase.ACTIVE || sessionImpl.phase == GamePhase.TRANSITIONING) {
@@ -557,6 +563,7 @@ class WinterPlugin : JavaPlugin() {
             lobbyItemController.removeFrom(player)
             skillService.removeSessionItems(player)
             skillService.grantStarterKit(player)
+            ruleBooks.ensure(player)
             autoShieldService.sync(player)
         }
         sessionImpl.onSetsubunSupply = {

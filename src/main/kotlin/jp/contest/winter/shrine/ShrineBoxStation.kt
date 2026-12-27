@@ -180,6 +180,7 @@ class ShrineBoxStation(
     }
 
     private fun interact(event: PlayerInteractEntityEvent) {
+        if (jp.contest.winter.core.RuleBookService.isRuleBook(event.player.inventory.getItem(event.hand))) return
         val station = stations.firstOrNull { it.view.owns(event.rightClicked) } ?: return
         val cancelled = event.isCancelled
         event.isCancelled = true

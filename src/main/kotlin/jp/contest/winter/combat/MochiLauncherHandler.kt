@@ -400,6 +400,7 @@ class WeaponUseListener(
 
     @EventHandler(priority = EventPriority.HIGH)
     fun onPlayerInteract(event: PlayerInteractEvent) {
+        if (jp.contest.winter.core.RuleBookService.isRuleBook(event.item)) return
         if (event.hand != EquipmentSlot.HAND) return
         val player = event.player
         if ((event.action == Action.RIGHT_CLICK_AIR || event.action == Action.RIGHT_CLICK_BLOCK) &&

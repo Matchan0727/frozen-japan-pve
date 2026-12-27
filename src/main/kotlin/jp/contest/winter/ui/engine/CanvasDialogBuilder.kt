@@ -137,14 +137,16 @@ internal object CanvasDialogBuilder {
         return canvas.build()
     }
 
-    fun banner(title: String, vararg lines: String, gauge: String? = null): DialogBody {
+    fun banner(title: String, vararg lines: String, gauge: String? = null): DialogBody =
+        DialogBody.plainMessage(bannerComponent(title, *lines, gauge = gauge), 320)
+
+    fun bannerComponent(title: String, vararg lines: String, gauge: String? = null): Component {
         val screen = screens.getValue("custom")
         val fields = mutableListOf(Overlay(1, 14, title))
         lines.forEachIndexed { i, text -> fields += Overlay(4 + i * 2, 16, text) }
         if (gauge != null) fields += Overlay(4, 166, part = gauge)
         val rows = if (lines.isEmpty()) 3 else 4 + lines.size * 2
-        return DialogBody.plainMessage(canvas(screen.copy(rows = screen.rows.take(rows)),
-            fields, emptyMap(), false), 320)
+        return canvas(screen.copy(rows = screen.rows.take(rows)), fields, emptyMap(), false)
     }
 
     fun build(screen: UiScreen, overlays: List<Overlay>, tips: Map<String, String>, shader: Boolean,

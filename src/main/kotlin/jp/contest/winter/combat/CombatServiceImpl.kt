@@ -298,6 +298,7 @@ class CombatServiceImpl(
     private var stageElapsedTicks = 0L
     private var nextSpawnWarningTick = 0L
     private var pendingSpawnStats: EnemyStats? = null
+    internal val guideWaves get() = enemySettings.waves
     private var enemySettings = EnemySettings()
     private val carriedLoot = setOf(ItemId.RIVER_FISH, ItemId.RICE, ItemId.OLD_COIN)
     private val warnedModelFallbacks = mutableSetOf<String>()

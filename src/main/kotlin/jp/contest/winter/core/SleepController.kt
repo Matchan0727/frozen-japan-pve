@@ -214,6 +214,7 @@ class SleepController(
 
     @EventHandler
     fun onFutonInteract(event: PlayerInteractEntityEvent) {
+        if (jp.contest.winter.core.RuleBookService.isRuleBook(event.player.inventory.getItem(event.hand))) return
         if (event.hand != EquipmentSlot.HAND) return
         val entity = event.rightClicked
         if (entity !is Interaction) return
@@ -224,6 +225,7 @@ class SleepController(
 
     @EventHandler
     fun onVanillaBedInteract(event: PlayerInteractEvent) {
+        if (jp.contest.winter.core.RuleBookService.isRuleBook(event.item)) return
         if (event.hand != EquipmentSlot.HAND) return
         if (event.action != Action.RIGHT_CLICK_BLOCK) return
         val clicked = event.clickedBlock ?: return
