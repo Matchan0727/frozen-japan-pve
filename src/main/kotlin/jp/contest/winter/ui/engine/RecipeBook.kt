@@ -20,7 +20,7 @@ internal fun UiScreen.materialFields(cost: Map<ItemId, Int>, counts: Map<ItemId,
 }
 
 internal object RecipeBook {
-    val pages = listOf("recipes", "recipes2")
+    val pages = listOf("recipes", "recipes2", "recipes3")
     const val POT_HELP = "大鍋をスニーク＋右クリック"
     val unavailable = NabeTransferIssue(NabeTransferIssue.Reason.UNAVAILABLE, "このレシピは利用できません")
     val potRequired = NabeTransferIssue(NabeTransferIssue.Reason.POT, POT_HELP)
@@ -43,7 +43,10 @@ internal object RecipeBook {
         ItemId.RICE to Source("野盗", "野盗・福袋"),
         ItemId.WILD_MUSHROOM to Source("裏山伐採", "裏山での原木採取・冬熊・福袋"),
         ItemId.BEAR_MEAT to Source("冬熊", "裏山の冬熊・福袋"),
-        ItemId.FRESH_MOCHI to Source("臼・大鍋", "餅つき臼・大鍋・野盗・福袋")
+        ItemId.FRESH_MOCHI to Source("臼・大鍋", "餅つき臼・大鍋・野盗・雪鬼の子分・福袋"),
+        ItemId.ROASTED_MOCHI to Source("臼・大鍋", "餅つき臼・大鍋・野盗・福袋"),
+        ItemId.ZUNDA_MOCHI to Source("臼・大鍋", "餅つき臼・大鍋・おみくじ・福袋"),
+        ItemId.ROASTED_BEANS to Source("工房・臼", "工房で一度に64個・餅つき臼・野盗・雪鬼の子分")
     )
 
     fun usesDirectCraft(recipe: RecipeEntry?, fromPot: Boolean): Boolean =
@@ -65,8 +68,8 @@ internal object RecipeBook {
     }
 
     fun tooltip(recipe: RecipeEntry, counts: Map<ItemId, Int>, issue: NabeTransferIssue?,
-                selected: Boolean = false): String = buildString {
-        appendLine("${recipe.resultItem.displayName} ×${recipe.resultAmount}　料理 Lv.${recipe.requiredLevel}")
+                selected: Boolean = false, title: String = recipe.resultItem.displayName): String = buildString {
+        appendLine("$title ×${recipe.resultAmount}　料理 Lv.${recipe.requiredLevel}")
         appendLine(issue?.message ?: "作れる")
         val lines = if (selected) recipeDescriptionLines[recipe.description] else null
         appendLine(lines?.joinToString("\n") ?: recipe.description)
@@ -84,9 +87,23 @@ internal object RecipeBook {
         return "$action\n$hint"
     }
 
+    fun levelField(screen: UiScreen, recipe: RecipeEntry, level: Int): Overlay {
+        val ok = level >= recipe.requiredLevel
+        val status = "${recipe.requiredSkill.displayName}Lv.${recipe.requiredLevel}で解放" +
+            if (ok) " ✓" else "（現Lv.$level）"
+        val text = status.takeIf { HudLayout.estimateTextWidthPx(it) <= screen.slots.getValue("level").maxWidth }
+            ?: "必要Lv.${recipe.requiredLevel}"
+        return screen.field("level", text, if (ok) 0x238452 else 0xA34027)
+    }
+
+    fun countField(screen: UiScreen, index: Int, have: Int, need: Int): Overlay =
+        screen.field("count$index", "${if (have > 99) "99+" else have.toString()}/$need",
+            if (have >= need) 0x238452 else 0xC04021)
+
     fun fields(
         screen: UiScreen, label: String, recipe: RecipeEntry?, counts: Map<ItemId, Int>,
-        level: Int, direct: Boolean, issue: NabeTransferIssue?
+        level: Int, direct: Boolean, issue: NabeTransferIssue?,
+        title: String = recipe?.resultItem?.displayName ?: label
     ): List<Overlay> = buildList {
         add(screen.field("action", issue?.reason?.label ?: if (direct) "弾を作る" else "鍋に入れる",
             if (issue == null) 0xFFFFFF else 0x354044))
@@ -96,22 +113,17 @@ internal object RecipeBook {
             add(screen.field("effect0", "全一覧で設定を確認"))
             return@buildList
         }
-        add(screen.field("dish", "${recipe.resultItem.displayName} ×${recipe.resultAmount}"))
-        val ok = level >= recipe.requiredLevel
-        val status = "料理Lv.${recipe.requiredLevel}で解放" + if (ok) " ✓" else "（現Lv.$level）"
-        val levelText = status.takeIf { HudLayout.estimateTextWidthPx(it) <= screen.slots.getValue("level").maxWidth }
-            ?: "必要Lv.${recipe.requiredLevel}"
-        add(screen.field("level", levelText, if (ok) 0x238452 else 0xA34027))
+        add(screen.field("dish", "$title ×${recipe.resultAmount}"))
+        add(levelField(screen, recipe, level))
         val effectWidth = screen.slots.getValue("effect0").maxWidth
         RecipeDescription.lines(recipe.description, effectWidth).forEachIndexed { i, line ->
             add(screen.field("effect$i", line))
         }
         recipe.ingredients.entries.forEachIndexed { i, (item, need) ->
             val have = counts[item] ?: 0
-            val count = if (have > 99) "99+" else have.toString()
             add(screen.field("material$i", item.displayName))
             sources[item]?.let { add(screen.field("source$i", it.short, 0x295572)) }
-            add(screen.field("count$i", "$count/$need", if (have >= need) 0x238452 else 0xC04021))
+            add(countField(screen, i, have, need))
         }
     }
 }

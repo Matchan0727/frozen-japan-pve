@@ -39,25 +39,27 @@ internal object NabeRecipeLogic {
         if (slots.isEmpty()) return ""
         val match = RecipeMatcher.matchCookingRecipe(slots, recipes, level)
         val counts = slots.groupingBy { it }.eachCount()
-        val locked = if (match == null) recipes.asSequence().map { it.entry }
-            .filter { it.requiredSkill == SkillId.COOKING && it.ingredients == counts }
-            .minByOrNull { it.requiredLevel } else null
+        val locked = if (match == null) recipes.asSequence()
+            .filter { it.entry.requiredSkill == SkillId.COOKING && it.entry.ingredients == counts }
+            .minByOrNull { it.entry.requiredLevel } else null
+        val fallback = NabeFallback.of(slots)
         val status = when {
-            match != null -> "→ ${match.entry.resultItem.displayName}"
-            locked != null -> "${locked.resultItem.displayName}は料理Lv.${locked.requiredLevel}で解放\n→ 闇鍋"
+            match != null -> "→ ${match.title}"
+            locked != null -> "${locked.title}は料理Lv.${locked.entry.requiredLevel}で解放\n→ ${if (fallback.hearty) fallback.title else "闇鍋"}"
+            fallback.hearty -> "→ ${fallback.title}"
             else -> "→ 闇鍋（組み合わせなし）"
         }
         // 既に入れた分を取り出さずに作れる、残り個数が最少の一品だけを案内する。
-        val next = recipes.asSequence().map { it.entry }.filter { r ->
+        val next = recipes.asSequence().filter { (r) ->
             r.requiredSkill == SkillId.COOKING && r.requiredLevel <= level &&
                 r.ingredients.values.sum() in (slots.size + 1)..NabeState.MAX_SLOTS &&
                 counts.all { (item, n) -> (r.ingredients[item] ?: 0) >= n }
-        }.minByOrNull { it.ingredients.values.sum() } ?: return status
-        val missing = next.ingredients.mapNotNull { (item, n) ->
+        }.minByOrNull { it.entry.ingredients.values.sum() } ?: return status
+        val missing = next.entry.ingredients.mapNotNull { (item, n) ->
             val rest = n - (counts[item] ?: 0)
             if (rest > 0) "${item.displayName}×$rest" else null
         }.joinToString("・")
-        return "$status\nあと $missing で ${next.resultItem.displayName}"
+        return "$status\nあと $missing で ${next.title}"
     }
 
     fun transferIssue(

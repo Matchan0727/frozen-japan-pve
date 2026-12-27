@@ -13,17 +13,19 @@ import org.junit.jupiter.api.Test
 import java.io.File
 
 class RecipeBookTest {
-    private val recipes = run {
+    private val extended = run {
         val stream = requireNotNull(javaClass.classLoader.getResourceAsStream("config/recipes.yml"))
         val yaml = stream.reader(Charsets.UTF_8).use { YamlConfiguration.loadConfiguration(it) }
-        RecipeConfig.read(yaml.get("cooking-recipes"), SkillId.COOKING) { error(it) }.map { it.entry }
+        RecipeConfig.read(yaml.get("cooking-recipes"), SkillId.COOKING) { error(it) }
     }
+    private val recipes = extended.map { it.entry }
+    private fun title(recipe: jp.contest.winter.api.RecipeEntry) = extended.single { it.entry == recipe }.title
 
     @Test fun bundledRecipesMatchBothGeneratedPagesAndHoverText() {
         val js = File("ui-src/hub.js").readText().replace("\r\n", "\n")
         val table = js.substringAfter("const recipeInfo=").substringBefore("\nconst book=")
         val rows = JsonParser.parseString(table).asJsonArray.map { it.asJsonArray }
-        assertEquals(17, recipes.size)
+        assertEquals(23, recipes.size)
         assertEquals(recipes.size, rows.size)
         val tiles = RecipeBook.pages.flatMapIndexed { index, page ->
             val screen = screens.getValue(page)
@@ -39,7 +41,7 @@ class RecipeBookTest {
             val row = rows.single { it[1].asString == recipe.id }
             val tile = tiles.single { it.hover == recipe.id }
             assertEquals("pick_${recipe.id}", tile.id)
-            assertEquals(recipe.resultItem.displayName, tile.label)
+            assertEquals(title(recipe), tile.label)
             assertEquals(tile.label, row[2].asString)
             assertEquals(recipe.requiredLevel, row[3].asInt)
             assertEquals(recipe.resultAmount, row[4].asInt)
@@ -49,7 +51,7 @@ class RecipeBookTest {
             assertEquals(recipe.ingredients.mapKeys { it.key.displayName },
                 row[6].asJsonObject.entrySet().associate { it.key to it.value.asInt })
             val screen = screens.getValue(requireNotNull(RecipeBook.pageFor(recipe.id)))
-            val fields = RecipeBook.fields(screen, tile.label, recipe, recipe.ingredients, 3, false, null)
+            val fields = RecipeBook.fields(screen, tile.label, recipe, recipe.ingredients, 3, false, null, title(recipe))
             assertTrue(fields.any { it.text == "料理Lv.${recipe.requiredLevel}で解放 ✓" })
             assertTrue(fields.any { it.text == "${tile.label} ×${recipe.resultAmount}" })
             val effectRows = (0..3).map { screen.slots.getValue("effect$it").y / 9 }
@@ -64,7 +66,7 @@ class RecipeBookTest {
     }
 
     @Test fun customizedAmmoUsesLiveCostsAndPersonalLevelOnlyForDirectCraft() {
-        val recipe = recipes.single { it.resultItem == ItemId.FRESH_MOCHI }.copy(
+        val recipe = recipes.first { it.resultItem == ItemId.FRESH_MOCHI }.copy(
             requiredLevel = 3, ingredients = mapOf(ItemId.BEAR_MEAT to 2), description = "特製の弾", resultAmount = 4
         )
         val screen = screens.getValue(requireNotNull(RecipeBook.pageFor(recipe.id)))
@@ -78,8 +80,8 @@ class RecipeBookTest {
         assertTrue(pot.containsAll(listOf("鍋に入れる", "料理Lv.3で解放 ✓", "2/2")))
     }
 
-    @Test fun fourIngredientsFitWithoutChangingCraftOrAlly() {
-        val recipe = recipes.single { it.resultItem == ItemId.YOSENABE }
+    @Test fun fourIngredientsFitWithoutChangingAlly() {
+        val recipe = recipes.first { it.resultItem == ItemId.YOSENABE }
         val screen = screens.getValue(requireNotNull(RecipeBook.pageFor(recipe.id)))
         val counts = recipe.ingredients - ItemId.RICE
         val fields = RecipeBook.fields(screen, "寄せ鍋", recipe, counts, 2, false, RecipeBook.potRequired)
@@ -97,15 +99,13 @@ class RecipeBookTest {
         assertTrue(RecipeBook.actionTooltip(false, RecipeBook.potRequired).contains(RecipeBook.POT_HELP))
         assertTrue(RecipeBook.fields(screen, "寄せ鍋", null, counts, 3, false, RecipeBook.unavailable)
             .any { it.text == "利用不可" })
-        for (id in listOf("craft", "ally")) {
-            val original = screens.getValue(id)
-            assertFalse("material3" in original.slots)
-            assertEquals(7, original.materialFields(recipe.ingredients, counts).size)
-        }
+        val original = screens.getValue("ally")
+        assertFalse("material3" in original.slots)
+        assertEquals(7, original.materialFields(recipe.ingredients, counts).size)
     }
 
     @Test fun tileMarksAndExecuteReasonsUseSharedRecipeChecks() {
-        val recipe = recipes.single { it.resultItem == ItemId.YOSENABE }
+        val recipe = recipes.first { it.resultItem == ItemId.YOSENABE }
         val screen = screens.getValue(requireNotNull(RecipeBook.pageFor(recipe.id)))
         fun check(level: Int, counts: Map<ItemId, Int>, matched: RecipeEntry? = recipe) =
             RecipeBook.tileIssue(recipe, counts, level, false) { matched }
@@ -127,7 +127,7 @@ class RecipeBookTest {
     }
 
     @Test fun sourcesStayWithTheirIngredientAndTooltipKeepsTheFullCount() {
-        val recipe = recipes.single { it.resultItem == ItemId.OZONI }
+        val recipe = recipes.first { it.resultItem == ItemId.OZONI }
         val screen = screens.getValue("recipes2")
         val counts = mapOf(ItemId.FRESH_MOCHI to 1024)
         val fields = RecipeBook.fields(screen, "お雑煮", recipe, counts, 2, false, null)
@@ -146,7 +146,7 @@ class RecipeBookTest {
             ItemId.ZUNDA_MOCHI to listOf("ずんだエリア")
         )
         for ((item, words) in examples) {
-            val entry = recipes.single { it.resultItem == item }
+            val entry = recipes.first { it.resultItem == item }
             val lines = RecipeDescription.lines(entry.description, 120)
             assertTrue(words.all { word -> lines.any { word in it } }, entry.id)
             assertTrue(RecipeBook.tooltip(entry, emptyMap(), null, selected = true)

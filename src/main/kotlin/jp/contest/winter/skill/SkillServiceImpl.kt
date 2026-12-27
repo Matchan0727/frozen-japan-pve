@@ -2,6 +2,10 @@ package jp.contest.winter.skill
 
 import io.papermc.paper.datacomponent.DataComponentTypes
 import jp.contest.winter.core.SessionDrops
+import jp.contest.winter.core.ShippedConfigs
+import jp.contest.winter.cooking.MochiUsuConfig
+import jp.contest.winter.cooking.MochiUsuRecipe
+import jp.contest.winter.cooking.NabeFallback
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.RecipeEntry
 import jp.contest.winter.api.SkillId
@@ -31,12 +35,6 @@ data class CraftOutcome(
     val recipe: ExtendedRecipeEntry? = null
 )
 
-internal data class MochiUsuRecipe(
-    val ingredient: ItemId = ItemId.SNOW_VEGETABLE,
-    val allowEmptyHand: Boolean = false,
-    val expReward: Int = 18
-)
-
 /**
  * 料理/技術スキル・DataComponentアイテム生成/識別・レシピ管理・技術クラフトサービス。
  */
@@ -57,7 +55,9 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
     // 固定ホバー画像の内容と異なる設定では、実際の材料・効果を通常ホバーで表示する。
     internal var bundledCooking: Map<String, RecipeEntry> = emptyMap()
         private set
-    internal var mochiUsuRecipe = MochiUsuRecipe()
+    internal var bundledRecipes: List<ExtendedRecipeEntry> = emptyList()
+        private set
+    internal var mochiUsuRecipes: List<MochiUsuRecipe> = emptyList()
         private set
     internal var skillXpConfig: SkillXpConfig = SkillXpConfig.DEFAULT
         private set
@@ -84,21 +84,9 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
         val loaded = readRecipes(yaml)
 
         val bundledYaml = loadBundledRecipesYaml()
-        val usu = yaml.getConfigurationSection("mochi-usu")
-            ?: bundledYaml?.getConfigurationSection("mochi-usu")
-        val defaults = MochiUsuRecipe()
-        val ingredientId = usu?.getString("ingredient")
-        val mochiXp = (usu?.getInt("exp-reward", defaults.expReward) ?: defaults.expReward).coerceAtLeast(0)
-        mochiUsuRecipe = MochiUsuRecipe(
-            ingredient = ItemId.entries.firstOrNull { it.name.equals(ingredientId, ignoreCase = true) }
-                ?: ItemId.fromKey(ingredientId)
-                ?: defaults.ingredient,
-            allowEmptyHand = usu?.getBoolean("allow-empty-hand", defaults.allowEmptyHand) ?: defaults.allowEmptyHand,
-            expReward = if (yaml.isConfigurationSection("mochi-usu") && !yaml.getBoolean("rebalanced-xp") &&
-                usu?.contains("exp-reward") == true
-            ) ((mochiXp.toLong() + 1) / 2).toInt() else mochiXp
-        )
+        mochiUsuRecipes = MochiUsuConfig.read(yaml, bundledYaml) { plugin.logger.warning("[SkillService] $it") }
         val bundled = bundledYaml?.let(::readRecipes).orEmpty()
+        bundledRecipes = bundled
         bundledCooking = bundled.map { it.entry }.filter { it.requiredSkill == SkillId.COOKING }.associateBy { it.id }
         val (withBundled, addedIds) = RecipeMatcher.mergeMissingDefaultRecipes(loaded, bundled)
         val baseRecipes = withBundled.ifEmpty { mutableListOf<ExtendedRecipeEntry>().also(::loadFallbackRecipes) }
@@ -164,10 +152,25 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
             }
         }
 
+    /** レシピの完成品。料理名の指定があれば、効果はそのままで名前だけを変える。 */
+    internal fun createResult(recipe: ExtendedRecipeEntry, qualityTier: Int = 1): ItemStack =
+        createItem(recipe.entry.resultItem, recipe.entry.resultAmount, qualityTier).also { stack ->
+            recipe.displayName?.let { ItemFactory.rename(stack, it, qualityTier) }
+        }
+
+    internal fun recipeTitle(entry: RecipeEntry): String =
+        extendedRecipes.firstOrNull { it.entry == entry }?.title ?: entry.resultItem.displayName
+
     fun createYaminabe(amount: Int = 1, qualityTier: Int = 1): ItemStack =
         ItemFactory.createYaminabe(amount, qualityTier).also { stack ->
             currentItemSessionId()?.let { SessionDrops.stamp(stack, it) }
         }
+
+    /** ごった煮鍋は豚汁と同じ効果。凍った仲間の解凍にも使える。 */
+    internal fun createFallbackDish(fallback: NabeFallback, qualityTier: Int): ItemStack =
+        if (fallback.hearty) createItem(ItemId.TONJIRU, fallback.servings, qualityTier).also {
+            ItemFactory.rename(it, fallback.title, qualityTier)
+        } else createYaminabe(fallback.servings, qualityTier)
 
     override fun identifyItem(itemStack: ItemStack?): ItemId? =
         ItemFactory.identifyItem(itemStack)?.takeIf { isCurrentSessionItem(itemStack) }
@@ -233,6 +236,21 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
             val leftovers = inv.addItem(*toAdd.toTypedArray())
             leftovers.values.forEach { player.world.dropItemNaturally(player.location, it) }
         }
+    }
+
+    /** 第3節の始まりに配る福豆と餅。持ち切れない分は足元に落とす。 */
+    internal fun grantSetsubunSupplies(player: Player, sessionId: String) {
+        for ((id, amount) in StarterSupplies.setsubun) {
+            player.inventory.addItem(createItem(id, amount)).values.forEach {
+                SessionDrops.drop(player.world, player.location, it, sessionId)
+            }
+        }
+        player.sendMessage(Component.text(
+            "鬼は外！ 町内会から豆まきの支給：" +
+                StarterSupplies.setsubun.entries.joinToString("・") { (id, n) -> "${id.displayName} ×$n" },
+            NamedTextColor.GOLD
+        ))
+        player.playSound(player.location, Sound.ENTITY_ITEM_PICKUP, 0.9f, 1.1f)
     }
 
     /**
@@ -366,7 +384,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
             }
         }
 
-        val created = createItem(recipe.resultItem, recipe.resultAmount)
+        val created = createResult(ext)
         val leftovers = player.inventory.addItem(created)
         val session = currentItemSessionId()
         leftovers.values.forEach {
@@ -380,7 +398,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
         return CraftOutcome(
             true,
             CraftCheckResult.OK,
-            "${recipe.resultItem.displayName} ×${recipe.resultAmount} をクラフトしました！",
+            "${ext.title} ×${recipe.resultAmount} をクラフトしました！",
             ext
         )
     }
@@ -419,6 +437,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
 
     private fun loadConfigYaml(resourcePath: String): YamlConfiguration {
         val targetFile = File(plugin.dataFolder, resourcePath)
+        ShippedConfigs.refresh(plugin, resourcePath)
         if (!targetFile.exists()) {
             targetFile.parentFile?.mkdirs()
             if (plugin.getResource(resourcePath) != null) {
@@ -440,19 +459,19 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
         target.addAll(
             listOf(
                 ExtendedRecipeEntry(
-                    RecipeEntry("roasted_sweet_potato", ItemId.ROASTED_SWEET_POTATO, 2, SkillId.COOKING, 0, mapOf(ItemId.SNOW_VEGETABLE to 1), "防寒+5℃・体温小回復"),
+                    RecipeEntry("roasted_sweet_potato", ItemId.ROASTED_SWEET_POTATO, 4, SkillId.COOKING, 0, mapOf(ItemId.SNOW_VEGETABLE to 1), "防寒+5℃・体温小回復"),
                     8
                 ),
                 ExtendedRecipeEntry(
-                    RecipeEntry("tonjiru", ItemId.TONJIRU, 1, SkillId.COOKING, 1, mapOf(ItemId.SNOW_VEGETABLE to 2, ItemId.FIREWOOD to 1), "中級耐寒バフ・即時解凍"),
+                    RecipeEntry("tonjiru", ItemId.TONJIRU, 5, SkillId.COOKING, 1, mapOf(ItemId.SNOW_VEGETABLE to 2, ItemId.FIREWOOD to 1), "中級耐寒バフ・即時解凍"),
                     15
                 ),
                 ExtendedRecipeEntry(
-                    RecipeEntry("winter_coat_t1", ItemId.WINTER_COAT_T1, 1, SkillId.TECH, 1, mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 2), "耐寒+8℃"),
+                    RecipeEntry("winter_coat_t1", ItemId.WINTER_COAT_T1, 1, SkillId.TECH, 1, mapOf(ItemId.FIREWOOD to 3, ItemId.SCRAP to 3), "耐寒+8℃"),
                     35
                 ),
                 ExtendedRecipeEntry(
-                    RecipeEntry("mochi_launcher", ItemId.MOCHI_LAUNCHER, 1, SkillId.TECH, 2, mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 4), "お餅ランチャー"),
+                    RecipeEntry("mochi_launcher", ItemId.MOCHI_LAUNCHER, 1, SkillId.TECH, 1, mapOf(ItemId.FIREWOOD to 3, ItemId.SCRAP to 5), "お餅ランチャー"),
                     50
                 ),
                 ExtendedRecipeEntry(
@@ -462,7 +481,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
                         1,
                         SkillId.TECH,
                         2,
-                        mapOf(ItemId.FIREWOOD to 3, ItemId.SCRAP to 2, ItemId.WINTER_COAT_T1 to 1),
+                        mapOf(ItemId.FIREWOOD to 3, ItemId.SCRAP to 3, ItemId.WINTER_COAT_T1 to 1),
                         "橋や門前に設置し、野盗・子分を誘引して寝落ちさせる罠（周囲に微弱な暖気）"
                     ),
                     48
@@ -474,7 +493,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
                         1,
                         SkillId.TECH,
                         1,
-                        mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 3, ItemId.FRESH_MOCHI to 2),
+                        mapOf(ItemId.FIREWOOD to 3, ItemId.SCRAP to 4, ItemId.FRESH_MOCHI to 4),
                         "橋や門前に設置する固定お餅砲台（同時上限2体・足止め専用）"
                     ),
                     40
@@ -486,7 +505,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
                         1,
                         SkillId.TECH,
                         1,
-                        mapOf(ItemId.FIREWOOD to 2, ItemId.SCRAP to 2, ItemId.SNOW_VEGETABLE to 2),
+                        mapOf(ItemId.FIREWOOD to 3, ItemId.SCRAP to 3, ItemId.SNOW_VEGETABLE to 2),
                         "氷漬け救助・資材回収・索敵吠えを行う救助犬を召喚（同時上限1体）"
                     ),
                     40
@@ -498,7 +517,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
                         1,
                         SkillId.TECH,
                         2,
-                        mapOf(ItemId.FIREWOOD to 3, ItemId.SCRAP to 5),
+                        mapOf(ItemId.FIREWOOD to 4, ItemId.SCRAP to 6),
                         "橋・市街地を高速探索できる雪上軽トラ（車内防寒+9℃・荷台倉庫・除雪バンパー / 同時上限2台）"
                     ),
                     55
@@ -507,11 +526,11 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
                     RecipeEntry(
                         "roasted_beans",
                         ItemId.ROASTED_BEANS,
-                        36,
+                        64,
                         SkillId.TECH,
                         1,
-                        mapOf(ItemId.SNOW_VEGETABLE to 1),
-                        "豆まきマシンガン用の福豆（36個・雪鬼/子分に1.5倍ダメージ）"
+                        mapOf(ItemId.SNOW_VEGETABLE to 2),
+                        "豆まきマシンガン用の福豆（64個・雪鬼/子分に1.5倍ダメージ）"
                     ),
                     25
                 ),
@@ -522,7 +541,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
                         1,
                         SkillId.TECH,
                         2,
-                        mapOf(ItemId.FIREWOOD to 4, ItemId.SCRAP to 6, ItemId.SNOW_VEGETABLE to 2),
+                        mapOf(ItemId.FIREWOOD to 4, ItemId.SCRAP to 8, ItemId.SNOW_VEGETABLE to 2),
                         "福豆を秒間10発で高速連射する節分兵器（鬼特効1.5倍）"
                     ),
                     60
@@ -535,4 +554,5 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
 internal object StarterSupplies {
     val vanilla = mapOf(Material.COOKED_SALMON to 6)
     val custom = mapOf(ItemId.ROASTED_MOCHI to 2)
+    val setsubun = mapOf(ItemId.ROASTED_BEANS to 32, ItemId.FRESH_MOCHI to 12)
 }

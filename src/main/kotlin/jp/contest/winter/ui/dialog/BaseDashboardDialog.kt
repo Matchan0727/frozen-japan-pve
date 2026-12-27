@@ -273,6 +273,8 @@ object BaseDashboardDialog {
         val required = baseDefense.getRequiredCostsForNextLevel()
         val inv = player.inventory
         var totalDelivered = 0
+        var totalHealed = 0.0
+        var binchotanLimited = false
         var leveledUpTo: Int? = null
 
         for (slot in 0 until inv.size) {
@@ -287,7 +289,10 @@ object BaseDashboardDialog {
                     inv.setItem(slot, stack.takeIf { it.amount > 0 })
                     baseDefense.awardBinchotanDelivery(player, delivery)
                     totalDelivered += delivery.consumed
+                    totalHealed += delivery.healed
                     leveledUpTo = delivery.newLevel
+                } else {
+                    binchotanLimited = true
                 }
                 continue
             }
@@ -333,8 +338,10 @@ object BaseDashboardDialog {
                 val cur = baseDefense.hearthUpgradeTracker.getDelivered(cat)
                 "${cat.displayName} $cur/$req"
             }
-            return "<green>[分割納品]</green> 素材 <white>$totalDelivered</white>個を納品しました。<gray>($remainSummary)</gray>"
+            val healText = HearthDeliveryText.healed(totalHealed, baseDefense)
+            return "<green>[分割納品]</green> 素材 <white>$totalDelivered</white>個を納品しました。$healText<gray>($remainSummary)</gray>"
         }
+        if (binchotanLimited) HearthDeliveryText.limited(baseDefense)?.let { return "<yellow>$it</yellow>" }
         if (binchotanOnly) return ""
         if (required.isEmpty()) {
             return "<gold>大囲炉裏はすでに最大レベル（Lv.${baseDefense.currentHearthLevel}）です。</gold>"

@@ -63,9 +63,12 @@ internal enum class EnemyProfile(val key: String, val defaults: EnemyStats) {
 internal class EnemySettings(
     private val profiles: Map<EnemyProfile, EnemyStats> = emptyMap(),
     val spawning: PlayerCountScaler = PlayerCountScaler(),
-    val waves: Map<SeasonStage, WaveRules> = WaveRules.defaults
+    val waves: Map<SeasonStage, WaveRules> = WaveRules.defaults,
+    private val loot: Map<EnemyProfile, EnemyLoot> = emptyMap()
 ) {
     operator fun get(profile: EnemyProfile) = profiles[profile] ?: profile.defaults
+
+    fun loot(profile: EnemyProfile): EnemyLoot = loot[profile] ?: EnemyLoot.bundled[profile] ?: EnemyLoot()
 
     companion object {
         const val FILE_NAME = "enemies.yml"
@@ -129,6 +132,8 @@ internal class EnemySettings(
             require(rules.grace >= 0 && rules.rest > 0 && rules.minimum in 1..rules.maximum &&
                 rules.maximum <= 18 && rules.step in 0.0..18.0) { "$path の設定が不正です" }
             rules
+        }, EnemyLoot.bundled + EnemyProfile.entries.mapNotNull { profile ->
+            EnemyLoot.read(yaml, profile)?.let { profile to it }
         })
 
         private fun parseSpawning(yaml: YamlConfiguration): PlayerCountScaler {

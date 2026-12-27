@@ -8,16 +8,17 @@ internal object FukubukuroLoot {
 
     private val rewards = listOf(
         Reward(ItemId.FIREWOOD, 3, 12),
-        Reward(ItemId.RICE, 3, 12),
-        Reward(ItemId.RIVER_FISH, 2, 11),
-        Reward(ItemId.WILD_MUSHROOM, 2, 10),
-        Reward(ItemId.BEAR_MEAT, 1, 5),
-        Reward(ItemId.FRESH_MOCHI, 8, 12),
-        Reward(ItemId.ROASTED_MOCHI, 4, 8),
-        Reward(ItemId.ZUNDA_MOCHI, 3, 5),
-        Reward(ItemId.YAMA_ONIGIRI, 2, 7),
-        Reward(ItemId.KINOKO_JIRU, 1, 5),
-        Reward(ItemId.ISHIKARI_NABE, 1, 3),
+        Reward(ItemId.RICE, 5, 12),
+        Reward(ItemId.RIVER_FISH, 4, 11),
+        Reward(ItemId.WILD_MUSHROOM, 4, 10),
+        Reward(ItemId.BEAR_MEAT, 3, 5),
+        Reward(ItemId.FRESH_MOCHI, 16, 12),
+        Reward(ItemId.ROASTED_MOCHI, 12, 8),
+        Reward(ItemId.ZUNDA_MOCHI, 12, 5),
+        Reward(ItemId.YAMA_ONIGIRI, 4, 7),
+        Reward(ItemId.KINOKO_JIRU, 3, 5),
+        Reward(ItemId.ISHIKARI_NABE, 3, 3),
+        Reward(ItemId.ROASTED_BEANS, 64, 12),
         Reward(ItemId.OLD_COIN, 2, 10)
     )
 

@@ -77,6 +77,8 @@ class SessionServiceImpl(
     var onSessionStarted: ((World, String) -> Unit)? = null
     var onSessionStopped: (() -> Unit)? = null
     var onSessionEnded: ((GamePhase) -> Unit)? = null
+    /** 第3節の開始時に、参加者へ福豆と餅を配る。 */
+    internal var onSetsubunSupply: () -> Unit = {}
     internal var onSpringStationsRespawn: ((World, String) -> Unit)? = null
     var onLobbyStationsRespawn: ((World, String) -> Unit)? = null
     internal val stats = SessionStatsTracker()
@@ -661,11 +663,14 @@ class SessionServiceImpl(
                             ToastPriority.EVENT,
                             70L
                         )
-                        SeasonStage.SETSUBUN -> hudService.pushToast(
-                            mm.deserialize("<aqua><bold>第3節【節分】大寒波到来！雪鬼を討伐せよ！</bold></aqua>"),
-                            ToastPriority.CRITICAL,
-                            80L
-                        )
+                        SeasonStage.SETSUBUN -> {
+                            hudService.pushToast(
+                                mm.deserialize("<aqua><bold>第3節【節分】大寒波到来！雪鬼を討伐せよ！</bold></aqua>"),
+                                ToastPriority.CRITICAL,
+                                80L
+                            )
+                            onSetsubunSupply()
+                        }
                         else -> Unit
                     }
                     broadcast("<aqua>[ステージ移行]</aqua> <yellow>${targetStage.displayName}</yellow> が始まりました。")

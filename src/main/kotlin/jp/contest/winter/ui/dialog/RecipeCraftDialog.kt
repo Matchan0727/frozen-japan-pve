@@ -1,33 +1,38 @@
 package jp.contest.winter.ui.dialog
 
-import io.papermc.paper.dialog.Dialog
 import io.papermc.paper.registry.data.dialog.ActionButton
-import io.papermc.paper.registry.data.dialog.DialogBase
 import io.papermc.paper.registry.data.dialog.action.DialogAction
-import io.papermc.paper.registry.data.dialog.body.DialogBody
-import io.papermc.paper.registry.data.dialog.type.DialogType
-import jp.contest.winter.api.GamePhase
 import jp.contest.winter.api.ItemCategory
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.RecipeEntry
-import jp.contest.winter.api.SessionService
 import jp.contest.winter.api.SkillId
-import jp.contest.winter.api.TemperatureService
+import jp.contest.winter.api.SkillProgress
+import jp.contest.winter.cooking.MochiUsuStation
 import jp.contest.winter.skill.CraftCheckResult
 import jp.contest.winter.skill.CraftingLogic
 import jp.contest.winter.skill.ExtendedRecipeEntry
 import jp.contest.winter.skill.FoodEffects
 import jp.contest.winter.skill.SkillServiceImpl
-import jp.contest.winter.ui.engine.CanvasDialogBuilder
-import net.kyori.adventure.text.minimessage.MiniMessage
-import org.bukkit.GameMode
-import org.bukkit.Sound
+import jp.contest.winter.ui.engine.Overlay
+import jp.contest.winter.ui.engine.RecipeBook
+import jp.contest.winter.ui.engine.RecipeDescription
+import jp.contest.winter.ui.engine.UiScreen
+import jp.contest.winter.ui.engine.craftArt
+import jp.contest.winter.ui.engine.craftIcons
+import jp.contest.winter.ui.engine.field
+import jp.contest.winter.ui.engine.screens
+import jp.contest.winter.ui.engine.withSelection
+import net.kyori.adventure.text.Component
 import org.bukkit.entity.Player
 
 enum class CraftCategoryFilter(val label: String) {
     ALL("すべて"),
     EQUIPMENT("装備・兵器"),
-    CONSUMABLE("消耗品・弾薬")
+    CONSUMABLE("消耗品・弾薬"),
+    DISH("料理");
+
+    /** 画面の分類ボタンの識別子。 */
+    val action: String get() = "cat_" + name.lowercase()
 }
 
 data class CraftIngredientLine(
@@ -44,7 +49,18 @@ data class CraftCardView(
     val levelSatisfied: Boolean,
     val status: CraftCheckResult,
     val statusLabel: String,
-    val ingredients: List<CraftIngredientLine>
+    val ingredients: List<CraftIngredientLine>,
+    /** 大鍋で作る料理。工房からはレシピ帳へ案内する。 */
+    val dish: Boolean = false
+) {
+    val key: String get() = CraftScreenLogic.keyOf(extended.entry)
+}
+
+/** 開いている分類・ページ・選択中のレシピ（[CraftScreenLogic.keyOf]）。 */
+internal data class CraftViewState(
+    val filter: CraftCategoryFilter = CraftCategoryFilter.ALL,
+    val page: Int = 0,
+    val selected: String = ""
 )
 
 data class CraftPageSnapshot(
@@ -60,7 +76,7 @@ data class CraftPageSnapshot(
  * クラフト画面のレシピ抽出・カテゴリ分類・ページ分割の純粋ロジック（JUnit 5 単体テスト対象）。
  */
 object CraftScreenLogic {
-    const val PAGE_SIZE = 6
+    const val PAGE_SIZE = 9
 
     private val equipmentTools = setOf(
         ItemId.KOTATSU_TRAP,
@@ -69,12 +85,16 @@ object CraftScreenLogic {
         ItemId.SNOW_VEHICLE
     )
 
-    fun isWorkshopCraftable(entry: RecipeEntry): Boolean =
-        entry.requiredSkill == SkillId.TECH ||
-            (entry.resultItem.category != ItemCategory.FOOD && FoodEffects[entry.resultItem] == null)
+    fun keyOf(entry: RecipeEntry): String = "${entry.requiredSkill}:${entry.id.lowercase()}"
+
+    /** 大鍋で作る料理か。料理スキルのうち、弾などの食べ物以外は工房で直接作れる。 */
+    fun isDish(entry: RecipeEntry): Boolean = entry.requiredSkill == SkillId.COOKING &&
+        (entry.resultItem.category == ItemCategory.FOOD || FoodEffects[entry.resultItem] != null)
 
     fun categoryOf(entry: RecipeEntry): CraftCategoryFilter =
-        if (entry.resultItem.category == ItemCategory.WEAPON ||
+        if (isDish(entry)) {
+            CraftCategoryFilter.DISH
+        } else if (entry.resultItem.category == ItemCategory.WEAPON ||
             entry.resultItem.category == ItemCategory.ARMOR ||
             entry.resultItem in equipmentTools
         ) {
@@ -87,14 +107,32 @@ object CraftScreenLogic {
         allRecipes: List<ExtendedRecipeEntry>,
         filter: CraftCategoryFilter = CraftCategoryFilter.ALL
     ): List<ExtendedRecipeEntry> {
-        val craftable = allRecipes.filter { isWorkshopCraftable(it.entry) }
-        val ordered = craftable.filter { it.entry.requiredSkill == SkillId.TECH } +
-            craftable.filter { it.entry.requiredSkill != SkillId.TECH }
+        // 技術クラフト、工房で作れる弾、大鍋の料理の順。登録済みのレシピは 1 件も除外しない。
+        val ordered = allRecipes.sortedBy {
+            when {
+                it.entry.requiredSkill == SkillId.TECH -> 0
+                isDish(it.entry) -> 2
+                else -> 1
+            }
+        }
         return if (filter == CraftCategoryFilter.ALL) {
             ordered
         } else {
             ordered.filter { categoryOf(it.entry) == filter }
         }
+    }
+
+    /** [recipeId] のレシピがあるページを返す。見つからなければ [current] のまま。 */
+    internal fun locate(
+        allRecipes: List<ExtendedRecipeEntry>, current: CraftViewState, recipeId: String
+    ): CraftViewState {
+        if (recipeId.isBlank()) return current
+        for (filter in listOf(current.filter, CraftCategoryFilter.ALL)) {
+            val recipes = collectRecipes(allRecipes, filter)
+            val index = recipes.indexOfFirst { it.entry.id.equals(recipeId, ignoreCase = true) }
+            if (index >= 0) return CraftViewState(filter, index / PAGE_SIZE, keyOf(recipes[index].entry))
+        }
+        return current
     }
 
     fun buildPage(
@@ -105,7 +143,8 @@ object CraftScreenLogic {
         cookingLevel: Int,
         techCounts: Map<ItemId, Int>,
         cookingCounts: Map<ItemId, Int>,
-        pageSize: Int = PAGE_SIZE
+        pageSize: Int = PAGE_SIZE,
+        dishLevel: Int = cookingLevel
     ): CraftPageSnapshot {
         val safePageSize = pageSize.coerceAtLeast(1)
         val countByFilter = CraftCategoryFilter.entries.associateWith { f ->
@@ -118,7 +157,11 @@ object CraftScreenLogic {
 
         val cards = pageItems.map { ext ->
             val r = ext.entry
-            val playerLevel = if (r.requiredSkill == SkillId.COOKING) cookingLevel else techLevel
+            val playerLevel = when {
+                isDish(r) -> dishLevel
+                r.requiredSkill == SkillId.COOKING -> cookingLevel
+                else -> techLevel
+            }
             val invCounts = if (r.requiredSkill == SkillId.COOKING) cookingCounts else techCounts
             val status = CraftingLogic.checkCraft(playerLevel, invCounts, r)
             val statusLabel = when (status) {
@@ -139,7 +182,8 @@ object CraftScreenLogic {
                 levelSatisfied = playerLevel >= r.requiredLevel,
                 status = status,
                 statusLabel = statusLabel,
-                ingredients = ingredients
+                ingredients = ingredients,
+                dish = isDish(r)
             )
         }
 
@@ -154,315 +198,168 @@ object CraftScreenLogic {
     }
 }
 
+/** 描画に必要な部品をまとめたもの。表示とクリックの受付は UiClickRouter が行う。 */
+internal data class CraftCanvas(
+    val screen: UiScreen,
+    val fields: List<Overlay>,
+    val tips: Map<String, String>,
+    val textHover: Set<String>,
+    val card: CraftCardView?,
+    val state: CraftViewState
+)
+
 /**
- * 複数ページ＆カテゴリフィルタ対応のクラフト画面 Dialog（Paper Dialog API 準拠）。
- * 登録済みの全技術クラフト＋直接クラフト可能な弾薬レシピを漏れなく列挙する。
+ * 冬囲い工房のクラフト画面。生成済みの背景・タイル・専用フォント（ui-src/hub_craft.html）の上に、
+ * 1 ページ 9 枠で recipes.yml の全レシピと現在の所持数・レベルを重ねる。
  */
-object RecipeCraftDialog {
-    private val mm = MiniMessage.miniMessage()
+internal object RecipeCraftDialog {
+    private const val DEFAULT_RECIPE = "mochi_launcher"
 
-    fun create(
-        player: Player,
-        session: SessionService,
-        skill: SkillServiceImpl,
-        temperature: TemperatureService,
-        page: Int = 0,
-        filter: CraftCategoryFilter = CraftCategoryFilter.ALL,
-        feedbackMessage: String? = null,
-        onNavigate: (Player, Int, CraftCategoryFilter, String?) -> Unit,
-        onBackToBase: (Player) -> Unit,
-        onOpenCookingBook: (Player) -> Unit = {},
-        onOpenColdDiagnosis: (Player) -> Unit = {}
-    ): Dialog {
-        val cookProg = skill.getSkillProgress(player.uniqueId, SkillId.COOKING)
-        val techProg = skill.getSkillProgress(player.uniqueId, SkillId.TECH)
-        val techCounts = skill.buildInventoryItemCounts(player)
-        val cookingCounts = skill.buildInventoryItemCounts(player, SkillId.COOKING)
-        val sessionId = session.sessionId
+    fun render(
+        page: CraftPageSnapshot,
+        selected: String,
+        bundled: List<ExtendedRecipeEntry>,
+        counts: Map<ItemId, Int>,
+        progress: Map<SkillId, SkillProgress> = emptyMap()
+    ): CraftCanvas {
+        val template = screens.getValue("craft")
+        val index = page.cards.indexOfFirst { it.key == selected }.takeIf { it >= 0 }
+            ?: page.cards.indexOfFirst { it.extended.entry.id == DEFAULT_RECIPE }.coerceAtLeast(0)
+        val card = page.cards.getOrNull(index)
+        val standard = bundled.associateBy { CraftScreenLogic.keyOf(it.entry) }
+        val fields = mutableListOf<Overlay>()
+        val tips = mutableMapOf<String, String>()
+        val textHover = mutableSetOf<String>()
 
-        fun canCraft(p: Player): Boolean = p.isOnline && !p.isDead && p.gameMode != GameMode.SPECTATOR &&
-            p.hasPermission("winter.ui") && p.uniqueId == player.uniqueId && session.sessionId == sessionId &&
-            p.uniqueId in session.getParticipants()
-
-        val snapshot = CraftScreenLogic.buildPage(
-            allRecipes = skill.getExtendedRecipes(),
-            filter = filter,
-            requestedPage = page,
-            techLevel = techProg.level,
-            cookingLevel = cookProg.level,
-            techCounts = techCounts,
-            cookingCounts = cookingCounts
-        )
-
-        val bodies = mutableListOf<DialogBody>()
-        bodies.add(
-            CanvasDialogBuilder.banner(
-                "冬囲い工房　・　クラフト (${snapshot.filter.label} ${snapshot.currentPage + 1}/${snapshot.totalPages})",
-                "技術 Lv.${techProg.level} (${techProg.currentExp}/${techProg.nextLevelExp} EXP)　料理 Lv.${cookProg.level} (${cookProg.currentExp}/${cookProg.nextLevelExp} EXP)"
-            )
-        )
-
-        if (!feedbackMessage.isNullOrBlank()) {
-            bodies.add(DialogBody.plainMessage(mm.deserialize(feedbackMessage)))
-        }
-
-        if (snapshot.cards.isEmpty()) {
-            bodies.add(
-                DialogBody.plainMessage(
-                    mm.deserialize("<gray>該当するクラフトレシピがありません。</gray>")
-                )
-            )
-        } else {
-            for (card in snapshot.cards) {
-                val r = card.extended.entry
-                val statusTag = when (card.status) {
-                    CraftCheckResult.OK -> "<green><bold>[${card.statusLabel}]</bold></green>"
-                    CraftCheckResult.INSUFFICIENT_LEVEL -> "<red><bold>[${card.statusLabel}]</bold></red>"
-                    CraftCheckResult.MISSING_INGREDIENTS -> "<yellow><bold>[${card.statusLabel}]</bold></yellow>"
-                }
-                val levelTag = if (card.levelSatisfied) {
-                    "<green>${r.requiredSkill.displayName} Lv.${r.requiredLevel} ✓</green>"
-                } else {
-                    "<red>${r.requiredSkill.displayName} Lv.${r.requiredLevel} (現在 Lv.${card.playerSkillLevel})</red>"
-                }
-                val ingLine = card.ingredients.joinToString("<dark_gray>・</dark_gray>") { ing ->
-                    val color = if (ing.satisfied) "<green>" else "<red>"
-                    val close = if (ing.satisfied) "</green>" else "</red>"
-                    "$color${ing.itemId.displayName} ${ing.have}/${ing.required}$close"
-                }
-                val descLine = if (r.description.isNotBlank()) "\n<gray>${r.description}</gray>" else ""
-                val preview = skill.createItem(r.resultItem, r.resultAmount)
-
-                bodies.add(
-                    DialogBody.item(preview)
-                        .description(
-                            DialogBody.plainMessage(
-                                mm.deserialize(
-                                    "$statusTag <aqua><bold>${r.resultItem.displayName}</bold></aqua> <white>×${r.resultAmount}</white> " +
-                                        "$levelTag <dark_gray>(+${card.extended.expReward} EXP)</dark_gray>\n" +
-                                        "<gray>素材: </gray>$ingLine$descLine"
-                                )
-                            )
-                        )
-                        .showDecorations(true)
-                        .showTooltip(true)
-                        .width(16)
-                        .height(16)
-                        .build()
-                )
-            }
-        }
-
-        val actionButtons = mutableListOf<ActionButton>()
-
-        // Row 1: カテゴリフィルタ
-        for (targetFilter in CraftCategoryFilter.entries) {
-            val count = snapshot.countByFilter[targetFilter] ?: 0
-            val label = if (targetFilter == snapshot.filter) {
-                "<gold><bold>【${targetFilter.label} ($count)】</bold></gold>"
+        val buttons = template.buttons.mapNotNull { button ->
+            if (!button.id.startsWith("pick_")) return@mapNotNull button
+            val slot = button.id.removePrefix("pick_").toInt()
+            val tile = page.cards.getOrNull(slot) ?: return@mapNotNull null
+            val entry = tile.extended.entry
+            val original = standard[tile.key]
+            val art = craftArt[entry.id.lowercase()]
+            // 品名と完成品が標準のままなら、短縮名入りのタイルを使う。変更・追加されたレシピは絵と品名を個別に描く。
+            if (art != null && original?.title == tile.extended.title && original.entry.resultItem == entry.resultItem) {
+                fields += Overlay(button.y / 9 + 3, button.x, tile = art.tile)
             } else {
-                "<white>${targetFilter.label} ($count)</white>"
+                craftIcons[entry.resultItem.key]?.let {
+                    fields += Overlay(button.y / 9 + 2, button.x + 7, tile = it.small)
+                }
+                fields += template.field("name_$slot", tile.extended.title)
             }
-            actionButtons.add(
-                ActionButton.builder(mm.deserialize(label))
-                    .tooltip(mm.deserialize("<gray>${targetFilter.label}のレシピを表示（1ページ目へ）</gray>"))
-                    .width(DialogLayout.BUTTON_WIDTH_SMALL)
-                    .action(
-                        DialogAction.customClick(
-                            { _, audience ->
-                                val p = audience as? Player ?: return@customClick
-                                onNavigate(p, 0, targetFilter, null)
-                            },
-                            DialogLayout.freshOptions()
-                        )
-                    )
-                    .build()
-            )
+            when (tile.status) {
+                CraftCheckResult.OK -> fields += template.field("badge_$slot", RecipeBook.READY_MARK, 0x237452)
+                CraftCheckResult.INSUFFICIENT_LEVEL ->
+                    fields += template.field("badge_$slot", RecipeBook.LOCKED_MARK, 0x545E65)
+                CraftCheckResult.MISSING_INGREDIENTS -> Unit
+            }
+            tips[button.id] = tooltip(tile)
+            // 固定ホバーの内容は標準設定のもの。設定が違う場合と選択中は、実際の値を通常ホバーで出す。
+            if (slot == index || original?.entry != entry || original.title != tile.extended.title) textHover += button.id
+            button.copy(label = tile.extended.title, hover = entry.id, panel = art?.panel ?: emptyList())
         }
 
-        // 各レシピのクラフトボタン
-        for (card in snapshot.cards) {
-            val r = card.extended.entry
-            val btnLabel = when (card.status) {
-                CraftCheckResult.OK -> "<green>作成: ${r.resultItem.displayName} ×${r.resultAmount}</green>"
-                CraftCheckResult.INSUFFICIENT_LEVEL -> "<red>[Lv不足] ${r.resultItem.displayName}</red>"
-                CraftCheckResult.MISSING_INGREDIENTS -> "<gray>[素材不足] ${r.resultItem.displayName}</gray>"
-            }
-            val ingTooltip = card.ingredients.joinToString("\n") { ing ->
-                val color = if (ing.satisfied) "<green>" else "<red>"
-                val close = if (ing.satisfied) "</green>" else "</red>"
-                "$color${ing.itemId.displayName} ${ing.have}/${ing.required}$close"
-            }
-            val tooltip = mm.deserialize(
-                "<white><bold>${r.resultItem.displayName} ×${r.resultAmount}</bold></white> " +
-                    "<gray>(${card.statusLabel})</gray>\n" +
-                    "<gray>必要スキル: ${r.requiredSkill.displayName} Lv.${r.requiredLevel} (+${card.extended.expReward} EXP)</gray>\n" +
-                    ingTooltip +
-                    if (r.description.isNotBlank()) "\n<gray>${r.description}</gray>" else ""
-            )
-            actionButtons.add(
-                ActionButton.builder(mm.deserialize(btnLabel))
-                    .tooltip(tooltip)
-                    .width(DialogLayout.BUTTON_WIDTH_SMALL)
-                    .action(
-                        DialogAction.customClick(
-                            { _, audience ->
-                                val p = audience as? Player ?: return@customClick
-                                if (session.phase != GamePhase.ACTIVE) {
-                                    val msg = "<gray>試合中のみクラフトできます。</gray>"
-                                    p.sendMessage(mm.deserialize(msg))
-                                    onNavigate(p, snapshot.currentPage, snapshot.filter, msg)
-                                    return@customClick
-                                }
-                                if (temperature.isFrozen(p.uniqueId)) {
-                                    val msg = "<aqua>氷漬け中のためクラフトできません。</aqua>"
-                                    p.sendMessage(mm.deserialize(msg))
-                                    onNavigate(p, snapshot.currentPage, snapshot.filter, msg)
-                                    return@customClick
-                                }
-                                if (!canCraft(p)) return@customClick
-
-                                val outcome = if (r.requiredSkill == SkillId.COOKING) {
-                                    skill.craftCookingRecipe(p, r.id)
-                                } else {
-                                    skill.craftTechRecipe(p, r.id)
-                                }
-                                if (!outcome.success) {
-                                    p.playSound(p.location, Sound.ENTITY_VILLAGER_NO, 0.8f, 1.0f)
-                                }
-                                val tag = if (outcome.success) "<green>[クラフト成功]</green>" else "<red>[作成不可]</red>"
-                                val msg = "$tag ${outcome.message}"
-                                p.sendMessage(mm.deserialize(msg))
-                                onNavigate(p, snapshot.currentPage, snapshot.filter, msg)
-                            },
-                            DialogLayout.freshOptions()
-                        )
-                    )
-                    .build()
-            )
+        val hasPrev = page.currentPage > 0
+        val hasNext = page.currentPage < page.totalPages - 1
+        fields += template.field("page", "${page.currentPage + 1} / ${page.totalPages}")
+        fields += template.field("stock", "${counts[ItemId.FIREWOOD] ?: 0}/${counts[ItemId.SCRAP] ?: 0}")
+        tips["prev"] = if (hasPrev) "前のページ" else "最初のページです"
+        tips["next"] = if (hasNext) "次のページ" else "最後のページです"
+        tips["recipes"] = "大鍋のレシピ帳を開く"
+        for (filter in CraftCategoryFilter.entries) {
+            tips[filter.action] = "${filter.label}　${page.countByFilter[filter] ?: 0}件"
+        }
+        if (card == null) {
+            fields += template.field("dish", "該当するレシピがありません")
+        } else {
+            fields += details(template, card, standard[card.key])
+            tips["execute"] = actionTooltip(card, progress[card.extended.entry.requiredSkill])
         }
 
-        // ページ切替行
-        val hasPrev = snapshot.currentPage > 0
-        val hasNext = snapshot.currentPage < snapshot.totalPages - 1
-        actionButtons.add(
-            ActionButton.builder(
-                mm.deserialize(if (hasPrev) "<yellow>◀ 前のページ</yellow>" else "<dark_gray>◀ 前のページ</dark_gray>")
-            )
-                .width(DialogLayout.BUTTON_WIDTH_SMALL)
-                .action(
-                    DialogAction.customClick(
-                        { _, audience ->
-                            val p = audience as? Player ?: return@customClick
-                            val targetPage = if (hasPrev) snapshot.currentPage - 1 else snapshot.currentPage
-                            onNavigate(p, targetPage, snapshot.filter, null)
-                        },
-                        DialogLayout.freshOptions()
-                    )
-                )
-                .build()
-        )
-        actionButtons.add(
-            ActionButton.builder(
-                mm.deserialize("<white>ページ ${snapshot.currentPage + 1} / ${snapshot.totalPages}</white>")
-            )
-                .tooltip(mm.deserialize("<gray>全 ${snapshot.totalFilteredRecipes} 件（更新）</gray>"))
-                .width(DialogLayout.BUTTON_WIDTH_SMALL)
-                .action(
-                    DialogAction.customClick(
-                        { _, audience ->
-                            val p = audience as? Player ?: return@customClick
-                            onNavigate(p, snapshot.currentPage, snapshot.filter, null)
-                        },
-                        DialogLayout.freshOptions()
-                    )
-                )
-                .build()
-        )
-        actionButtons.add(
-            ActionButton.builder(
-                mm.deserialize(if (hasNext) "<yellow>次のページ ▶</yellow>" else "<dark_gray>次のページ ▶</dark_gray>")
-            )
-                .width(DialogLayout.BUTTON_WIDTH_SMALL)
-                .action(
-                    DialogAction.customClick(
-                        { _, audience ->
-                            val p = audience as? Player ?: return@customClick
-                            val targetPage = if (hasNext) snapshot.currentPage + 1 else snapshot.currentPage
-                            onNavigate(p, targetPage, snapshot.filter, null)
-                        },
-                        DialogLayout.freshOptions()
-                    )
-                )
-                .build()
-        )
+        val screen = template.copy(buttons = buttons)
+            .withSelection(page.filter.action)
+            .withSelection("pick_$index".takeIf { card != null })
+            .withSelection("prev_off".takeIf { !hasPrev })
+            .withSelection("next_off".takeIf { !hasNext })
+            .withSelection("execute_blocked".takeIf { card == null || blocked(card) })
+        return CraftCanvas(screen, fields, tips, textHover, card,
+            CraftViewState(page.filter, page.currentPage, card?.key.orEmpty()))
+    }
 
-        // 画面遷移ナビゲーション行
-        actionButtons.add(
-            ActionButton.builder(mm.deserialize("<aqua>拠点管理盤へ</aqua>"))
-                .width(DialogLayout.BUTTON_WIDTH_SMALL)
-                .action(
-                    DialogAction.customClick(
-                        { _, audience ->
-                            val p = audience as? Player ?: return@customClick
-                            onBackToBase(p)
-                        },
-                        DialogLayout.freshOptions()
-                    )
-                )
-                .build()
-        )
-        actionButtons.add(
-            ActionButton.builder(mm.deserialize("<gold>大鍋レシピ帳へ</gold>"))
-                .width(DialogLayout.BUTTON_WIDTH_SMALL)
-                .action(
-                    DialogAction.customClick(
-                        { _, audience ->
-                            val p = audience as? Player ?: return@customClick
-                            onOpenCookingBook(p)
-                        },
-                        DialogLayout.freshOptions()
-                    )
-                )
-                .build()
-        )
-        actionButtons.add(
-            ActionButton.builder(mm.deserialize("<blue>耐寒診断へ</blue>"))
-                .width(DialogLayout.BUTTON_WIDTH_SMALL)
-                .action(
-                    DialogAction.customClick(
-                        { _, audience ->
-                            val p = audience as? Player ?: return@customClick
-                            onOpenColdDiagnosis(p)
-                        },
-                        DialogLayout.freshOptions()
-                    )
-                )
-                .build()
-        )
-
-        val closeBtn = ActionButton.builder(mm.deserialize("<gray>閉じる</gray>"))
-            .width(DialogLayout.BUTTON_WIDTH_SMALL)
-            .build()
-
-        return Dialog.create { builder ->
-            builder.empty()
-                .base(
-                    DialogBase.builder(
-                        mm.deserialize("<gold><bold>【冬囲い工房・クラフト (${snapshot.currentPage + 1}/${snapshot.totalPages})】</bold></gold>")
-                    )
-                        .canCloseWithEscape(true)
-                        .pause(false)
-                        .afterAction(DialogBase.DialogAfterAction.CLOSE)
-                        .body(bodies)
-                        .build()
-                )
-                .type(
-                    DialogType.multiAction(actionButtons)
-                        .exitAction(closeBtn)
-                        .columns(DialogLayout.COLUMNS_THREE)
-                        .build()
-                )
+    /** 分類・ページ送り・品目選択の次の状態。画面内の移動でなければ null。 */
+    fun navigate(state: CraftViewState, page: CraftPageSnapshot, action: String): CraftViewState? {
+        CraftCategoryFilter.entries.firstOrNull { it.action == action }?.let { return CraftViewState(it) }
+        return when {
+            action == "prev" -> turn(state, page, -1)
+            action == "next" -> turn(state, page, 1)
+            action.startsWith("pick_") ->
+                state.copy(selected = page.cards.getOrNull(action.removePrefix("pick_").toInt())?.key ?: state.selected)
+            else -> null
         }
     }
+
+    private fun turn(state: CraftViewState, page: CraftPageSnapshot, step: Int): CraftViewState {
+        val target = (page.currentPage + step).coerceIn(0, page.totalPages - 1)
+        return if (target == page.currentPage) state else state.copy(page = target, selected = "")
+    }
+
+    // 料理は材料が足りなくても、作り方を確認するためにレシピ帳を開ける。
+    private fun blocked(card: CraftCardView): Boolean = !card.dish && card.status != CraftCheckResult.OK
+
+    private fun details(screen: UiScreen, card: CraftCardView, original: ExtendedRecipeEntry?): List<Overlay> = buildList {
+        val entry = card.extended.entry
+        craftIcons[entry.resultItem.key]?.let { add(Overlay(9, 64, tile = it.large)) }
+        add(screen.field("dish", "${card.extended.title} ×${entry.resultAmount}"))
+        add(RecipeBook.levelField(screen, entry, card.playerSkillLevel))
+        val trait = craftArt[entry.id.lowercase()]?.trait.orEmpty().takeIf { original?.entry == entry }.orEmpty()
+        val description = RecipeDescription.lines(entry.description, screen.slots.getValue("effect0").maxWidth)
+        val offset = if (trait.isEmpty()) 0 else 1
+        if (offset == 1) add(screen.field("effect0", trait, 0xB34322))
+        description.take(4 - offset).forEachIndexed { i, line -> add(screen.field("effect${i + offset}", line)) }
+
+        // 表示欄は 4 行。5 種類以上の素材は残りの件数を示し、全量はツールチップで確認できる。
+        val shown = if (card.ingredients.size > 4) 3 else card.ingredients.size
+        card.ingredients.take(shown).forEachIndexed { i, line ->
+            add(screen.field("material$i", line.itemId.displayName))
+            add(RecipeBook.countField(screen, i, line.have, line.required))
+        }
+        val rest = card.ingredients.drop(shown)
+        if (rest.isNotEmpty()) {
+            add(screen.field("material3", "ほか${rest.size}種類", if (rest.all { it.satisfied }) 0x238452 else 0xC04021))
+        }
+        val action = when {
+            card.dish -> "大鍋で作る"
+            card.status == CraftCheckResult.INSUFFICIENT_LEVEL -> "Lv不足"
+            card.status == CraftCheckResult.MISSING_INGREDIENTS -> "素材不足"
+            else -> "クラフト実行"
+        }
+        add(screen.field("action", action, if (blocked(card)) 0x354044 else 0xFFFFFF))
+    }
+
+    private fun tooltip(card: CraftCardView): String = buildString {
+        val entry = card.extended.entry
+        appendLine("${card.extended.title} ×${entry.resultAmount}　${entry.requiredSkill.displayName} Lv.${entry.requiredLevel}")
+        appendLine(card.statusLabel)
+        if (entry.description.isNotBlank()) appendLine(entry.description)
+        card.ingredients.forEach { appendLine("${it.itemId.displayName} ${it.have}/${it.required}") }
+    }.trimEnd()
+
+    private fun actionTooltip(card: CraftCardView, progress: SkillProgress?): String {
+        if (card.dish) return "大鍋のレシピ帳を開く"
+        val skill = card.extended.entry.requiredSkill.displayName
+        val gain = "${card.statusLabel}　$skill +${card.extended.expReward} EXP"
+        return if (progress == null) gain
+        else "$gain\n$skill Lv.${progress.level}　${progress.currentExp}/${progress.nextLevelExp} EXP"
+    }
+
+    fun mortarButton(skill: SkillServiceImpl): ActionButton =
+        ActionButton.builder(Component.text("餅つき臼の材料一覧"))
+            .tooltip(Component.text("臼に入れられる材料と、できあがる物をチャットに表示します"))
+            .width(DialogLayout.BUTTON_WIDTH_SMALL)
+            .action(DialogAction.customClick({ _, audience ->
+                val player = audience as? Player ?: return@customClick
+                player.closeDialog()
+                MochiUsuStation.guide(skill.mochiUsuRecipes).forEach(player::sendMessage)
+            }, DialogLayout.freshOptions()))
+            .build()
 }

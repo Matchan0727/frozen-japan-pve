@@ -1,6 +1,8 @@
 import json
 from io import BytesIO
 from pathlib import Path
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,7 +44,7 @@ def render(recipes_only=False):
         book = src / "hub_recipes.html"
         paths = sorted(set(src.glob("hub_*.html")) - {book}) + sorted(src.glob("dialogs/*.html"))
         pages = [(path, path.stem.removeprefix("hub_"), "") for path in paths]
-        pages.extend([(book, "recipes", ""), (book, "recipes2", "?page=2")])
+        pages.extend([(book, "recipes", ""), (book, "recipes2", "?page=2"), (book, "recipes3", "?page=3")])
         for path, name, query in pages:
             recipe_page = path == book
             if recipes_only and not recipe_page:
@@ -63,7 +65,7 @@ def render(recipes_only=False):
                     const {x,y,width}=n.getBoundingClientRect()
                     return {id:n.dataset.uiSlot,x,y,width,align:n.dataset.align||getComputedStyle(n).textAlign}
                 })""")
-                if name in ("recipes", "recipes2"):
+                if recipe_page:
                     obstacles = page.locator("[data-ui-avoid]").evaluate_all("""nodes => nodes.map(n => {
                         const {x,y,width,height}=n.getBoundingClientRect()
                         return {id:n.dataset.uiAvoid,x,y,width,height,gap:Number(n.dataset.gap||0)}
@@ -72,6 +74,8 @@ def render(recipes_only=False):
                         json.dumps(dict(slots=slots, obstacles=obstacles), ensure_ascii=False, indent=2),
                         encoding="utf-8"
                     )
+                if name == "craft":
+                    page.evaluate("craftBaseline()")
                 page.evaluate("document.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false')")
             buttons = page.locator("[data-ui-action]").evaluate_all(r"""nodes => nodes.map(n => {
                 const {x,y,width:w,height:h}=n.getBoundingClientRect()
@@ -83,7 +87,7 @@ def render(recipes_only=False):
             if hub and page.locator("article").count():
                 page.locator("article").evaluate("n => n.replaceChildren()")
             background = capture()
-            if recipe_page:
+            if recipe_page or name == "craft":
                 action = next(btn for btn in buttons if btn["id"] == "execute")
                 node = page.locator('[data-ui-action="execute"]')
                 node.evaluate("n => n.setAttribute('data-blocked', '')")
@@ -98,10 +102,11 @@ def render(recipes_only=False):
                 node = page.locator('[data-ui-action="'+btn["id"]+'"]')
                 if node.get_attribute("aria-pressed") != "false":
                     continue
-                if hub:
+                if hub and name != "craft":
                     node.evaluate("n => n.click()")
                     key = btn["hover"]
-                    item = {"snow": "karakuri_snowman_kit", "dog": "rescue_dog_whistle"}.get(key, key)
+                    # 料理名だけを変えたレシピは、完成品の絵と照合する。
+                    item = page.evaluate(f"icon({key!r})").split("/item/")[1].split(".png")[0]
                     for img in (node.locator("img"), page.locator("article img")):
                         assert img.evaluate("n => n.src") == textures[item], item
                         img.evaluate("n => n.decode()")
@@ -121,6 +126,16 @@ def render(recipes_only=False):
                 btn["selected"] = background.copy()
                 btn["selected"].paste(crop, (SCALE * btn["x"], SCALE * btn["y"]))
                 node.evaluate("n => n.setAttribute('aria-pressed', 'false')")
+            # 先頭・最終ページで押せない送りボタン。
+            for btn in buttons:
+                node = page.locator('[data-ui-action="'+btn["id"]+'"]')
+                if node.get_attribute("data-ui-off") is None:
+                    continue
+                node.evaluate("n => n.setAttribute('data-off', '')")
+                crop = Image.open(BytesIO(node.screenshot())).convert("RGBA")
+                btn["off"] = background.copy()
+                btn["off"].paste(crop, (SCALE * btn["x"], SCALE * btn["y"]))
+                node.evaluate("n => n.removeAttribute('data-off')")
             panels = {}
             for btn in buttons:
                 if not btn.get("hover"):
@@ -149,6 +164,50 @@ def render(recipes_only=False):
             if name == "result":
                 page.evaluate("document.body.className='ice'")
                 yield "defeat", capture(), buttons, panels, slots
+        browser.close()
+
+
+def craft_icons():
+    # 選択中の大きな絵と、標準にないレシピのタイル用の小さな絵。ドットは整数倍で拡大する。
+    for key, uri in sorted(gui_textures().items()):
+        with Image.open(url2pathname(urlparse(uri).path)) as source:
+            source = source.convert("RGBA")
+            icons = []
+            for size, canvas in ((112, (38*SCALE, 41*SCALE)), (64, (22*SCALE, 22*SCALE))):
+                art = Image.new("RGBA", canvas)
+                art.paste(source.resize((size, size), Image.Resampling.NEAREST), ((canvas[0]-size)//2, 0))
+                icons.append(art)
+        yield key, *icons
+
+
+def render_craft():
+    # 工房の全レシピについて、タイルの絵と固定ホバーの詳細を 1 件ずつ描く。
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome")
+        page = browser.new_page(viewport=dict(width=WIDTH, height=189), device_scale_factor=SCALE)
+        page.goto((ROOT / "ui-src/hub_craft.html").as_uri())
+        page.evaluate("document.fonts.ready")
+        textures = gui_textures()
+        items = page.evaluate("craftItems.map(r => ({...r, icon: icon(r.id).split('/item/')[1].split('.png')[0]}))")
+        page.evaluate("document.body.classList.remove('sample')")
+        panels = {}
+        for item in items:
+            page.evaluate(f"craftPanel({item['id']!r}, true)")
+            img = page.locator("article img")
+            assert img.evaluate("n => n.src") == textures[item["icon"]], item["id"]
+            img.evaluate("n => n.decode()")
+            shot = Image.open(BytesIO(page.screenshot(omit_background=True))).convert("RGBA")
+            panels[item["id"]] = shot.crop((23*SCALE, 36*SCALE, 143*SCALE, 180*SCALE))
+        page.set_viewport_size(dict(width=WIDTH, height=432))
+        page.evaluate("craftTiles()")
+        page.evaluate("Promise.all([...document.images].map(n => n.decode())).then(() => 1)")
+        for item in items:
+            node = page.locator(f'[data-tile="{item["id"]}"]')
+            tile = Image.open(BytesIO(node.screenshot(omit_background=True))).convert("RGBA")
+            assert tile.size == (36*SCALE, 36*SCALE)
+            yield item, tile, panels[item["id"]]
         browser.close()
 
 

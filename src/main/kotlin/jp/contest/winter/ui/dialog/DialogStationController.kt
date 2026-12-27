@@ -340,20 +340,26 @@ class DialogStationController(
                         mainHand.amount -= delivery.consumed
                         player.inventory.setItemInMainHand(mainHand.takeIf { it.amount > 0 })
                         baseDefense.awardBinchotanDelivery(player, delivery)
-                        val detail = delivery.newLevel?.let { " 大囲炉裏 Lv.$it に強化！" } ?: ""
-                        player.sendActionBar(Component.text("備長炭を納品（薪 +${delivery.firewood}）$detail"))
+                        player.sendActionBar(Component.text(HearthDeliveryText.binchotan(delivery, baseDefense)))
                     } else {
-                        player.sendActionBar(Component.text("大囲炉裏のHPと必要な薪は満たされています"))
+                        player.sendActionBar(Component.text(HearthDeliveryText.limited(baseDefense)
+                            ?: "大囲炉裏のHPと必要な薪は満たされています"))
                     }
                     return true
                 }
                 ItemId.YUNOHANA -> {
-                    mainHand.amount -= 1
-                    player.inventory.setItemInMainHand(mainHand.takeIf { it.amount > 0 })
-                    baseDefense.infuseYunohana(player, session.getParticipants()) { id, amount ->
+                    val healed = baseDefense.infuseYunohana(player, session.getParticipants()) { id, amount ->
                         temperatureService.setBodyTemperature(id, temperatureService.getBodyTemperature(id) + amount)
                     }
-                    player.sendActionBar(Component.text("湯の花投入！ 大囲炉裏と近くの味方が回復"))
+                    if (healed == null) {
+                        player.sendActionBar(Component.text(
+                            HearthDeliveryText.limited(baseDefense) ?: "大囲炉裏は今は回復できません"))
+                        return true
+                    }
+                    mainHand.amount -= 1
+                    player.inventory.setItemInMainHand(mainHand.takeIf { it.amount > 0 })
+                    player.sendActionBar(Component.text(
+                        "湯の花投入！ 近くの味方が回復${HearthDeliveryText.healed(healed, baseDefense)}"))
                     return true
                 }
                 else -> Unit

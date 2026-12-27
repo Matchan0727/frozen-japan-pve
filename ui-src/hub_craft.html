@@ -8,21 +8,28 @@
 <button data-ui-action="ally">味方召喚</button>
 <button data-ui-action="cold">耐寒診断</button></nav>
 <button class="close" data-ui-action="close" aria-label="閉じる"><svg viewBox="0 0 20 20"><path d="M5 5L15 15M5 15L15 5" stroke="white" stroke-linecap="round" stroke-width="4"/></svg></button>
-<aside><h2>品目</h2></aside>
+<aside class="cats"><button aria-pressed="false" data-ui-action="cat_all">すべて</button>
+<button aria-pressed="false" data-ui-action="cat_equipment">装備・兵器</button>
+<button aria-pressed="false" data-ui-action="cat_consumable">消耗品・弾</button>
+<button aria-pressed="false" data-ui-action="cat_dish">料理</button></aside>
+<div class="scene"></div>
+<div class="craft-head"><span>必要素材</span><span>所持/必要</span></div>
 <article></article>
+<button class="pager prev" data-ui-action="prev" data-ui-off aria-label="前のページ"><svg viewBox="0 0 8 8"><path d="M6 1L2 4L6 7Z"/></svg></button>
+<span class="page" data-ui-slot="page" data-align="center" data-sample="1 / 4"></span>
+<button class="pager next" data-ui-action="next" data-ui-off aria-label="次のページ"><svg viewBox="0 0 8 8"><path d="M2 1L6 4L2 7Z"/></svg></button>
 <section class="grid"><h2>クラフト一覧</h2>
-<button aria-pressed="false" data-ui-action="pick_winter_coat_t1" data-ui-hover="winter_coat_t1">防寒着 T1</button>
-<button aria-pressed="false" data-ui-action="pick_winter_coat_t2" data-ui-hover="winter_coat_t2">防寒着 T2</button>
-<button aria-pressed="false" data-ui-action="pick_kotatsu_trap" data-ui-hover="kotatsu_trap">魔性のこたつ</button>
-<button aria-pressed="false" data-ui-action="pick_tonjiru" data-ui-hover="tonjiru">豚汁</button>
-<button aria-pressed="false" data-ui-action="pick_oden" data-ui-hover="oden">おでん</button>
-<button aria-pressed="false" data-ui-action="pick_mochi_launcher" data-ui-hover="mochi_launcher">お餅ランチャー</button>
-<button aria-pressed="false" data-ui-action="pick_karakuri_snowman_kit" data-ui-hover="karakuri_snowman_kit">カラクリ雪だるま</button>
-<button aria-pressed="false" data-ui-action="pick_rescue_dog_whistle" data-ui-hover="rescue_dog_whistle">救助犬の笛</button>
-<button aria-pressed="false" data-ui-action="pick_roasted_mochi" data-ui-hover="roasted_mochi">焼き餅弾</button>
+<button aria-pressed="false" data-ui-action="pick_0" aria-label="枠1"></button>
+<button aria-pressed="false" data-ui-action="pick_1" aria-label="枠2"></button>
+<button aria-pressed="false" data-ui-action="pick_2" aria-label="枠3"></button>
+<button aria-pressed="false" data-ui-action="pick_3" aria-label="枠4"></button>
+<button aria-pressed="false" data-ui-action="pick_4" aria-label="枠5"></button>
+<button aria-pressed="false" data-ui-action="pick_5" aria-label="枠6"></button>
+<button aria-pressed="false" data-ui-action="pick_6" aria-label="枠7"></button>
+<button aria-pressed="false" data-ui-action="pick_7" aria-label="枠8"></button>
+<button aria-pressed="false" data-ui-action="pick_8" aria-label="枠9"></button>
 </section>
-
-<button class="hot execute" data-ui-action="execute">クラフト実行</button>
+<button class="hot execute" data-ui-action="execute" aria-label="クラフト実行"><span data-ui-slot="action" data-align="center" data-sample="クラフト実行"></span></button>
 <button class="bag" data-ui-action="recipes">薪 / スクラップ<span data-ui-slot="stock" data-sample="24 / 18"></span></button>
 <script src="hub.js"></script>
 </body></html>

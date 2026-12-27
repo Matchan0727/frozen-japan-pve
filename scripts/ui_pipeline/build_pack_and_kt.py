@@ -2,7 +2,7 @@ import argparse
 from io import BytesIO
 import json
 from PIL import Image, ImageDraw
-from render_ui import ROOT, WIDTH, SCALE, TILE, COLUMNS, render, render_hud
+from render_ui import ROOT, WIDTH, SCALE, TILE, COLUMNS, craft_icons, render, render_craft, render_hud
 from gen_hitbox import hitbox
 from recipe_output import merge_recipe_output, recipe_description_code, recipe_texture
 from actionbar import shifted, text_atlases, uses_actionbar, write_preview
@@ -49,7 +49,7 @@ def reserve_existing(fonts):
     # 異なる版の生成物を合わせた場合、既存の HUD・ActionBar と衝突する料理の帯だけを再採番する。
     reserved = set()
     existing = {}
-    for kind in ("hud", "actionbar", "slices", "hitbox"):
+    for kind in ("hud", "actionbar", "tiles", "slices", "hitbox"):
         providers = json.loads((PACK / f"font/ui_{kind}.json").read_text(encoding="utf-8"))["providers"]
         for p in providers:
             if kind in ("slices", "hitbox"):
@@ -63,10 +63,40 @@ def reserve_existing(fonts):
     return existing, reserved
 
 
+def craft_code(craft, icons, bitmap):
+    # タイルと絵は複数行にまたがるため、最後の行の基準線から上へ伸ばす専用フォントに置く。
+    def fixed(image):
+        image = image.copy()
+        if not image.getchannel("A").crop((image.width-1,0,image.width,image.height)).getbbox():
+            image.putpixel((image.width-1,0), (255,255,255,1))
+        return image
+
+    yield "internal data class CraftArt(val tile: Int, val trait: String, val lines: List<String>, val panel: List<Int>)"
+    yield "internal val craftArt = mapOf("
+    for item, tile, panel in craft:
+        key = item["id"]
+        desc = item["desc"].split("|")
+        assert 1 <= len(desc) <= (3 if item["trait"] else 4), key
+        assert panel.size == (360,432) and panel.getchannel("A").getextrema() == (255,255), key
+        code = bitmap(f"craft_tile_{key}", fixed(tile), 36, "tiles", 34)
+        parts = [bitmap(f"panel_craft_{key}_{i}", panel.crop((i%2*180, i//2*216, i%2*180+180, i//2*216+216)), 72)
+                 for i in range(4)]
+        text = ", ".join(json.dumps(line, ensure_ascii=False) for line in desc)
+        yield (f'    "{key}" to CraftArt({code}, {json.dumps(item["trait"], ensure_ascii=False)}, listOf({text}), '
+               f'listOf({", ".join(map(str, parts))})),')
+    yield ")"
+    yield "internal data class CraftIcon(val large: Int, val small: Int)"
+    yield "internal val craftIcons = mapOf("
+    for key, (large, small) in icons.items():
+        yield (f'    "{key}" to CraftIcon({bitmap(f"craft_icon_{key}", fixed(large), 41, "tiles", 41)}, '
+               f'{bitmap(f"craft_mini_{key}", fixed(small), 22, "tiles", 21)}),')
+    yield ")"
+
+
 def build(recipes_only=False):
     OUT.mkdir(parents=True, exist_ok=True)
     KT.parent.mkdir(parents=True, exist_ok=True)
-    fonts = {"hud": [], "slices": [], "hitbox": [], "space": [{"type": "space", "advances": {
+    fonts = {"hud": [], "tiles": [], "slices": [], "hitbox": [], "space": [{"type": "space", "advances": {
         chr(0xe800 + i + offset): sign * (1 << i)
         for sign, offset in [(1, 0), (-1, 10)] for i in range(10)
     }}]}
@@ -147,13 +177,17 @@ internal val screens = listOf(""" % TILE]
                 expected = {"craft": (160+40*(i%3),45+36*(i//3),36,36),
                             "ally": (178+44*i,45,36,36),
                             "negotiate": (138+52*i,27,49,27)}
-                layout = "craft" if screen in ("recipes", "recipes2") else screen
+                layout = "craft" if screen.startswith("recipes") else screen
                 assert layout != "craft" or i < 9, "ShaderTagColor.CRAFT_FRAME は 1 ページ 9 枠まで"
                 assert (x,y,w,h) == expected[layout], "text.vsh の座標も更新してください"
+            if b["id"].startswith("pick_") and screen == "craft":
+                i = int(b["id"].removeprefix("pick_"))
+                assert (x,y,w,h) == (160+40*(i%3),45+36*(i//3),36,36), "text.vsh の座標も更新してください"
             assert all(isinstance(n, int) for n in (x,y,w,h)) and y % 9 == h % 9 == 0, b
             # activeRight は bitmap 幅 + 1。ファイル名は DOM の判定寸法。
             glyph = bitmap(f"hit_{w}_{h}", hitbox(w - 1, h), h, "hitbox")
-            for suffix, pressed in ((b["id"], b.get("selected")), ("execute_blocked", b.get("blocked"))):
+            for suffix, pressed in ((b["id"], b.get("selected")), ("execute_blocked", b.get("blocked")),
+                                    (b["id"] + "_off", b.get("off"))):
                 if pressed is None:
                     continue
                 key = screen + "_" + suffix
@@ -180,7 +214,7 @@ internal val screens = listOf(""" % TILE]
                         px,py = i%2*180, i//2*216
                         part = panel.crop((px,py,px+180,py+216))
                         # 工房にもある料理は、レシピ帳専用の詳細画像を使う。
-                        prefix = "panel_book_" if screen in ("recipes", "recipes2") else "panel_"
+                        prefix = "panel_book_" if screen.startswith("recipes") else "panel_"
                         codes.append(bitmap(f"{prefix}{key}_{i}", part, 72))
                 else:
                     codes = [bitmap("panel_"+key, panel.resize((240,180),Image.Resampling.LANCZOS),90)]
@@ -192,7 +226,7 @@ internal val screens = listOf(""" % TILE]
             assert all(isinstance(i,int) for i in (x,y,w)) and y % 9 == 0 and y+9 <= height and x+w <= WIDTH, slot
             lines.append(f'        "{slot["id"]}" to UiSlot({x}, {y}, {w}, "{slot["align"]}"),')
         lines.append("    )),")
-        samples = {"craft": "mochi_launcher", "recipes": "tonjiru", "recipes2": "yosenabe"}
+        samples = {"craft": "3", "recipes": "tonjiru", "recipes2": "yosenabe", "recipes3": "setsubun_mame_nabe"}
         if screen in samples:
             sample = Image.open(preview_dir / f"hub_{screen}.png").convert("RGBA")
             if screen == "craft":
@@ -200,8 +234,10 @@ internal val screens = listOf(""" % TILE]
             # 出力した背景帯に選択差分とサンプルの数値欄を合成する。
             preview = Image.new("RGBA", bg.size)
             changes = selections[f"{screen}_pick_{samples[screen]}"]
-            if screen == "recipes2":
+            if screen in ("recipes2", "recipes3"):
                 changes = changes | selections[f"{screen}_execute_blocked"]
+            if screen == "craft":
+                changes = changes | selections["craft_cat_all"]
             for y in range(0, height, 9):
                 for x in range(0, WIDTH, TILE):
                     tile = changes.get(y//9*COLUMNS+x//TILE)
@@ -211,6 +247,13 @@ internal val screens = listOf(""" % TILE]
             for slot in slots:
                 x,y,w = (SCALE*slot[k] for k in ("x","y","width"))
                 preview.paste(sample.crop((x,y,x+w,y+9*SCALE)), (x,y))
+            if screen == "craft":
+                craft = list(render_craft())
+                icons = {key: art for key, *art in craft_icons()}
+                for i, (_, tile, _) in enumerate(craft[:9]):
+                    preview.alpha_composite(tile, (SCALE*(160+40*(i%3)), SCALE*(45+36*(i//3))))
+                preview.alpha_composite(icons["mochi_launcher"][0], (SCALE*64, SCALE*47))
+                preview.save(preview_dir / "craft_page1.png")
             draw = ImageDraw.Draw(preview, "RGBA")
             for y in range(0, height*SCALE, 9*SCALE):
                 draw.line((0, y, WIDTH*SCALE, y), "#7199b0")
@@ -251,6 +294,7 @@ internal val screens = listOf(""" % TILE]
         return
 
     lines.append(").associateBy { it.id }")
+    lines.extend(craft_code(craft, icons, bitmap))
     # 両辺を 256px アトラスの半分より大きくし、UV から四隅を識別する。
     frame = Image.new("RGBA", (245, 135))
     ImageDraw.Draw(frame).rounded_rectangle((0, 0, 244, 134), 15, outline="#ffe084", width=7)

@@ -8,8 +8,10 @@ import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.PdcKeys
 import jp.contest.winter.api.SeasonStage
 import jp.contest.winter.world.HearthRegion
+import org.bukkit.util.Vector
 import org.bukkit.Material
 import org.bukkit.NamespacedKey
+import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.plugin.java.JavaPlugin
 import java.io.File
@@ -25,6 +27,7 @@ object CombatBalance {
     const val MOCHI_COOLDOWN_MILLIS: Long = 700L
     const val MOCHI_COOLDOWN_TICKS: Int = 14
     const val MOCHI_PROJECTILE_SPEED: Double = 1.65
+    const val MOCHI_AIM_RANGE = 24.0
     const val MOCHI_DAMAGE_NORMAL: Double = 5.0
     const val MOCHI_DAMAGE_BOSS: Double = 6.0
     const val ROASTED_MOCHI_DAMAGE_NORMAL: Double = 8.0
@@ -85,8 +88,6 @@ object CombatBalance {
     const val SNOW_ONI_BOULDER_BODY_TEMP_DROP: Double = 26.0
     const val SNOW_ONI_BOULDER_SPLASH_RADIUS: Double = 3.4
     const val SNOW_ONI_BOULDER_HEARTH_HIT_RADIUS: Double = 4.0
-    const val SNOW_ONI_SUMMON_INITIAL_COOLDOWN_TICKS: Long = 100L
-    const val SNOW_ONI_SUMMON_COOLDOWN_TICKS: Long = 150L
     const val SNOW_ONI_CRUSH_INTERVAL_TICKS: Long = 6L
     const val SNOW_ONI_CRUSH_FORWARD_REACH: Double = 0.95
     const val SNOW_ONI_CRUSH_WIDTH_MARGIN: Double = 0.65
@@ -108,13 +109,13 @@ object CombatBalance {
     const val BANDIT_MOUTH_OPEN_INITIAL_MAX_TICKS: Long = 520L
     const val BANDIT_MOUTH_OPEN_INTERVAL_MIN_TICKS: Long = 420L
     const val BANDIT_MOUTH_OPEN_INTERVAL_MAX_TICKS: Long = 600L
-    const val BANDIT_MOUTH_OPEN_DURATION_TICKS: Long = 30L
+    const val MOUTH_OPEN_LAUNCHER_INITIAL_MIN_TICKS: Long = 40L
+    const val MOUTH_OPEN_LAUNCHER_INITIAL_MAX_TICKS: Long = 140L
     const val BANDIT_STUFFED_STUN_TICKS: Long = 80L
     const val BANDIT_STUFFED_BONUS_DAMAGE: Double = 10.0
     const val SNOW_ONI_MOUTH_OPEN_INITIAL_TICKS: Long = 180L
     const val SNOW_ONI_MOUTH_OPEN_INTERVAL_MIN_TICKS: Long = 320L
     const val SNOW_ONI_MOUTH_OPEN_INTERVAL_MAX_TICKS: Long = 420L
-    const val SNOW_ONI_WINDUP_DURATION_TICKS: Long = 40L
     const val SNOW_ONI_CANCEL_STUN_TICKS: Long = 50L
     const val SNOW_ONI_CANCEL_BONUS_DAMAGE: Double = 16.0
     const val FORCE_OPEN_DURATION_TICKS: Long = 100L
@@ -151,7 +152,6 @@ data class CombatTuning(
     val banditBlockHitsToBreak: Int = CombatBalance.BANDIT_BLOCK_HITS_TO_BREAK,
     val banditMouthOpenIntervalMinTicks: Long = CombatBalance.BANDIT_MOUTH_OPEN_INTERVAL_MIN_TICKS,
     val banditMouthOpenIntervalMaxTicks: Long = CombatBalance.BANDIT_MOUTH_OPEN_INTERVAL_MAX_TICKS,
-    val banditMouthOpenDurationTicks: Long = CombatBalance.BANDIT_MOUTH_OPEN_DURATION_TICKS,
     val oniMinionBlockHitsToBreak: Int = CombatBalance.ONI_MINION_BLOCK_HITS_TO_BREAK,
     val snowOniStepHeight: Double = CombatBalance.SNOW_ONI_STEP_HEIGHT,
     val snowOniMeleeCooldownTicks: Long = CombatBalance.SNOW_ONI_MELEE_COOLDOWN_TICKS,
@@ -173,10 +173,10 @@ data class CombatTuning(
     val snowOniBoulderBodyTempDrop: Double = CombatBalance.SNOW_ONI_BOULDER_BODY_TEMP_DROP,
     val snowOniBoulderSplashRadius: Double = CombatBalance.SNOW_ONI_BOULDER_SPLASH_RADIUS,
     val snowOniBoulderHearthHitRadius: Double = CombatBalance.SNOW_ONI_BOULDER_HEARTH_HIT_RADIUS,
-    val snowOniSummonCooldownTicks: Long = CombatBalance.SNOW_ONI_SUMMON_COOLDOWN_TICKS,
+    val snowOniSummon: OniSummonRules = OniSummonRules(),
     val snowOniMouthOpenIntervalMinTicks: Long = CombatBalance.SNOW_ONI_MOUTH_OPEN_INTERVAL_MIN_TICKS,
     val snowOniMouthOpenIntervalMaxTicks: Long = CombatBalance.SNOW_ONI_MOUTH_OPEN_INTERVAL_MAX_TICKS,
-    val snowOniMouthOpenDurationTicks: Long = CombatBalance.SNOW_ONI_WINDUP_DURATION_TICKS,
+    val mouthOpen: MouthOpenRules = MouthOpenRules(),
     val snowOniCrushIntervalTicks: Long = CombatBalance.SNOW_ONI_CRUSH_INTERVAL_TICKS,
     val snowOniCrushForwardReach: Double = CombatBalance.SNOW_ONI_CRUSH_FORWARD_REACH,
     val snowOniCrushWidthMargin: Double = CombatBalance.SNOW_ONI_CRUSH_WIDTH_MARGIN,
@@ -214,6 +214,36 @@ data class CombatTuning(
             return fromYaml(yaml, plugin.logger::warning)
         }
 
+        private fun readSummon(s: ConfigurationSection?): OniSummonRules {
+            val d = OniSummonRules()
+            if (s == null) return d
+            return OniSummonRules(
+                intervalTicks = s.getLong("summon-interval-ticks", d.intervalTicks).coerceAtLeast(20L),
+                lateIntervalTicks = s.getLong("summon-late-interval-ticks", d.lateIntervalTicks).coerceAtLeast(20L),
+                lateHpRatio = s.getDouble("summon-late-hp-ratio", d.lateHpRatio).coerceIn(0.0, 1.0),
+                aliveBase = s.getInt("summon-alive-base", d.aliveBase).coerceIn(0, 6),
+                aliveMax = s.getInt("summon-alive-max", d.aliveMax).coerceIn(0, 6)
+            )
+        }
+
+        private fun readMouthOpen(s: ConfigurationSection?): MouthOpenRules {
+            val d = MouthOpenRules()
+            if (s == null) return d
+            fun range(key: String, default: LongRange, least: Long): LongRange {
+                val min = s.getLong("$key-min-ticks", default.first).coerceAtLeast(least)
+                return min..s.getLong("$key-max-ticks", default.last).coerceAtLeast(min)
+            }
+            return MouthOpenRules(
+                launcherRange = s.getDouble("launcher-range", d.launcherRange).coerceIn(0.0, 32.0),
+                chance = s.getDouble("chance", d.chance).coerceIn(0.0, 1.0),
+                checkIntervalTicks = s.getLong("check-interval-ticks", d.checkIntervalTicks).coerceAtLeast(10L),
+                guaranteeTicks = s.getLong("guarantee-ticks", d.guaranteeTicks).coerceAtLeast(0L),
+                smallCooldownTicks = range("small-cooldown", d.smallCooldownTicks, 20L),
+                bossCooldownTicks = range("boss-cooldown", d.bossCooldownTicks, 20L),
+                durationTicks = range("duration", d.durationTicks, 10L)
+            )
+        }
+
         fun fromYaml(yaml: YamlConfiguration, warn: (String) -> Unit = {}): CombatTuning {
             val d = DEFAULT
             val b = yaml.getConfigurationSection("bandit")
@@ -236,8 +266,6 @@ data class CombatTuning(
                     ?: d.banditBlockHitsToBreak).coerceAtLeast(1),
                 banditMouthOpenIntervalMinTicks = bMin,
                 banditMouthOpenIntervalMaxTicks = bMax,
-                banditMouthOpenDurationTicks = (b?.getLong("mouth-open-duration-ticks", d.banditMouthOpenDurationTicks)
-                    ?: d.banditMouthOpenDurationTicks).coerceAtLeast(10L),
                 oniMinionBlockHitsToBreak = (m?.getInt("block-hits-to-break", d.oniMinionBlockHitsToBreak)
                     ?: d.oniMinionBlockHitsToBreak).coerceAtLeast(1),
                 snowOniStepHeight = (s?.getDouble("step-height", d.snowOniStepHeight)
@@ -277,12 +305,10 @@ data class CombatTuning(
                     ?: d.snowOniBoulderSplashRadius).coerceAtLeast(1.0),
                 snowOniBoulderHearthHitRadius = (s?.getDouble("boulder-hearth-hit-radius", d.snowOniBoulderHearthHitRadius)
                     ?: d.snowOniBoulderHearthHitRadius).coerceAtLeast(1.0),
-                snowOniSummonCooldownTicks = (s?.getLong("summon-cooldown-ticks", d.snowOniSummonCooldownTicks)
-                    ?: d.snowOniSummonCooldownTicks).coerceAtLeast(20L),
+                snowOniSummon = readSummon(s),
                 snowOniMouthOpenIntervalMinTicks = sMin,
                 snowOniMouthOpenIntervalMaxTicks = sMax,
-                snowOniMouthOpenDurationTicks = (s?.getLong("mouth-open-duration-ticks", d.snowOniMouthOpenDurationTicks)
-                    ?: d.snowOniMouthOpenDurationTicks).coerceAtLeast(10L),
+                mouthOpen = readMouthOpen(yaml.getConfigurationSection("mouth-open")),
                 snowOniCrushIntervalTicks = (s?.getLong("crush-interval-ticks", d.snowOniCrushIntervalTicks)
                     ?: d.snowOniCrushIntervalTicks).coerceIn(4L, 6L),
                 snowOniCrushForwardReach = (s?.getDouble("crush-forward-reach", d.snowOniCrushForwardReach)
@@ -895,6 +921,12 @@ object CombatLogic {
         // 弾の飛来方向が敵の視線と逆向き（正面から飛び込む）であれば内積は負、符号反転して判定する。
         val frontalDot = -(lx * vx + lz * vz)
         return frontalDot >= CombatBalance.FRONT_HIT_DOT_THRESHOLD
+    }
+
+    /** 銃口から照準の先へ向かう初速。照準の先に何も無ければ射程の端を狙い、近すぎる的では向きを曲げすぎない。 */
+    fun aimedVelocity(muzzle: Vector, eye: Vector, forward: Vector, hitDistance: Double?, speed: Double): Vector {
+        val distance = (hitDistance ?: CombatBalance.MOCHI_AIM_RANGE).coerceAtLeast(2.0)
+        return eye.clone().add(forward.clone().multiply(distance)).subtract(muzzle).normalize().multiply(speed)
     }
 
     /**

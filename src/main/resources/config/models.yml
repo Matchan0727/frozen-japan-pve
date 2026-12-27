@@ -200,6 +200,13 @@ enemies:
       mochi_stuck: mochi_stuck
       mochi_hot: mochi_hot
       zunda_stuck: zunda_stuck
+      mouth_open_start: mouth_open_start
+      mouth_open_loop: mouth_open_loop
+      mouth_open_end: mouth_open_end
+      # 餅詰まり専用の動きは無いため、近い動きで代用する。
+      mochi_mouth_hit: mochi_hot
+      mochi_choke_loop: stun
+      mochi_recover: recover
       blown_away: blown_away
       recover: recover
       defeat: defeat

@@ -9,7 +9,9 @@ svg{height:100%;width:auto;display:block}
 .stage small{font-size:5.5px;line-height:1}
 .gauge{background:#b3997b;border-radius:3px;box-shadow:inset 0 .5px 1px #684020;justify-content:start}
 .gauge:before{content:"";width:var(--fill,80%);height:100%;border-radius:3px;background:linear-gradient(#ffffff66,transparent 60%),var(--bar,linear-gradient(90deg,#ff5b27,#ffd24c));box-shadow:inset 0 0 0 .4px #95501699}
-.heat{--bar:linear-gradient(90deg,#08adff,#68f4da,#ffdb58,#ff792e)}
+/* 体温の色は描画時に HeatGauge.kt が掛けるため、画像は無彩色にする。 */
+.heat{background:#6e6e6e;box-shadow:inset 0 .5px 1px #0009;--bar:linear-gradient(#fff,#dcdcdc)}
+.heat:before{box-shadow:inset 0 0 0 .4px #0005}
 .thaw{--bar:linear-gradient(90deg,#3a94dc,#c0faff)}
 .repair{--bar:linear-gradient(#ffe689,#ffac36)}
 .pill{border-radius:4px;background:var(--tint);color:var(--fg,#fff);font-size:7px;gap:1px;box-shadow:inset 0 -.7px #0002,inset 0 .7px #fff5}
@@ -22,5 +24,6 @@ svg{height:100%;width:auto;display:block}
 .location{color:color-mix(in srgb,var(--tint),#143136 48%)}
 .sample{background:linear-gradient(170deg,#29455e,#7896ae 55%,#d6e7ed 56%,#96b2c8);height:360px;overflow:hidden}
 .sample>*{position:absolute;white-space:nowrap;line-height:9px}
+.sample .heat{filter:none;background:#704012;--bar:linear-gradient(#ff8c42,#dc7838)}
 .sample span{font-size:8px;letter-spacing:.6px}
 .sample .plate,.sample .warning{filter:drop-shadow(0 1px 1px #122d4266)}

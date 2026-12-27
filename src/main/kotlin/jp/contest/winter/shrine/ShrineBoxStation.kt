@@ -66,6 +66,8 @@ class ShrineBoxStation(
     private val active = linkedSetOf<Station>()
     private val dialogClicks = ConcurrentLinkedQueue<Runnable>()
     private val twoTickHook: () -> Unit = ::tick
+    private val springGifts = mutableSetOf<UUID>()
+    private val dialogViewers = mutableSetOf<UUID>()
 
     override fun onEnable() {
         config = loader.load(plugin)
@@ -112,6 +114,10 @@ class ShrineBoxStation(
         stations.forEach { it.remove() }
         stations.clear()
         input.reset()
+        springGifts.clear()
+        // 箱が無くなったあとに、押せないお供え画面を残さない。
+        dialogViewers.forEach { Bukkit.getPlayer(it)?.closeDialog() }
+        dialogViewers.clear()
     }
 
     fun reload() {
@@ -128,7 +134,7 @@ class ShrineBoxStation(
             return false
         }
         station.refresh()
-        return start(station, player, offering = null, forcedId = forcedId)
+        return start(station, player, offering = null, forcedId = forcedId, debug = true)
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -147,6 +153,7 @@ class ShrineBoxStation(
         val id = event.player.uniqueId
         active.filter { it.state.pending?.owner == id }.forEach { it.finish(offline = true) }
         input.forget(id, now())
+        dialogViewers.remove(id)
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -176,7 +183,6 @@ class ShrineBoxStation(
         val station = stations.firstOrNull { it.view.owns(event.rightClicked) } ?: return
         val cancelled = event.isCancelled
         event.isCancelled = true
-        if (sessionProvider().springDisplay) return
         val player = event.player
         if (event.hand != EquipmentSlot.HAND || !input.acceptClick(player.uniqueId, now())) return
         if (cancelled) {
@@ -184,6 +190,11 @@ class ShrineBoxStation(
             return
         }
         val held = player.inventory.itemInMainHand
+        // クリアの記念に1人1回だけ、素手でお供えなしに引ける。
+        if (held.type.isAir && !player.isSneaking && sessionProvider().springDisplay && player.uniqueId !in springGifts) {
+            if (start(station, player, offering = null)) springGifts.add(player.uniqueId)
+            return
+        }
         if (player.isSneaking || held.type.isAir) {
             val error = refusal(station, player, checkingSpin = false)
             when {
@@ -220,6 +231,7 @@ class ShrineBoxStation(
 
     private fun openDialog(player: Player, box: UUID) {
         val owner = player.uniqueId
+        dialogViewers.add(owner)
         player.showDialog(ShrineDialog.create(config, skills, stock(player)) { actor, offering ->
             val click = Runnable {
                 if (!actor.isOnline) return@Runnable
@@ -242,11 +254,10 @@ class ShrineBoxStation(
 
     private fun refusal(station: Station, player: Player, checkingSpin: Boolean, debug: Boolean = false): String? {
         val session = sessionProvider()
-        val eligible = when (session.phase) {
-            GamePhase.ACTIVE -> player.uniqueId in session.getParticipants()
-            GamePhase.LOBBY -> WinterPermissions.hasAdmin(player)
-            else -> false
-        }
+        val eligible = ShrineOfferingLogic.phaseAllows(
+            session.phase, session.currentStage,
+            participant = player.uniqueId in session.getParticipants(), admin = WinterPermissions.hasAdmin(player)
+        )
         val sameWorld = player.world == station.world
         return ShrineOfferingLogic.refusal(
             current = station.sessionId == session.sessionId && sameWorld && station.view.isIntact,
@@ -259,9 +270,9 @@ class ShrineBoxStation(
     }
 
     private fun start(
-        station: Station, player: Player, offering: ShrineOffering?, forcedId: String? = null
+        station: Station, player: Player, offering: ShrineOffering?, forcedId: String? = null, debug: Boolean = false
     ): Boolean {
-        refusal(station, player, checkingSpin = true, debug = offering == null)?.let { return refuse(player, it) }
+        refusal(station, player, checkingSpin = true, debug = debug)?.let { return refuse(player, it) }
         val now = now()
         val inventory = player.inventory
         val payment: Map<Int, Int> = if (offering == null) emptyMap() else {
@@ -436,7 +447,8 @@ class ShrineBoxStation(
             val player = if (offline) null else Bukkit.getPlayer(pending.owner)?.takeIf { it.isOnline }
             val spin = pending.value
             try {
-                if (session.sessionId != sessionId || session.phase == GamePhase.CLEAR || session.phase == GamePhase.FAILED) return
+                if (session.sessionId != sessionId ||
+                    !ShrineOfferingLogic.grantsPrize(session.phase, session.currentStage)) return
                 val drop = view.dropLocation.apply { this.world = destination }
                 spin.result.prize.grant(
                     ShrineRewardContext(

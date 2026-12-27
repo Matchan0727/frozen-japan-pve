@@ -46,7 +46,6 @@ class DialogService(
     ) { player, screen ->
         when (screen) {
             "base" -> showBaseDashboard(player)
-            "craft" -> showRecipeCraft(player)
             "cold" -> showColdDiagnosis(player)
             "ally" -> showAllySummon(player)
         }
@@ -297,36 +296,7 @@ class DialogService(
 
     fun openRecipes(player: Player, pot: java.util.UUID? = null) = hub.openRecipes(player, pot = pot)
 
-    fun openRecipeCraft(
-        player: Player,
-        page: Int = 0,
-        filter: CraftCategoryFilter = CraftCategoryFilter.ALL,
-        feedbackMessage: String? = null
-    ) = showRecipeCraft(player, page, filter, feedbackMessage)
-
-    private fun showRecipeCraft(
-        player: Player,
-        page: Int = 0,
-        filter: CraftCategoryFilter = CraftCategoryFilter.ALL,
-        feedbackMessage: String? = null
-    ) {
-        val dialog = RecipeCraftDialog.create(
-            player = player,
-            session = sessionProvider(),
-            skill = skillProvider(),
-            temperature = temperatureProvider(),
-            page = page,
-            filter = filter,
-            feedbackMessage = feedbackMessage,
-            onNavigate = { p, nextPage, nextFilter, msg ->
-                openRecipeCraft(p, nextPage, nextFilter, msg)
-            },
-            onBackToBase = { openBaseDashboard(it) },
-            onOpenCookingBook = { openRecipes(it) },
-            onOpenColdDiagnosis = { openColdDiagnosis(it) }
-        )
-        player.showDialog(dialog)
-    }
+    fun openRecipeCraft(player: Player) = hub.open(player, "craft")
 
     fun openFrozenSos(player: Player) {
         FrozenSosDialog.show(hub, player, temperatureProvider(), ::openFrozenSos)

@@ -34,14 +34,12 @@ object DialogTestScreens {
                     else -> listOf(Overlay(5, 84, "-23℃"))
                 }
                 val actions = when (screen.id) {
-                    "craft", "ally", "recipes", "recipes2" -> screen.buttons.filter { it.hover != null }.map { it.id }
+                    "ally", "recipes", "recipes2", "recipes3" -> screen.buttons.filter { it.hover != null }.map { it.id }
                     "lobby" -> jp.contest.winter.api.TimePreset.entries.map { it.name.lowercase() }
                     else -> listOf(null)
                 }
                 for (action in actions) {
-                    val values = if (screen.id == "craft") {
-                        listOf(Overlay(5, 17, screen.buttons.single { it.id == action }.label))
-                    } else if (screen.id in RecipeBook.pages) {
+                    val values = if (screen.id in RecipeBook.pages) {
                         val button = screen.buttons.single { it.id == action }
                         val recipe = recipes.firstOrNull { it.id.equals(button.hover, true) }
                         RecipeBook.fields(screen, button.label, recipe, emptyMap(), 2, false, RecipeBook.potRequired)

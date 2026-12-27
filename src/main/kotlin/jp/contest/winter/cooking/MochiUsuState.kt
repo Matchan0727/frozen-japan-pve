@@ -27,8 +27,14 @@ class MochiUsuState {
     var combo = 0
         private set
     private var bonusAmount = 0
-    val qualityMultiplier: Double get() = completedAmount.toDouble() / BASE_AMOUNT
-    val completedAmount: Int get() = BASE_AMOUNT + bonusAmount
+    val qualityMultiplier: Double get() = (BASE_AMOUNT + bonusAmount).toDouble() / BASE_AMOUNT
+    /** 今つき始めている一臼の完成品。 */
+    var product = MochiUsuProduct()
+        private set
+    /** コンボと協力の成績（0〜8）を、完成品ごとの最低〜最高個数に割り当てる。 */
+    val completedAmount: Int
+        get() = product.amount.first +
+            (product.amount.last - product.amount.first) * bonusAmount / (MAX_AMOUNT - BASE_AMOUNT)
     var lastOperatorId: UUID? = null
         private set
 
@@ -37,8 +43,9 @@ class MochiUsuState {
     private var successfulHits = 0
     private var cooperationUntilTick = 0L
 
-    fun start(now: Long) {
+    fun start(now: Long, product: MochiUsuProduct = MochiUsuProduct()) {
         if (status != MochiUsuStatus.IDLE) return
+        this.product = product
         status = MochiUsuStatus.POUNDING
         firstBeatTick = now + BEAT_TICKS
     }
@@ -90,6 +97,7 @@ class MochiUsuState {
 
     fun reset() {
         status = MochiUsuStatus.IDLE
+        product = MochiUsuProduct()
         phase = MochiUsuPhase.POUND
         progressPercent = 0
         combo = 0

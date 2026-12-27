@@ -75,6 +75,7 @@ class BaseDefenseServiceImpl(
     var hearthUpgradeConfig: HearthUpgradeConfig = HearthUpgradeConfig.default()
         private set
     val hearthUpgradeTracker: HearthUpgradeTracker = HearthUpgradeTracker(maxLevel = 4)
+    private val healRateLimiter = HearthHealRateLimiter()
     var presetProvider: () -> TimePreset = { config.presets.defaultPreset }
     var participantCountProvider: () -> Int = { Bukkit.getOnlinePlayers().size.coerceAtLeast(1) }
     var hearthRegionProvider: () -> HearthRegion = { HearthRegion.defaultFromCenter(config.mapAnchors.hearth) }
@@ -234,6 +235,26 @@ class BaseDefenseServiceImpl(
         }
     }
 
+    /** 納品で回復できる残り枠。強化時の回復・自然回復・おみくじなど、納品以外の回復は数えない。 */
+    internal fun deliveryHealStatus(nowMillis: Long = monotonicMillis()): HearthHealStatus {
+        val limit = hearthUpgradeConfig.healLimit
+        return HearthHealStatus(
+            healRateLimiter.remaining(limit, hearthMaxHp, nowMillis),
+            healRateLimiter.retryAfterSeconds(limit, hearthMaxHp, nowMillis)
+        )
+    }
+
+    internal fun resetHealLimit() = healRateLimiter.reset()
+
+    private fun healFromDelivery(amount: Double): Double {
+        val now = monotonicMillis()
+        val before = hearthHp
+        healHearth(minOf(amount, deliveryHealStatus(now).remaining))
+        return (hearthHp - before).coerceAtLeast(0.0).also { healRateLimiter.record(it, now) }
+    }
+
+    private fun monotonicMillis() = System.nanoTime() / 1_000_000L
+
     fun getRequiredCostsForNextLevel(): Map<HearthCostCategory, Int> =
         hearthUpgradeConfig.computeScaledCostsForNextLevel(
             currentLevel = currentHearthLevel,
@@ -266,7 +287,8 @@ class BaseDefenseServiceImpl(
         val category = HearthCostCategory.FIREWOOD
         val needed = hearthUpgradeTracker.remainingFor(category, getRequiredCostsForNextLevel())
         val result = HearthCaveSupplies.deliverBinchotan(
-            available, needed, hearthMaxHp - hearthHp, { deliverUpgradeMaterial(category, it) }, ::healHearth
+            available, needed, hearthMaxHp - hearthHp, deliveryHealStatus().remaining,
+            { deliverUpgradeMaterial(category, it) }, ::healFromDelivery
         )
         if (result.consumed > 0) {
             playCaveSupplyEffect(player.world, steam = false)
@@ -280,18 +302,22 @@ class BaseDefenseServiceImpl(
         awardSupplyXp(player, SupplyTechXp.binchotan(result, skillService.skillXpConfig.supply))
     }
 
-    internal fun infuseYunohana(player: Player, participants: Set<UUID>, warm: (UUID, Double) -> Unit) {
+    /** 回復した量を返す。回復上限のため受け付けなかった場合は null（湯の花は消費しない）。 */
+    internal fun infuseYunohana(player: Player, participants: Set<UUID>, warm: (UUID, Double) -> Unit): Double? {
         val world = player.world
-        HearthCaveSupplies.infuseYunohana(::healHearth) { amount ->
+        val healed = HearthCaveSupplies.infuseYunohana(
+            hearthMaxHp - hearthHp, deliveryHealStatus().remaining, ::healFromDelivery
+        ) { amount ->
             for (nearby in world.players) {
                 if (nearby.uniqueId in participants && !nearby.isDead &&
                     hearthRegion.distanceToSurface(nearby.location) <= HearthCaveSupplies.YUNOHANA_RADIUS) {
                     warm(nearby.uniqueId, amount)
                 }
             }
-        }
+        } ?: return null
         playCaveSupplyEffect(world, steam = true)
         awardSupplyXp(player, SupplyTechXp.forItem(ItemId.YUNOHANA, 1, skillService.skillXpConfig.supply))
+        return healed
     }
 
     private fun playCaveSupplyEffect(world: World, steam: Boolean) {
@@ -756,6 +782,7 @@ class BaseDefenseServiceImpl(
         lastBarricadeToastMillis = 0L
         lastHearthDamagedMillis = 0L
         hearthUpgradeTracker.reset()
+        healRateLimiter.reset()
         sessionHpMultiplier = 1.0
         hearthModel.reset(defaultMaxHp)
     }
@@ -766,6 +793,7 @@ class BaseDefenseServiceImpl(
         lastBarricadeToastMillis = 0L
         lastHearthDamagedMillis = 0L
         hearthUpgradeTracker.reset()
+        healRateLimiter.reset()
         val initialMaxHp = hearthUpgradeConfig.levelSpec(1).maxHp.coerceAtLeast(1.0)
         sessionHpMultiplier = maxHp.coerceAtLeast(1.0) / initialMaxHp
         hearthModel.reset(maxHp.coerceAtLeast(1.0))

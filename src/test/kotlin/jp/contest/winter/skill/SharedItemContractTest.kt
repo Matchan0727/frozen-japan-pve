@@ -25,14 +25,14 @@ class SharedItemContractTest {
     }
 
     @Test
-    fun `洞窟素材の技術レシピからカイロを二個作れる`() {
+    fun `洞窟素材の技術レシピからカイロを三個作れる`() {
         val stream = requireNotNull(javaClass.classLoader.getResourceAsStream("config/recipes.yml"))
         val yaml = stream.reader(Charsets.UTF_8).use { YamlConfiguration.loadConfiguration(it) }
         val recipes = RecipeConfig.read(yaml.get("tech-recipes"), SkillId.TECH) { error(it) }
         val recipe = recipes.single { it.entry.id == "hand_warmer" }.entry
         assertEquals(ItemId.HAND_WARMER, recipe.resultItem)
-        assertEquals(2, recipe.resultAmount)
-        assertEquals(mapOf(ItemId.YUNOHANA to 1, ItemId.BINCHOTAN to 2, ItemId.SCRAP to 1), recipe.ingredients)
+        assertEquals(3, recipe.resultAmount)
+        assertEquals(mapOf(ItemId.YUNOHANA to 1, ItemId.BINCHOTAN to 2, ItemId.SCRAP to 2), recipe.ingredients)
     }
 
     @Test
@@ -55,10 +55,10 @@ class SharedItemContractTest {
         }
 
         val amounts = NewDishRecipes.defaults.associate { it.entry.resultItem to it.entry.resultAmount }
-        assertEquals(3, amounts[ItemId.YAMA_ONIGIRI])
-        assertEquals(2, amounts[ItemId.KUMA_KUSHI])
+        assertEquals(6, amounts[ItemId.YAMA_ONIGIRI])
+        assertEquals(4, amounts[ItemId.KUMA_KUSHI])
 
-        val existing = recipes.filterNot { it.entry.resultItem in amounts }
+        val existing = recipes.filterNot { it in NewDishRecipes.defaults }
         val (completed, addedIds) = RecipeMatcher.mergeMissingDefaultRecipes(existing, NewDishRecipes.defaults)
         assertEquals(NewDishRecipes.defaults.map { it.entry.id }.toSet(), addedIds.toSet())
         assertEquals(recipes.toSet(), completed.toSet())
@@ -95,8 +95,16 @@ class SharedItemContractTest {
         assertEquals(ItemId.WILD_MUSHROOM, NabeIngredients.resolve(null, Material.RED_MUSHROOM))
         assertEquals(ItemId.RICE, NabeIngredients.resolve(null, Material.WHEAT_SEEDS))
         assertEquals(ItemId.BEAR_MEAT, NabeIngredients.resolve(ItemId.BEAR_MEAT, Material.BEEF))
-        assertNull(NabeIngredients.resolve(null, Material.BEEF))
-        assertNull(NabeIngredients.resolve(ItemId.ROASTED_SWEET_POTATO, Material.BAKED_POTATO))
+        assertEquals(ItemId.BEAR_MEAT, NabeIngredients.resolve(null, Material.BEEF))
+        assertEquals(ItemId.RICE, NabeIngredients.resolve(null, Material.BREAD))
+        assertEquals(ItemId.SNOW_VEGETABLE, NabeIngredients.resolve(null, Material.PUMPKIN))
+        assertEquals(ItemId.ROASTED_BEANS, NabeIngredients.resolve(null, Material.COCOA_BEANS))
+        assertEquals(ItemId.ROASTED_SWEET_POTATO,
+            NabeIngredients.resolve(ItemId.ROASTED_SWEET_POTATO, Material.BAKED_POTATO))
+        // 完成した鍋の入れ直しと、装備・貴重品は受け付けない。
+        for (item in listOf(ItemId.TONJIRU, ItemId.YOSENABE, ItemId.OLD_COIN, ItemId.WINTER_COAT_T1, ItemId.BINCHOTAN))
+            assertNull(NabeIngredients.resolve(item, item.baseMaterial), item.key)
+        assertNull(NabeIngredients.resolve(null, Material.DIRT))
         assertFalse(NabeIngredients.isProtectedRaw(null))
         assertTrue(NabeIngredients.isProtectedRaw(ItemId.RICE))
     }

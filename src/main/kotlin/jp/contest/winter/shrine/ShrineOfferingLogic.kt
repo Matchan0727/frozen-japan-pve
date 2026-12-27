@@ -1,8 +1,24 @@
 package jp.contest.winter.shrine
 
+import jp.contest.winter.api.GamePhase
+import jp.contest.winter.api.SeasonStage
+import jp.contest.winter.core.springDisplay
+
 internal data class ShrineSlot(val index: Int, val item: ShrineItem, val amount: Int)
 
 internal object ShrineOfferingLogic {
+    /** 試合中と、立春のクリア後（ロビーへ戻るまで）は参加者が使える。ロビーは管理者の確認用。 */
+    fun phaseAllows(phase: GamePhase, stage: SeasonStage, participant: Boolean, admin: Boolean): Boolean = when (phase) {
+        GamePhase.ACTIVE -> participant
+        GamePhase.CLEAR -> participant && springDisplay(phase, stage)
+        GamePhase.LOBBY -> admin
+        GamePhase.TRANSITIONING, GamePhase.FAILED -> false
+    }
+
+    /** 抽選が終わった時点で景品を渡せるか。 */
+    fun grantsPrize(phase: GamePhase, stage: SeasonStage): Boolean =
+        phase != GamePhase.FAILED && (phase != GamePhase.CLEAR || springDisplay(phase, stage))
+
     fun refusal(
         current: Boolean, eligible: Boolean, frozen: Boolean, downed: Boolean,
         distanceSquared: Double, busy: Boolean, coolingDown: Boolean

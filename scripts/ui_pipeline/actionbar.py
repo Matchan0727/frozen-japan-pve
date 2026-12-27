@@ -1,8 +1,10 @@
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from render_ui import ROOT, SCALE
 
 ACTIONBAR_Y_SHIFT = 14
+# 体温バーの画像は無彩色。確認画像では HeatGauge.kt の 78% の色を掛ける。
+HEAT_PREVIEW = "#ff8c42"
 ACTIONBAR_PREVIEW = ROOT / "docs/ui-mockups/actionbar_check.png"
 ROUNDED_FONT = ROOT / "ui-src/fonts/MPLUSRounded1c-Medium.ttf"
 # HudLayout.estimateTextWidthPx と同じ送り幅を使う。
@@ -65,9 +67,11 @@ def write_preview(parts, letters):
         center = i * width + width // 2
         start = center - sum(im.width for im, _ in parts[plate]) // (2 * SCALE)
 
-        def part(name, offset):
+        def part(name, offset, tint=None):
             x = (start + offset) * SCALE
             for bitmap, ascent in parts[name]:
+                if tint:
+                    bitmap = ImageChops.multiply(bitmap, Image.new("RGBA", bitmap.size, tint))
                 y = (origin + 7 - ascent) * SCALE
                 assert y + bitmap.getchannel("A").getbbox()[3] <= (tooltip_top - 6) * SCALE
                 image.paste(bitmap, (x, y), bitmap)
@@ -87,7 +91,7 @@ def write_preview(parts, letters):
 
         draw.text((center * SCALE, 13 * SCALE), title, font=font, fill="#f1fbff", anchor="mt")
         part(plate, 0)
-        part("heat_16", 10)
+        part("heat_16", 10, HEAT_PREVIEW)
         part("safe", 92)
         part("fresh" if i == 0 else "beans", 137)
         text("体温  78%", 10)

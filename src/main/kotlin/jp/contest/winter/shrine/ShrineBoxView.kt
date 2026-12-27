@@ -37,6 +37,7 @@ internal class ShrineBoxView(anchor: AnchorPoint, val world: World, private val 
     private val sparks = mutableListOf<TextDisplay>()
     private var status: TextDisplay? = null
     private var lastStatus: Component? = null
+    private var idle: Component = IDLE
     private var coin: ItemDisplay? = null
     private var prize: ItemDisplay? = null
     private var marker: TextDisplay? = null
@@ -71,7 +72,8 @@ internal class ShrineBoxView(anchor: AnchorPoint, val world: World, private val 
             lineWidth = 320
             fixed.add(this)
         }
-        showStatus(if (spring) TITLE else IDLE)
+        idle = if (spring) SPRING_IDLE else IDLE
+        showStatus(idle)
     }
 
     fun showSpinning(seconds: Long) = showStatus(TITLE.append(Component.newline())
@@ -262,7 +264,7 @@ internal class ShrineBoxView(anchor: AnchorPoint, val world: World, private val 
         pendulum.forEachIndexed { i, display ->
             display.brightness = Display.Brightness(ShrineModel.pendulum[i].light, 0)
         }
-        showStatus(IDLE)
+        showStatus(idle)
     }
 
     private fun removeAnimation() {
@@ -372,6 +374,8 @@ internal class ShrineBoxView(anchor: AnchorPoint, val world: World, private val 
 
     private companion object {
         val TITLE = Component.text("賽銭箱", NamedTextColor.GOLD, TextDecoration.BOLD)
+        val SPRING_IDLE = TITLE.append(Component.newline())
+            .append(Component.text("春の初詣　素手で1回無料", NamedTextColor.LIGHT_PURPLE))
         val IDLE = TITLE.append(Component.newline())
             .append(Component.text("お供え物を持って右クリック", NamedTextColor.WHITE))
     }

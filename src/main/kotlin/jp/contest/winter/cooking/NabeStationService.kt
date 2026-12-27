@@ -15,6 +15,7 @@ import jp.contest.winter.api.SessionService
 import jp.contest.winter.api.SkillId
 import jp.contest.winter.api.StationType
 import jp.contest.winter.api.WinterService
+import jp.contest.winter.skill.NabeIngredients
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.core.SessionDrops
 import net.kyori.adventure.text.Component
@@ -311,7 +312,7 @@ class NabeStationService(
         // 3. 食材投入
         val ingredientId = skillService.resolveNabeIngredient(held)
         if (ingredientId == null) {
-            player.sendActionBar(mm.deserialize("<gray>食材や薪などの材料を持って大鍋を右クリックで投入</gray>"))
+            player.sendActionBar(mm.deserialize("<gray>${NabeIngredients.guide}</gray>"))
             return
         }
 
@@ -435,14 +436,15 @@ class NabeStationService(
         val dish = state.takeDish() ?: return
         val recipe = dish.recipe
         val rewardStack = if (recipe != null) {
-            skillService.createItem(recipe.entry.resultItem, recipe.entry.resultAmount, dish.qualityTier)
+            skillService.createResult(recipe, dish.qualityTier)
         } else {
-            skillService.createYaminabe(1, dish.qualityTier)
+            skillService.createFallbackDish(dish.fallback, dish.qualityTier)
         }
+        val amount = rewardStack.amount
         val leftovers = player.inventory.addItem(rewardStack)
         leftovers.values.forEach { SessionDrops.drop(world, player.location, it, sessionId) }
 
-        val dishName = recipe?.entry?.resultItem?.displayName ?: "温かい闇鍋"
+        val dishName = "${dish.title} ×$amount"
         player.playSound(player.location, Sound.ENTITY_ITEM_PICKUP, 0.9f, 1.15f)
         val expReward = skillService.awardCookingExp(player, dish.expReward)
         val expNote = if (expReward > 0) " (+${expReward} EXP)" else ""

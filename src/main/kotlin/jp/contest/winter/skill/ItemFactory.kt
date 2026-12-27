@@ -52,11 +52,7 @@ object ItemFactory {
         val stack = ItemStack.of(if (itemId == ItemId.FRESH_MOCHI) Material.CLAY_BALL else itemId.baseMaterial)
         stack.amount = amount.coerceIn(1, 64)
 
-        val qualityPrefix = when (safeTier) {
-            3 -> "<gold>極上・</gold>"
-            2 -> "<yellow>特製・</yellow>"
-            else -> ""
-        }
+        val qualityPrefix = qualityPrefix(safeTier)
         val nameColor = when (itemId) {
             ItemId.BINCHOTAN -> "<gray>"
             ItemId.YUNOHANA -> "<yellow>"
@@ -116,6 +112,8 @@ object ItemFactory {
 
         if (itemId.category == jp.contest.winter.api.ItemCategory.FOOD) {
             stack.unsetData(DataComponentTypes.USE_REMAINDER)
+            // 汁物は標準で1個ずつしか重ならない。一鍋で4〜6人前できるため、まとめて持てるようにする。
+            stack.setData(DataComponentTypes.MAX_STACK_SIZE, FOOD_STACK_SIZE)
         }
         FoodEffects[itemId]?.let { effect ->
             stack.setData(
@@ -248,7 +246,7 @@ object ItemFactory {
     private fun makeMochiEdible(stack: ItemStack, itemId: ItemId, nutrition: Int) {
         if (itemId == ItemId.FRESH_MOCHI) {
             stack.setData(DataComponentTypes.ITEM_MODEL, Key.key("minecraft", "snowball"))
-            stack.setData(DataComponentTypes.MAX_STACK_SIZE, 16)
+            stack.setData(DataComponentTypes.MAX_STACK_SIZE, 64)
         }
         stack.setData(
             DataComponentTypes.FOOD,
@@ -316,6 +314,20 @@ object ItemFactory {
         return itemStack.persistentDataContainer.get(KEY_STARTER_TOOL, PersistentDataType.BYTE) == 1.toByte()
     }
 
+    private const val FOOD_STACK_SIZE = 16
+
+    private fun qualityPrefix(tier: Int) = when {
+        tier >= 3 -> "<gold>極上・</gold>"
+        tier == 2 -> "<yellow>特製・</yellow>"
+        else -> ""
+    }
+
+    /** 効果や見た目を変えずに、料理名だけを差し替える。 */
+    internal fun rename(stack: ItemStack, title: String, qualityTier: Int = 1) {
+        val name = "<!italic>${qualityPrefix(qualityTier)}<gold>$title</gold>"
+        stack.setData(DataComponentTypes.CUSTOM_NAME, mm.deserialize(name))
+    }
+
     /**
      * 未定義の食材組み合わせ時に生成する「温かい闇鍋」フォールバック。
      */
@@ -324,6 +336,7 @@ object ItemFactory {
         val stack = ItemStack.of(Material.SUSPICIOUS_STEW)
         stack.amount = amount.coerceIn(1, 64)
         stack.unsetData(DataComponentTypes.USE_REMAINDER)
+        stack.setData(DataComponentTypes.MAX_STACK_SIZE, FOOD_STACK_SIZE)
         ItemLooks.apply(stack, "yaminabe")
         stack.setData(
             DataComponentTypes.CUSTOM_NAME,
