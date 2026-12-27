@@ -10,7 +10,9 @@ import net.kyori.adventure.text.TextComponent
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.io.File
 import java.util.UUID
+import javax.imageio.ImageIO
 
 class TemperatureActionBarTest {
     @Test
@@ -39,6 +41,38 @@ class TemperatureActionBarTest {
         )
         assertEquals(draw(0), draw(45))
         assertEquals(listOf("解凍", "18%", "しゃがんでSOS"), checkLayout(draw(45), "action"))
+    }
+
+    private fun gaugeColors(percent: Int, badge: String = "safe"): Set<Int?> {
+        val heat = hudParts.filterKeys { it.startsWith("heat_") || it.startsWith("thaw_") }.values.flatten().map { it.first }.toSet()
+        return TemperatureActionBar.build(percent, badge, "×1").children().map { it as TextComponent }
+            .filter { it.content().singleOrNull()?.code in heat }.map { it.color()?.value() }.toSet()
+    }
+
+    @Test
+    fun gaugeIsPaintedInOneColorThatCoolsWithTemperature() {
+        assertEquals(
+            listOf(0xFF6B35, 0xFF8C42, 0xFFD166, 0x4CC9F0, 0x3A86FF, 0x4361EE).map { setOf<Int?>(it) },
+            listOf(100, 80, 60, 35, 10, 5).map { gaugeColors(it) }
+        )
+        fun red(color: Int) = color shr 16
+        fun blue(color: Int) = color and 255
+        val colors = (0..100).map { percent -> gaugeColors(percent).single()!! }
+        for ((percent, color) in colors.withIndex()) assertEquals(percent >= 50, red(color) > blue(color), "$percent%")
+        assertEquals(setOf<Int?>(null), gaugeColors(50, "frozen"), "解凍ゲージは体温の色で染めない")
+    }
+
+    @Test
+    fun heatImagesCarryNoColorOfTheirOwn() {
+        for (step in 0..20) for (font in listOf("hud", "actionbar")) for (strip in 0..1) {
+            val file = File("resourcepack/assets/winter/textures/ui/generated/${font}_heat_${step}_$strip.png")
+            val image = ImageIO.read(file)
+            for (y in 0 until image.height) for (x in 0 until image.width) {
+                val argb = image.getRGB(x, y)
+                if (argb ushr 24 == 0) continue
+                assertTrue(argb shr 16 and 255 == argb shr 8 and 255 && argb shr 8 and 255 == argb and 255, "$file ($x, $y)")
+            }
+        }
     }
 
     private fun checkLayout(component: Component, plate: String, seconds: String? = null): List<String> {

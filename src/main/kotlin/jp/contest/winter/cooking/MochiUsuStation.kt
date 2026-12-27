@@ -2,6 +2,7 @@ package jp.contest.winter.cooking
 
 import jp.contest.winter.core.springDisplay
 import jp.contest.winter.world.stageDelta
+import jp.contest.winter.core.SessionDrops
 import jp.contest.winter.core.SessionStatsTracker
 
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent
@@ -13,6 +14,8 @@ import jp.contest.winter.api.SessionService
 import jp.contest.winter.api.WinterService
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.world.ChunkTicketRegistry
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Sound
 import org.bukkit.World
@@ -34,9 +37,16 @@ class MochiUsuStation(
     private val skillService: SkillServiceImpl,
     private val chunkTickets: ChunkTicketRegistry
 ) : WinterService, Listener {
-    private companion object {
-        const val BLACKOUT_HOOK = "winter_mochi_usu_sync"
-        const val CHUNK_OWNER = "mochi_usu"
+    internal companion object {
+        private const val BLACKOUT_HOOK = "winter_mochi_usu_sync"
+        private const val CHUNK_OWNER = "mochi_usu"
+
+        /** 臼に使える材料の一覧。臼の空手右クリックと、レシピ図鑑のボタンから表示する。 */
+        internal fun guide(recipes: List<MochiUsuRecipe>): List<Component> =
+            listOf(Component.text("【餅つき臼】使える材料", NamedTextColor.GOLD)) +
+                MochiUsuLogic.fullGuide(recipes).map { line ->
+                    Component.text(line, if (line.startsWith("・")) NamedTextColor.WHITE else NamedTextColor.AQUA)
+                }
     }
 
     private val mm = MiniMessage.miniMessage()
@@ -158,27 +168,49 @@ class MochiUsuStation(
         }
 
         private fun start(player: Player, currentView: MochiUsuView) {
-            val recipe = skillService.mochiUsuRecipe
+            val recipes = skillService.mochiUsuRecipes
             val held = player.inventory.itemInMainHand
-            if (held.type.isAir && recipe.allowEmptyHand) {
-                state.start(now)
-            } else {
-                val ingredient = skillService.identifyItem(held) ?: skillService.resolveNabeIngredient(held)
-                if (ingredient != recipe.ingredient) {
-                    val emptyHand = if (recipe.allowEmptyHand) "か空手で" else "を持って"
-                    player.sendActionBar(mm.deserialize("<gray>${recipe.ingredient.displayName}${emptyHand}右クリックすると餅つきを始めます</gray>"))
-                    return
-                }
-                if (held.amount == 1) {
-                    player.inventory.setItemInMainHand(null)
-                } else {
-                    held.amount--
-                }
-                state.start(now)
+            if (held.type.isAir) {
+                sendGuide(player)
+                return
             }
+            val custom = skillService.identifyItem(held)
+            val resolved = skillService.resolveNabeIngredient(held)
+            val roast = player.isSneaking
+            val recipe = if (custom == null && !skillService.isCurrentSessionItem(held)) null
+                else MochiUsuLogic.find(recipes, custom, held.type, resolved, roast)
+            if (recipe == null) {
+                val roastOnly = roast && MochiUsuLogic.find(recipes, custom, held.type, resolved, false) != null
+                player.sendActionBar(Component.text(
+                    if (roastOnly) "この材料は焼けません。スニークせずに右クリックするとつけます"
+                    else "${MochiUsuLogic.shortGuide(recipes)}（空手右クリックで一覧）", NamedTextColor.GRAY))
+                return
+            }
+            if (held.amount < recipe.count) {
+                player.sendActionBar(Component.text("この材料は ${recipe.count}個 必要です（手持ち ${held.amount}個）", NamedTextColor.YELLOW))
+                return
+            }
+            if (recipe.roast && !skillService.consumeItem(player, ItemId.FIREWOOD, 1) &&
+                !skillService.consumeItem(player, ItemId.BINCHOTAN, 1)
+            ) {
+                player.sendActionBar(Component.text("焼く・炒るには薪か備長炭が1個必要です", NamedTextColor.YELLOW))
+                return
+            }
+            player.inventory.setItemInMainHand(
+                if (held.amount == recipe.count) null else held.asQuantity(held.amount - recipe.count)
+            )
+            state.start(now, recipe.product)
+            player.sendActionBar(Component.text(
+                "${recipe.product.item.displayName}作りを始めました！ 右クリックでつこう", NamedTextColor.GOLD))
             stats?.assistCooking(player.uniqueId)
             player.playSound(player.location, Sound.BLOCK_BARREL_OPEN, 0.9f, 1.15f)
             currentView.update(state, now)
+        }
+
+        private fun sendGuide(player: Player) {
+            val recipes = skillService.mochiUsuRecipes
+            player.sendActionBar(Component.text("使える材料の一覧をチャットに表示しました", NamedTextColor.YELLOW))
+            guide(recipes).forEach(player::sendMessage)
         }
 
         private fun operate(player: Player, currentView: MochiUsuView, phase: MochiUsuPhase) {
@@ -199,13 +231,16 @@ class MochiUsuStation(
 
         private fun collect(player: Player) {
             val amount = state.completedAmount
-            val reward = skillService.createItem(ItemId.FRESH_MOCHI, amount)
-            player.inventory.addItem(reward).values.forEach { player.world.dropItemNaturally(player.location, it) }
+            val product = state.product
+            val reward = skillService.createItem(product.item, amount)
+            player.inventory.addItem(reward).values.forEach {
+                SessionDrops.drop(player.world, player.location, it, sessionProvider().sessionId)
+            }
             reset()
-            val exp = skillService.awardCookingExp(player, skillService.mochiUsuRecipe.expReward)
+            val exp = skillService.awardCookingExp(player, product.expReward)
             val expNote = if (exp > 0) " (+$exp EXP)" else ""
             player.playSound(player.location, Sound.ENTITY_ITEM_PICKUP, 0.9f, 1.15f)
-            player.sendActionBar(mm.deserialize("<gold>つきたて餅 ×$amount</gold> <gray>を受け取りました$expNote</gray>"))
+            player.sendActionBar(mm.deserialize("<gold>${product.item.displayName} ×$amount</gold> <gray>を受け取りました$expNote</gray>"))
         }
     }
 }

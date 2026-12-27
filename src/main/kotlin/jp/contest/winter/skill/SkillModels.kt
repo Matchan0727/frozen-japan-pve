@@ -10,8 +10,12 @@ import jp.contest.winter.api.SkillProgress
  */
 data class ExtendedRecipeEntry(
     val entry: RecipeEntry,
-    val expReward: Int
-)
+    val expReward: Int,
+    /** 完成品と違う料理名で出すときの名前。効果・見た目・素材としての扱いは完成品のアイテムと同じ。 */
+    val displayName: String? = null
+) {
+    val title: String get() = displayName ?: entry.resultItem.displayName
+}
 
 /**
  * クラフト事前チェック結果。
@@ -105,9 +109,8 @@ object RecipeMatcher {
     internal fun newlyUnlocked(
         recipes: List<ExtendedRecipeEntry>, skill: SkillId, previousLevel: Int, newLevel: Int
     ): Map<Int, List<String>> = recipes.asSequence()
-        .map { it.entry }
-        .filter { it.requiredSkill == skill && it.requiredLevel in (previousLevel + 1)..newLevel }
-        .groupBy({ it.requiredLevel }, { it.resultItem.displayName })
+        .filter { it.entry.requiredSkill == skill && it.entry.requiredLevel in (previousLevel + 1)..newLevel }
+        .groupBy({ it.entry.requiredLevel }, { it.title })
         .mapValues { (_, names) -> names.distinct() }
 
     /**

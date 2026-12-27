@@ -86,7 +86,8 @@ class UiEngineTest {
     @Test fun actualCanvasHasNoWrapAndEachButtonHasOneMatchingRectangle() {
         val variants = screens.values.flatMap { screen ->
             when (screen.id) {
-                "craft", "ally", "recipes", "recipes2" -> screen.buttons.filter { it.hover != null }.map { screen.withSelection(it.id) to it.label }
+                "craft" -> screen.buttons.filter { it.id.startsWith("pick_") }.map { screen.withSelection(it.id) to it.label }
+                "ally", "recipes", "recipes2" -> screen.buttons.filter { it.hover != null }.map { screen.withSelection(it.id) to it.label }
                 "lobby" -> TimePreset.entries.map { screen.withSelection(it.name.lowercase()) to it.displayName }
                 else -> listOf(screen to "")
             }
@@ -229,7 +230,7 @@ class UiEngineTest {
             "recipes" to screens.getValue("recipes").buttons.filter { it.hover != null }.map { it.id },
             "recipes2" to screens.getValue("recipes2").buttons.filter { it.hover != null }.map { it.id },
             "ally" to screens.getValue("ally").buttons.filter { it.hover != null }.map { it.id },
-            "craft" to screens.getValue("craft").buttons.filter { it.hover != null }.map { it.id },
+            "craft" to screens.getValue("craft").buttons.map { it.id }.filter { it.startsWith("pick_") },
             "lobby" to TimePreset.entries.map { it.name.lowercase() }
         )
         for ((id, actions) in choices) {
@@ -256,7 +257,7 @@ class UiEngineTest {
 
     @Test fun generatedLayout() {
         assertEquals(setOf("base", "craft", "cold", "ally", "custom", "lobby", "gallery", "frozen_sos",
-            "negotiate", "vehicle_cargo", "result", "defeat", "recipes", "recipes2"), screens.keys)
+            "negotiate", "vehicle_cargo", "result", "defeat", "recipes", "recipes2", "recipes3"), screens.keys)
         for (screen in screens.values) {
             assertEquals(if (screen.slots.isEmpty()) 16 else 21, screen.rows.size)
             assertTrue(screen.rows.all { it.size * TILE_WIDTH == CANVAS_WIDTH })
@@ -268,6 +269,6 @@ class UiEngineTest {
                 b.panel?.let { assertEquals(if (screen.id == "negotiate") 1 else 4, it.distinct().size) }
             }
         }
-        assertEquals(9, screens.getValue("craft").buttons.count { it.panel != null })
+        assertEquals(9, screens.getValue("craft").buttons.count { it.id.startsWith("pick_") })
     }
 }

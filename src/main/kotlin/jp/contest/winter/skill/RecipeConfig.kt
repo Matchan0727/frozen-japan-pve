@@ -6,7 +6,7 @@ import jp.contest.winter.api.SkillId
 import jp.contest.winter.cooking.NabeState
 
 internal object RecipeConfig {
-    private val fieldsUsed = setOf("id", "result-item", "result-amount", "required-level", "exp-reward", "ingredients", "description")
+    private val fieldsUsed = setOf("id", "result-item", "result-amount", "required-level", "exp-reward", "ingredients", "description", "display-name")
 
     fun read(section: Any?, skill: SkillId, warn: (String) -> Unit): List<ExtendedRecipeEntry> {
         if (section == null) return emptyList()
@@ -41,12 +41,17 @@ internal object RecipeConfig {
             (fields.keys - fieldsUsed).forEach { warn("レシピ「$label」の不明な設定 $it を無視しました。") }
             val description = fields["description"]
             if (description != null && description !is String) warn("レシピ「$label」の説明が不正なため無視しました。")
+            val displayName = (fields["display-name"] as? String)?.trim()?.takeIf { name ->
+                name.isNotEmpty() && name.length <= 16 && name.none { it.isISOControl() || it == '<' || it == '>' }
+            }
+            if (fields["display-name"] != null && displayName == null)
+                warn("レシピ「$label」の display-name は1〜16文字で指定してください。通常の名前を使います。")
             if (!usedIds.add(id.lowercase())) {
                 warn("レシピ「$label」をスキップしました。ID が重複しています。")
                 return@mapIndexedNotNull null
             }
             ExtendedRecipeEntry(
-                RecipeEntry(id, result, amount, skill, level, ingredients, (description as? String).orEmpty()), exp
+                RecipeEntry(id, result, amount, skill, level, ingredients, (description as? String).orEmpty()), exp, displayName
             )
         }
     }

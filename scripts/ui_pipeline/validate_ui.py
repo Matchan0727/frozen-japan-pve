@@ -14,7 +14,7 @@ def validate_recipe_slots(layout):
     required = {"dish", "level", "action"}
     required.update(f"{prefix}{i}" for prefix in ("effect", "material", "source", "count") for i in range(4))
     assert required <= by_name.keys(), required - by_name.keys()
-    assert 8 <= sum(name.startswith("badge_") for name in by_name) <= 9
+    assert 6 <= sum(name.startswith("badge_") for name in by_name) <= 9
 
     def intersects(a, b, gap=0):
         return (a["x"] < b["x"] + b["width"] and b["x"] < a["x"] + a["width"]
@@ -32,16 +32,50 @@ def validate_recipe_slots(layout):
     assert not intersects(obstacles["素材の罫線"], obstacles["素材の見出し"], 4)
 
 
+def validate_craft(source, tiles):
+    # 工房は全レシピのタイル・詳細と、標準にないレシピ用の絵を別々に持つ。
+    art = re.findall(r'^    "(\w+)" to CraftArt\((\d+), .*?listOf\(([\d, ]+)\)\),$', source, re.M)
+    icons = re.findall(r'^    "(\w+)" to CraftIcon\((\d+), (\d+)\),$', source, re.M)
+    assert len(art) == 11 + 23, len(art)
+    used = set()
+    for key, tile, panel in art:
+        provider = tiles[int(tile)]
+        used.add(int(tile))
+        assert provider["file"].endswith(f"/craft_tile_{key}.png")
+        assert (provider["height"], provider["ascent"]) == (36, 34)
+        assert len(set(panel.split(", "))) == 4
+    for key, large, small in icons:
+        used.update((int(large), int(small)))
+        assert (tiles[int(large)]["height"], tiles[int(large)]["ascent"]) == (41, 41), key
+        assert (tiles[int(small)]["height"], tiles[int(small)]["ascent"]) == (22, 21), key
+    assert used == tiles.keys()
+    screen = source.split('    UiScreen("craft",', 1)[1].split("    )),", 1)[0]
+    slots = {k: tuple(map(int, v)) for k, *v in re.findall(r'"(\w+)" to UiSlot\((\d+), (\d+), (\d+),', screen)}
+    expected = {"dish", "level", "page", "action", "stock"}
+    expected |= {f"{k}{i}" for k in ("effect", "material", "count") for i in range(4)}
+    expected |= {f"{k}_{i}" for k in ("badge", "name") for i in range(9)}
+    assert slots.keys() == expected, slots.keys() ^ expected
+    for (a, (ax, ay, aw)), (b, (bx, by, bw)) in combinations(slots.items(), 2):
+        assert ay != by or ax + aw <= bx or bx + bw <= ax, (a, b)
+    for state in ("cat_all", "cat_equipment", "cat_consumable", "cat_dish", "prev_off", "next_off", "execute_blocked"):
+        assert f'"craft_{state}" to mapOf(' in source, state
+    # 送りボタンの差分は同時に重ねるため、帯を共有しない。
+    changed = [set(re.findall(r"(\d+) to", re.search(rf'"craft_{s}_off" to mapOf\((.+?)\)', source)[1]))
+               for s in ("prev", "next")]
+    assert not changed[0] & changed[1]
+
+
 def validate(recipes_only=False):
     seen = set()
     source = KT.read_text(encoding="utf-8")
-    assert source.count("    UiScreen(") == 14
-    assert source.count('UiButton("pick_') == 9 + 17
+    assert source.count("    UiScreen(") == 15
+    assert source.count('UiButton("pick_') == 9 + 23
     assert source.count('UiButton("select_') == 2
     for path in PACK.glob("font/ui_*.json"):
         json.loads(path.read_text(encoding="utf-8"))
     slices = {}
-    for name in ("hud", "space", "slices", "hitbox"):
+    tiles = {}
+    for name in ("hud", "space", "tiles", "slices", "hitbox"):
         providers = json.loads((PACK / f"font/ui_{name}.json").read_text())["providers"]
         assert providers
         for p in providers:
@@ -56,13 +90,15 @@ def validate(recipes_only=False):
             codes = ACTION_CODES if name == "hud" and part in ACTION_EXTRAS else DIALOG_CODES
             assert code in codes and code not in seen and str(code) in source, (p["file"], hex(code))
             seen.add(code)
+            if name == "tiles":
+                tiles[code] = p
             if name == "slices":
                 slices[code] = PACK / "textures" / p["file"].split(":")[1]
             with Image.open(PACK / "textures" / p["file"].split(":")[1]) as im:
                 assert max(im.size) <= 256 and p["ascent"] <= p["height"] <= 256
                 alpha = im.getchannel("A")
                 assert alpha.getbbox()[2] == im.width
-                assert name == "hud" or p["ascent"] == 7
+                assert name in ("hud", "tiles") or p["ascent"] == 7
                 filename = p["file"].split("/")[-1]
                 if filename.startswith("panel_") or filename.endswith("highlight.png"):
                     assert min(im.size) > 128
@@ -73,15 +109,16 @@ def validate(recipes_only=False):
                     assert p["height"] == im.height
                     assert alpha.getpixel((0,0)) == alpha.getpixel((-1,-1)) == 1
                     assert alpha.histogram()[1:] == [2]+[0]*254
+    validate_craft(source, tiles)
     # 実際の差し替え表で画面を復元して、選択中の原本と全画素を比較する。
-    variants = re.findall(r'"(craft_pick_\w+|recipes2?_pick_\w+|ally_select_\w+|lobby_\w+)" to mapOf\((.+?)\)', source)
-    assert len(variants) == 15 + 17
-    blocked_variants = re.findall(r'"(recipes2?_execute_blocked)" to mapOf\((.+?)\)', source)
+    variants = re.findall(r'"(craft_pick_\w+|recipes[23]?_pick_\w+|ally_select_\w+|lobby_\w+)" to mapOf\((.+?)\)', source)
+    assert len(variants) == 15 + 23
+    blocked_variants = re.findall(r'"(craft_execute_blocked|recipes[23]?_execute_blocked)" to mapOf\((.+?)\)', source)
     if "internal val recipeDescriptionLines" in source:
-        assert len(blocked_variants) == 2
+        assert len(blocked_variants) == 4
     preview = ROOT / "build/ui-preview"
     book_layouts = {}
-    for screen in ("recipes", "recipes2"):
+    for screen in ("recipes", "recipes2", "recipes3"):
         generated = source.split(f'    UiScreen("{screen}",', 1)[1].split("    )),", 1)[0]
         path = preview / f"{screen}_layout.json"
         if '"badge_' in generated and preview.is_dir():
@@ -125,7 +162,7 @@ def validate(recipes_only=False):
             assert frame.getchannel("A").getbbox() == (0,5,180,175)
             assert frame.getpixel((90,90))[3] == 0
         for key, _ in variants:
-            if key.startswith("lobby_") or not (preview / (key + ".png")).is_file():
+            if key.startswith(("lobby_", "craft_")) or not (preview / (key + ".png")).is_file():
                 continue
             book = key.startswith("recipes")
             item = ("book_" if book else "") + key.split("_", 2)[2]
@@ -151,6 +188,9 @@ def validate(recipes_only=False):
     for gauge in ("heat", "hp", "repair", "thaw"):
         for i in range(21):
             assert f'"{gauge}_{i}" to listOf(' in source
+    for i in range(21):
+        with Image.open(PACK / f"textures/ui/generated/hud_heat_{i}_0.png") as heat:
+            assert all(r == g == b for r, g, b, _ in heat.convert("RGBA").getdata()), "体温バーは描画時に染めるため無彩色にする"
     text = json.loads((PACK / "font/ui_text.json").read_text())["providers"]
     units = text[0]
     assert text[1] == {"type": "space", "advances": {" ": 4, "　": 9}}, "空白の幅を参照フォントより優先する"

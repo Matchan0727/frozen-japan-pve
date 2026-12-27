@@ -490,6 +490,7 @@ class WinterPlugin : JavaPlugin() {
             mapStageService.getWorld(sessionImpl.currentStage)
         }
         mapStageService.registerBlackoutHook("snow_scan", 110) { _, _, _ -> snowControl.reset() }
+        mapStageService.registerBlackoutHook("winter_hearth_heal_limit", 110) { _, _, _ -> baseDefenseService.resetHealLimit() }
         mapConfigManager.onSpawnsChanged = setupWandController.visualizer::refresh
         mapConfigManager.onConfigChanged = { _ ->
             snowControl.reset()
@@ -558,6 +559,11 @@ class WinterPlugin : JavaPlugin() {
             skillService.grantStarterKit(player)
             autoShieldService.sync(player)
         }
+        sessionImpl.onSetsubunSupply = {
+            sessionImpl.getParticipants().mapNotNull(Bukkit::getPlayer)
+                .filter { !it.isDead && it.gameMode != org.bukkit.GameMode.SPECTATOR }
+                .forEach { skillService.grantSetsubunSupplies(it, sessionImpl.sessionId) }
+        }
         sessionImpl.onRemoveLobbyItems = { player ->
             lobbyItemController.removeFrom(player)
         }
@@ -620,7 +626,13 @@ class WinterPlugin : JavaPlugin() {
         server.pluginManager.registerEvents(blockListener, this)
         mapStageService.registerBlackoutHook("winter_item_reward_cleanup", priority = 121) { from, to, targetWorld ->
             mapStageService.getWorld(from)?.let { oldWorld ->
-                if (to == jp.contest.winter.api.SeasonStage.RISSHUN) SessionDrops.clearOverflow(oldWorld, sessionImpl.sessionId)
+                if (to == jp.contest.winter.api.SeasonStage.RISSHUN) {
+                    SessionDrops.share(
+                        SessionDrops.takeBossRewards(oldWorld, sessionImpl.sessionId),
+                        sessionImpl.getParticipants().mapNotNull(Bukkit::getPlayer).filter { !it.isDead }
+                    )
+                    SessionDrops.clearOverflow(oldWorld, sessionImpl.sessionId)
+                }
                 else SessionDrops.migrateOverflow(oldWorld, targetWorld,
                     mapConfigManager.hearthRegion.safeRespawnPoint().toLocation(targetWorld), sessionImpl.sessionId)
             }
@@ -859,6 +871,7 @@ class WinterPlugin : JavaPlugin() {
         }
         sessionImpl.onSpringStationsRespawn = ::spawnAllBaseStations
         sessionImpl.onSessionEnded = { resultPhase ->
+            baseDefenseService.resetHealLimit()
             // 敗北時は大囲炉裏(鎮火状態)・拠点ステーションの DisplayEntity を空白化させず維持する
             if (resultPhase != GamePhase.FAILED) {
                 baseDefenseService.despawnRepairDepot()

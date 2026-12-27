@@ -6,10 +6,11 @@ import java.util.Locale
 
 internal object RecipeDescription {
     private val spaces = Regex("\\s+")
+    private val craftLines = craftArt.values.map { it.lines }.associateBy { it.joinToString("") }
 
     fun lines(description: String, width: Int): List<String> {
         val text = description.replace(spaces, " ").trim()
-        recipeDescriptionLines[text]?.takeIf { lines -> lines.all { HudLayout.estimateTextWidthPx(it) <= width } }
+        (recipeDescriptionLines[text] ?: craftLines[text])?.takeIf { lines -> lines.all { HudLayout.estimateTextWidthPx(it) <= width } }
             ?.let { return it }
         if (text.isEmpty()) return emptyList()
 

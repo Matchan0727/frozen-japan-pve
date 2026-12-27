@@ -56,11 +56,29 @@
     },
     {
       "type": "bitmap",
+      "file": "winter:ui/generated/hit_29_9.png",
+      "height": 9,
+      "ascent": 7,
+      "chars": [
+        "\uea5e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_18_18.png",
+      "height": 18,
+      "ascent": 7,
+      "chars": [
+        "\uea5f"
+      ]
+    },
+    {
+      "type": "bitmap",
       "file": "winter:ui/generated/hit_153_18.png",
       "height": 18,
       "ascent": 7,
       "chars": [
-        "\ueb02"
+        "\ueae0"
       ]
     },
     {
@@ -69,7 +87,7 @@
       "height": 27,
       "ascent": 7,
       "chars": [
-        "\ueb03"
+        "\ueae1"
       ]
     },
     {
@@ -78,7 +96,7 @@
       "height": 45,
       "ascent": 7,
       "chars": [
-        "\ueb44"
+        "\ueb22"
       ]
     },
     {
@@ -87,7 +105,7 @@
       "height": 18,
       "ascent": 7,
       "chars": [
-        "\ueb45"
+        "\ueb23"
       ]
     },
     {
@@ -96,7 +114,7 @@
       "height": 27,
       "ascent": 7,
       "chars": [
-        "\uebc6"
+        "\ueba4"
       ]
     },
     {
@@ -105,7 +123,7 @@
       "height": 18,
       "ascent": 7,
       "chars": [
-        "\uec8a"
+        "\uec68"
       ]
     },
     {
@@ -114,25 +132,34 @@
       "height": 18,
       "ascent": 7,
       "chars": [
-        "\uec8b"
+        "\uec69"
       ]
     },
     {
       "type": "bitmap",
-      "file": "winter:ui/generated/hit_65_27.png",
+      "file": "winter:ui/generated/hit_38_27.png",
       "height": 27,
       "ascent": 7,
       "chars": [
-        "\uece0"
+        "\uecbe"
       ]
     },
     {
       "type": "bitmap",
-      "file": "winter:ui/generated/hit_81_27.png",
+      "file": "winter:ui/generated/hit_52_27.png",
       "height": 27,
       "ascent": 7,
       "chars": [
-        "\uece1"
+        "\uecbf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_40_27.png",
+      "height": 27,
+      "ascent": 7,
+      "chars": [
+        "\uecc0"
       ]
     }
   ]

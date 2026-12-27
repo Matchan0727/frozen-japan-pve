@@ -1,5 +1,6 @@
 package jp.contest.winter.shrine
 
+import jp.contest.winter.core.ShippedConfigs
 import jp.contest.winter.api.ItemId
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextColor
@@ -59,7 +60,7 @@ internal class ShrineConfigLoader(
         val file = plugin.dataFolder.resolve(PATH)
         val yaml = YamlConfiguration()
         try {
-            if (!file.exists()) plugin.saveResource(PATH, false)
+            if (!file.exists()) plugin.saveResource(PATH, false) else ShippedConfigs.refresh(plugin, PATH)
             yaml.load(file)
         } catch (e: InvalidConfigurationException) {
             plugin.logger.warning("$PATH の書式が不正なため標準設定を使います: ${e.message}")
@@ -197,23 +198,28 @@ internal class ShrineConfigLoader(
               daikichi:
                 - {type: item, item: OMAMORI, amount: 1, weight: 24}
                 - {type: item, item: FUKUBUKURO, amount: 2, weight: 20}
-                - {type: item, item: ZUNDA_MOCHI, amount: 16, weight: 22}
+                - {type: item, item: ZUNDA_MOCHI, amount: 32, weight: 22}
+                - {type: item, item: YOSENABE, amount: 4, weight: 16}
+                - {type: item, item: ROASTED_BEANS, amount: 64, weight: 16}
                 - {type: item, item: WINTER_COAT_T2, amount: 1, weight: 14}
                 - {type: hearth_heal, amount: 30, weight: 20}
               chukichi:
                 - {type: item, item: FUKUBUKURO, amount: 1, weight: 20}
                 - {type: item, item: OMAMORI, amount: 1, weight: 5}
-                - {type: item, item: ROASTED_MOCHI, amount: 8, weight: 30}
+                - {type: item, item: ROASTED_MOCHI, amount: 16, weight: 30}
+                - {type: item, item: ODEN, amount: 3, weight: 20}
                 - {type: item, item: SCRAP, amount: 6, weight: 20}
                 - {type: team_warmth, bonus-c: 4, seconds: 45, weight: 25}
               shokichi:
-                - {type: item, item: RICE, amount: 3, weight: 20}
-                - {type: item, item: RIVER_FISH, amount: 2, weight: 20}
-                - {type: item, item: WILD_MUSHROOM, amount: 3, weight: 20}
-                - {type: item, item: AMAZAKE, amount: 1, weight: 20}
-                - {type: item, item: ROASTED_BEANS, amount: 36, weight: 20}
+                - {type: item, item: RICE, amount: 5, weight: 20}
+                - {type: item, item: RIVER_FISH, amount: 4, weight: 20}
+                - {type: item, item: WILD_MUSHROOM, amount: 4, weight: 20}
+                - {type: item, item: AMAZAKE, amount: 3, weight: 20}
+                - {type: item, item: ROASTED_BEANS, amount: 48, weight: 20}
+                - {type: item, item: FRESH_MOCHI, amount: 16, weight: 20}
               suekichi:
-                - {type: item, item: SNOW_VEGETABLE, amount: 2, weight: 25}
+                - {type: item, item: SNOW_VEGETABLE, amount: 4, weight: 25}
+                - {type: item, item: ROASTED_BEANS, amount: 16, weight: 25}
                 - {type: item, item: FIREWOOD, amount: 2, weight: 25}
                 - {type: item, item: OLD_COIN, amount: 1, weight: 25}
                 - {type: skill_exp, skill: cooking, amount: 30, weight: 25}

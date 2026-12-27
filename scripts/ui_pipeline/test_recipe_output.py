@@ -37,6 +37,7 @@ class RecipeOutputTest(unittest.TestCase):
         sources = [
             [glyph("hud.png", 0xed00)],
             [glyph("actionbar.png", 0xeca1), glyph("warmer.png", 0xf804)],
+            [glyph("craft_tile_tonjiru.png", 0xeca3)],
             [glyph("recipes_45_75.png", 0xeca1), glyph("recipes2_0_0.png", 0xeca2)],
             [glyph("hit_18_27.png", 0xe901)],
         ]
@@ -44,9 +45,9 @@ class RecipeOutputTest(unittest.TestCase):
             existing, reserved = reserve_existing(fonts)
         self.assertNotIn("recipes_45_75.png", existing)
         self.assertEqual(existing["recipes2_0_0.png"], 0xeca2)
-        self.assertEqual(fonts["slices"], [sources[2][1]])
-        self.assertEqual(fonts["hitbox"], sources[3])
-        self.assertTrue({0xeca1, 0xed00, 0xf804} <= reserved)
+        self.assertEqual(fonts["slices"], [sources[3][1]])
+        self.assertEqual(fonts["hitbox"], sources[4])
+        self.assertTrue({0xeca1, 0xeca3, 0xed00, 0xf804} <= reserved)
         self.assertTrue(set(ACTION_CODES).isdisjoint(DIALOG_CODES))
 
     def test_recipe_texture_scope(self):

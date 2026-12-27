@@ -47,7 +47,8 @@ class MochiUsuView(val anchor: AnchorPoint, private val spring: Boolean = false)
         val combo: Int,
         val just: Boolean,
         val cooperative: Boolean,
-        val amount: Int
+        val amount: Int,
+        val product: String
     )
 
     fun spawn(world: World, sessionId: String, state: MochiUsuState, now: Long) {
@@ -144,7 +145,8 @@ class MochiUsuView(val anchor: AnchorPoint, private val spring: Boolean = false)
 
         val key = StatusKey(
             state.status, state.phase, state.progressPercent, state.combo,
-            state.isJustWindow(now), state.isCooperationVisible(now), state.completedAmount
+            state.isJustWindow(now), state.isCooperationVisible(now), state.completedAmount,
+            state.product.item.displayName
         )
         if (lastRenderedKey == key) return
         statusDisplay?.text(renderStatus(key, state.progress))
@@ -172,12 +174,13 @@ class MochiUsuView(val anchor: AnchorPoint, private val spring: Boolean = false)
     private fun renderStatus(key: StatusKey, progress: Double): Component {
         if (spring) return mm.deserialize("<gold><bold>餅つき臼</bold></gold>")
         val title = when (key.status) {
-            MochiUsuStatus.IDLE -> "<gold><bold>餅つき臼</bold></gold> <gray>右クリックで材料を投入</gray>"
+            MochiUsuStatus.IDLE -> "<gold><bold>餅つき臼</bold></gold> <gray>右クリックで材料を投入</gray>\n" +
+                "<white>米・雪中野菜・豆・餅・甘味・きのこ・肉魚など</white>\n<aqua>空手右クリック：使える材料の一覧</aqua>"
             MochiUsuStatus.POUNDING -> when (key.phase) {
                 MochiUsuPhase.POUND -> "<gold><bold>【ペッタン！】</bold></gold> <white>右クリックでつけ！</white>"
                 MochiUsuPhase.TURN -> "<aqua><bold>【こね返し！】</bold></aqua> <white>スニーク＋右クリック！</white>"
             }
-            MochiUsuStatus.READY -> "<gold><bold>つきたて餅 ×${key.amount}</bold></gold> <white>右クリックで回収</white>"
+            MochiUsuStatus.READY -> "<gold><bold>${key.product} ×${key.amount}</bold></gold> <white>右クリックで回収</white>"
         }
         val text = Component.text()
             .append(UiGlyphs.glyph(UiGlyphs.ICON_MOCHI))

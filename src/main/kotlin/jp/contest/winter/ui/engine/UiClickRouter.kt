@@ -1,7 +1,11 @@
 package jp.contest.winter.ui.engine
 
 import jp.contest.winter.api.GamePhase
+import jp.contest.winter.ui.dialog.CraftCardView
+import jp.contest.winter.ui.dialog.CraftScreenLogic
+import jp.contest.winter.ui.dialog.CraftViewState
 import jp.contest.winter.ui.dialog.DialogLayout
+import jp.contest.winter.ui.dialog.RecipeCraftDialog
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.SkillId
 import jp.contest.winter.combat.AllySummonBalance
@@ -35,6 +39,8 @@ internal class UiClickRouter(
     private val views = WeakHashMap<Player, View>()
     private val heights = WeakHashMap<Player, Int>()
     private val shaders = WeakHashMap<Player, Boolean>()
+    // 他のタブやレシピ帳から戻ったときも、見ていた分類・ページ・品目を保つ。
+    private val crafts = WeakHashMap<Player, CraftViewState>()
 
     companion object {
         fun allowed(permission: Boolean, active: Boolean, participant: Boolean, frozen: Boolean) =
@@ -70,21 +76,23 @@ internal class UiClickRouter(
         views.remove(player)
         shaders.remove(player)
         heights.remove(player)
+        crafts.remove(player)
     }
 
     fun show(player: Player, id: String, title: String, fields: List<Overlay>,
              tips: Map<String, String> = emptyMap(), selectedAction: String? = null,
              textHover: Set<String> = emptySet(), actionBlocked: Boolean = false,
              extraButtons: List<io.papermc.paper.registry.data.dialog.ActionButton> = emptyList(),
+             template: UiScreen = screens.getValue(id),
              handle: (Player, String) -> Unit) {
         if (!player.isOnline) return
         val commandId = id + "_" + UUID.randomUUID()
-        val selectedScreen = screens.getValue(id).withSelection(selectedAction)
+        val selectedScreen = template.withSelection(selectedAction)
         val screen = selectedScreen.withSelection("execute_blocked".takeIf { actionBlocked }).copy(id = commandId)
         views[player] = View(id, session().sessionId, "", System.nanoTime() + 5.minutes.inWholeNanoseconds,
             commandId, handle)
         player.showDialog(CanvasDialogBuilder.build(screen, fields, tips, shaders[player] != false, title,
-            heights[player] ?: 480, keepOpen = id in RecipeBook.pages || id in setOf("lobby", "frozen_sos", "gallery"),
+            heights[player] ?: 480, keepOpen = id in RecipeBook.pages || id in setOf("craft", "lobby", "frozen_sos", "gallery"),
             textHover = textHover, extraButtons = extraButtons))
     }
 
@@ -100,10 +108,9 @@ internal class UiClickRouter(
 
     fun open(p: Player, id: String, selected: String = "", feedback: String = "", notifyChat: Boolean = true) {
         if (!p.isOnline || !p.hasPermission("winter.ui")) return
-        if (id == "craft") return details(p, "craft")
+        if (id == "craft") return openCraft(p, selected, feedback)
         val template = screens.getValue(id)
         val choice = template.buttons.firstOrNull { it.hover == selected }
-            ?: template.buttons.firstOrNull { it.hover == "mochi_launcher" }
             ?: template.buttons.firstOrNull { it.hover != null }
         val screen = template.withSelection(choice?.id)
         val counts = skill().buildInventoryItemCounts(p)
@@ -176,26 +183,68 @@ internal class UiClickRouter(
                 }
                 tips["details"] = "必要素材・キット作成"
             }
-            "craft" -> {
-                tips["recipes"] = "レシピ帳・技術クラフト一覧（携帯カイロ・応急修復材・雪上軽トラなど）"
-                val recipes = skill().getRecipes().associateBy { it.id }
-                for (b in screen.buttons.filter { it.hover != null }) {
-                    val r = recipes[b.hover] ?: continue
-                    tips[b.id] = b.label + "\n" + r.description + "\n" +
-                        r.ingredients.entries.joinToString("  ") { (item, n) -> "${item.displayName} ×$n" }
-                    if (b != choice) continue
-                    fields += screen.field("level", "Lv${skill().getSkillLevel(p.uniqueId, r.requiredSkill)}/${r.requiredLevel}")
-                    val inventory = if (r.requiredSkill == SkillId.COOKING)
-                        skill().buildInventoryItemCounts(p, SkillId.COOKING) else counts
-                    fields += screen.materialFields(r.ingredients, inventory)
-                    if (r.requiredSkill == SkillId.COOKING) tips["execute"] = "大鍋の調理レシピを開く"
-                }
-            }
         }
         views[p] = View(id, session().sessionId, choice?.hover ?: selected, System.nanoTime() + 5.minutes.inWholeNanoseconds)
         if (notifyChat && feedback.isNotBlank()) p.sendMessage(Component.text(feedback))
         p.showDialog(CanvasDialogBuilder.build(screen, fields, tips, shaders[p] != false,
             feedback.ifBlank { "冬囲い工房" }, heights[p] ?: 480, keepOpen = true))
+    }
+
+    /** 工房のクラフト画面。[selected] にレシピ ID を渡すと、そのレシピがあるページを開く。 */
+    private fun openCraft(p: Player, selected: String = "", feedback: String = "") {
+        val current = crafts[p] ?: CraftViewState()
+        val all = skill().getExtendedRecipes()
+        showCraft(p, CraftScreenLogic.locate(all, current, selected), feedback)
+    }
+
+    private fun showCraft(p: Player, requested: CraftViewState, feedback: String = "") {
+        if (!p.isOnline || !p.hasPermission("winter.ui")) return
+        val service = skill()
+        val tech = service.getSkillProgress(p.uniqueId, SkillId.TECH)
+        val cooking = service.getSkillProgress(p.uniqueId, SkillId.COOKING)
+        val counts = service.buildInventoryItemCounts(p)
+        val page = CraftScreenLogic.buildPage(
+            service.getExtendedRecipes(), requested.filter, requested.page, tech.level, cooking.level,
+            counts, service.buildInventoryItemCounts(p, SkillId.COOKING),
+            dishLevel = nabe.resolveTeamMaxCookingLevel()
+        )
+        val view = RecipeCraftDialog.render(page, requested.selected, service.bundledRecipes, counts,
+            mapOf(SkillId.TECH to tech, SkillId.COOKING to cooking))
+        val state = view.state
+        crafts[p] = state
+        show(p, "craft", feedback.ifBlank { "冬囲い工房" }, view.fields, view.tips, textHover = view.textHover,
+            extraButtons = listOf(RecipeCraftDialog.mortarButton(service)), template = view.screen) { actor, action ->
+            val next = RecipeCraftDialog.navigate(state, page, action)
+            when {
+                next != null -> showCraft(actor, next)
+                action == "close" -> actor.closeDialog()
+                action == "recipes" -> openRecipes(actor, view.card?.extended?.entry?.id.orEmpty())
+                action == "execute" -> view.card?.let { craft(actor, state, it) } ?: showCraft(actor, state)
+                action in screens -> open(actor, action)
+                else -> showCraft(actor, state)
+            }
+        }
+    }
+
+    private fun craft(actor: Player, state: CraftViewState, card: CraftCardView) {
+        val service = skill()
+        val recipe = card.extended.entry
+        if (card.dish && RecipeBook.pageFor(recipe.id) != null) return openRecipes(actor, recipe.id)
+        val message = when {
+            card.dish -> "この料理は大鍋に材料を入れて作ってください"
+            card.extended !in service.getExtendedRecipes() -> RecipeBook.unavailable.message
+            !canCraftCookingAmmo(actor) -> RecipeBook.participantRequired.message
+            else -> {
+                // 素材の消費・完成品の付与・経験値・成功音は SkillServiceImpl がまとめて行う。
+                val outcome = if (recipe.requiredSkill == SkillId.COOKING) service.craftCookingRecipe(actor, recipe.id)
+                    else service.craftTechRecipe(actor, recipe.id)
+                if (!outcome.success) actor.playSound(actor.location, Sound.ENTITY_VILLAGER_NO, 0.8f, 1.0f)
+                outcome.message
+            }
+        }
+        actor.sendMessage(Component.text(message))
+        // 分類・ページ・選択中の品目を保ったまま、所持数だけを更新して描き直す。
+        showCraft(actor, state, message)
     }
 
     fun openRecipes(p: Player, selected: String = "", pot: UUID? = null, feedback: String = "") {
@@ -229,9 +278,10 @@ internal class UiClickRouter(
         }
         val level = if (direct) personalLevel else teamLevel
         val marks = tiles.mapNotNull { RecipeBook.tileMark(screen, requireNotNull(it.hover), tileIssues.getValue(it.id)) }
-        val fields = RecipeBook.fields(screen, choice.label, recipe, counts, level, direct, actionIssue) + marks
+        val fields = RecipeBook.fields(screen, choice.label, recipe, counts, level, direct, actionIssue,
+            recipe?.let(service::recipeTitle) ?: choice.label) + marks
         val tips = tiles.associate { b ->
-            b.id to (recipes[b.hover]?.let { RecipeBook.tooltip(it, counts, tileIssues.getValue(b.id), b == choice) }
+            b.id to (recipes[b.hover]?.let { RecipeBook.tooltip(it, counts, tileIssues.getValue(b.id), b == choice, service.recipeTitle(it)) }
                 ?: RecipeBook.unavailable.message)
         }.toMutableMap()
         tips["execute"] = RecipeBook.actionTooltip(direct, actionIssue)
@@ -245,8 +295,8 @@ internal class UiClickRouter(
             when (action) {
                 "close" -> actor.closeDialog()
                 "craft" -> open(actor, "craft", key)
-                "details" -> details(actor, "craft")
-                "recipes", "recipes2" -> {
+                "details" -> open(actor, "craft", key)
+                in RecipeBook.pages -> {
                     val first = screens.getValue(action).buttons.first { it.hover != null }
                     openRecipes(actor, if (action == id) key else requireNotNull(first.hover), pot)
                 }
@@ -293,10 +343,6 @@ internal class UiClickRouter(
         }
         when {
             action == "close" -> return p.closeDialog()
-            action == "craft" -> return details(p, "craft")
-            action == "recipes" -> return openRecipes(p, view.selected)
-            action == "execute" && view.screen == "craft" && RecipeBook.pageFor(view.selected) != null ->
-                return openRecipes(p, view.selected)
             action in screens -> return open(p, action, view.selected)
             button.hover != null -> return open(p, id, button.hover)
             action == "refresh" -> return open(p, id, view.selected)
@@ -311,15 +357,6 @@ internal class UiClickRouter(
         var notifyChat = true
         val message = when (action) {
             "details" -> return details(p, id)
-            "execute" -> {
-                val recipe = service.getRecipes().singleOrNull { it.id == view.selected }
-                when {
-                    recipe?.requiredSkill == SkillId.COOKING -> return details(p, "craft")
-                    recipe == null -> "レシピが見つかりません"
-                    !enough(counts, recipe.ingredients) -> "必要素材が不足しています"
-                    else -> service.craftTechRecipe(p, recipe.id).message
-                }
-            }
             "deposit" -> {
                 val delivered = base().depositRepairSupplies(p, counts)
                 val charcoal = plainHearthDelivery(p, binchotanOnly = true)

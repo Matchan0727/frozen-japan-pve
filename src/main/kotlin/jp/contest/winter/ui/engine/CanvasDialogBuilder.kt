@@ -1,5 +1,6 @@
 package jp.contest.winter.ui.engine
 
+import jp.contest.winter.ui.hud.HeatGauge
 import jp.contest.winter.ui.hud.HudLayout
 import jp.contest.winter.ui.dialog.DialogLayout
 import io.papermc.paper.registry.data.dialog.action.DialogAction
@@ -21,7 +22,7 @@ import org.bukkit.NamespacedKey
 import org.bukkit.inventory.ItemStack
 
 internal data class Overlay(val row: Int, val x: Int, val text: String = "", val part: String? = null,
-                            val color: Int = 0x4A3423)
+                            val color: Int = 0x4A3423, val tile: Int? = null)
 
 internal fun UiScreen.field(key: String, text: String, color: Int = 0x4A3423): Overlay {
     val slot = slots.getValue(key)
@@ -82,6 +83,9 @@ internal object CanvasDialogBuilder {
         }.asHoverEvent()
     }
 
+    private val iconWidths = craftIcons.values.flatMap { listOf(it.large to 38, it.small to 22) }.toMap()
+    fun tileWidth(code: Int): Int = iconWidths[code] ?: 36
+
     fun canvas(screen: UiScreen, overlays: List<Overlay>, tips: Map<String, String>, shader: Boolean, topRows: Int = 0,
                textHover: Set<String> = emptySet()): Component {
         val tiles = screen.buttons.filter { it.panel != null }
@@ -105,10 +109,17 @@ internal object CanvasDialogBuilder {
             var cursor = 0
             for (field in overlays.filter { it.row == i }) {
                 canvas.append(shift(field.x - cursor))
+                if (field.tile != null) {
+                    // 複数行の高さを持つ絵。後の行の背景に隠れないよう、覆う範囲の最終行に置く。
+                    canvas.append(glyph(field.tile, "tiles")).append(shift(-1))
+                    cursor = field.x + tileWidth(field.tile)
+                    continue
+                }
                 if (field.part != null) {
                     cursor = field.x
                     for ((code, width) in hudParts.getValue(field.part)) {
-                        canvas.append(glyph(code, "gauge")).append(shift(-1))
+                        canvas.append(glyph(code, "gauge").colorIfAbsent(HeatGauge.partColor(field.part)?.let(TextColor::color)))
+                            .append(shift(-1))
                         cursor += width
                     }
                     continue

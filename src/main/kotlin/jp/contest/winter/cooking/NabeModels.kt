@@ -2,6 +2,7 @@ package jp.contest.winter.cooking
 
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.skill.ExtendedRecipeEntry
+import jp.contest.winter.skill.NabeIngredients
 import kotlin.math.roundToInt
 
 /**
@@ -15,12 +16,34 @@ enum class NabeTickEvent {
     COMPLETED
 }
 
-internal data class NabeDish(val recipe: ExtendedRecipeEntry?, val qualityTier: Int) {
-    val expReward get() = recipe?.expReward ?: YAMINABE_XP
+/** レシピにない組み合わせでできる鍋。具の種類が多いほど、よい鍋になる。 */
+internal data class NabeFallback(val hearty: Boolean, val servings: Int) {
+    val title: String get() = if (hearty) GOTTANI_NAME else YAMINABE_NAME
+    val expReward: Int get() = if (hearty) GOTTANI_XP else YAMINABE_XP
 
-    private companion object {
-        const val YAMINABE_XP = 6
+    companion object {
+        const val GOTTANI_NAME = "ごった煮鍋"
+        const val YAMINABE_NAME = "温かい闇鍋"
+        private const val GOTTANI_XP = 12
+        private const val YAMINABE_XP = 6
+        private const val HEARTY_KINDS = 3
+
+        fun of(ingredients: List<ItemId>): NabeFallback {
+            val edible = ingredients.filter(NabeIngredients::isEdible)
+            if (edible.distinct().size >= HEARTY_KINDS) return NabeFallback(true, 5)
+            // 具が1つ以下なら1人前。2つ以上入れると、人数分に近い量になる。
+            return NabeFallback(false, if (edible.size < 2) 1 else edible.size + 1)
+        }
     }
+}
+
+internal data class NabeDish(
+    val recipe: ExtendedRecipeEntry?,
+    val qualityTier: Int,
+    val fallback: NabeFallback = NabeFallback(false, 1)
+) {
+    val expReward get() = recipe?.expReward ?: fallback.expReward
+    val title get() = recipe?.title ?: fallback.title
 }
 
 /**
@@ -64,6 +87,7 @@ class NabeState(val stationId: String) {
 
     val completedRecipeId get() = completedDish?.recipe?.entry?.id
     val completedItemId get() = completedDish?.recipe?.entry?.resultItem
+    val completedTitle get() = completedDish?.title
 
     fun addIngredient(itemId: ItemId): Boolean = addIngredients(listOf(itemId))
 
@@ -140,7 +164,7 @@ class NabeState(val stationId: String) {
         stirWindowActive = false
         stirWindowRemainingTicks = 0L
         progress = 1.0
-        completedDish = NabeDish(recipeResolver(ingredients.toList()), qualityTier)
+        completedDish = NabeDish(recipeResolver(ingredients.toList()), qualityTier, NabeFallback.of(ingredients))
     }
 
     internal fun takeDish(): NabeDish? {
@@ -165,6 +189,6 @@ class NabeState(val stationId: String) {
         val pct = (progress * 100.0).roundToInt().coerceIn(0, 100)
         val barStep = (progress * 10.0).roundToInt().coerceIn(0, 10)
         val slots = ingredients.joinToString(",") { it.key }
-        return "$slots|$pct|$barStep|$stirWindowActive|$completed|${completedItemId?.key ?: "yaminabe"}|$qualityTier|$prediction"
+        return "$slots|$pct|$barStep|$stirWindowActive|$completed|${completedTitle ?: "-"}|$qualityTier|$prediction"
     }
 }

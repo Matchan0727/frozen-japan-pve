@@ -7,6 +7,7 @@ import org.bukkit.NamespacedKey
 import org.bukkit.inventory.ItemStack
 import org.bukkit.World
 import org.bukkit.entity.Item
+import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
@@ -35,7 +36,8 @@ internal class SessionDrops(
         // セッション外の既存ドロップへ混ざると、終了時に片方だけを回収できない。
         if (sessionOf(event.entity) != sessionOf(event.target) ||
             isOverflow(event.entity) != isOverflow(event.target) ||
-            isEnemyDrop(event.entity) != isEnemyDrop(event.target)
+            isEnemyDrop(event.entity) != isEnemyDrop(event.target) ||
+            isBossReward(event.entity) != isBossReward(event.target)
         ) event.isCancelled = true
     }
 
@@ -109,6 +111,35 @@ internal class SessionDrops(
             world.dropItemNaturally(location, stack) { item ->
                 mark(item, sessionId)
                 item.persistentDataContainer.set(enemyKey, PersistentDataType.BYTE, 1.toByte())
+            }
+        }
+
+        // 雪鬼の報酬。撃破直後に立春へ移るため、拾い残した分は消さずに参加者へ配る。
+        private val bossKey = NamespacedKey(PdcKeys.NAMESPACE, "winter_boss_reward")
+        private fun isBossReward(item: Item) = item.persistentDataContainer.has(bossKey, PersistentDataType.BYTE)
+
+        fun dropBossReward(world: World, location: Location, stack: ItemStack, sessionId: String) {
+            world.dropItemNaturally(location, stack) { item ->
+                mark(item, sessionId)
+                item.persistentDataContainer.set(bossKey, PersistentDataType.BYTE, 1.toByte())
+            }
+        }
+
+        fun takeBossRewards(world: World, sessionId: String): List<ItemStack> =
+            world.getEntitiesByClass(Item::class.java)
+                .filter { isBossReward(it) && sessionOf(it) == sessionId }
+                .map { item -> item.itemStack.clone().also { item.remove() } }
+
+        /** [stacks] を順番に配り、入り切らない分は手持ちに空きがある次の人へ回す。 */
+        fun share(stacks: List<ItemStack>, players: List<Player>) {
+            if (players.isEmpty()) return
+            stacks.forEachIndexed { index, stack ->
+                var rest = listOf(stack)
+                for (offset in players.indices) {
+                    val player = players[(index + offset) % players.size]
+                    rest = rest.flatMap { player.inventory.addItem(it).values }
+                    if (rest.isEmpty()) break
+                }
             }
         }
 

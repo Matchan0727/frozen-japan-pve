@@ -184,7 +184,7 @@ class NabeStationView(
 
     private fun buildPlateComponent(state: NabeState, prediction: String): Component {
         if (spring) {
-            val name = state.completedItemId?.displayName ?: "大鍋"
+            val name = state.completedTitle ?: "大鍋"
             return Component.text(name, NamedTextColor.GOLD)
         }
         val headerLine = if (state.stirWindowActive) {
@@ -197,7 +197,7 @@ class NabeStationView(
 
         val statusLine = when {
             state.completed -> {
-                val dishName = state.completedItemId?.displayName ?: "温かい闇鍋"
+                val dishName = state.completedTitle ?: NabeFallback.YAMINABE_NAME
                 val tier = if (state.qualityTier > 1) " <gold>★${state.qualityTier}</gold>" else ""
                 mm.deserialize("<gold>$dishName</gold>$tier")
             }

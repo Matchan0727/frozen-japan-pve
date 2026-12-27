@@ -5,6 +5,7 @@ import jp.contest.winter.ui.engine.hudParts
 import net.kyori.adventure.key.Key
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.ShadowColor
+import net.kyori.adventure.text.format.TextColor
 
 /** HTML の論理ピクセルで背景とゲーム値を合成する。 */
 internal class HudStrip(
@@ -23,10 +24,11 @@ internal class HudStrip(
         cursor = x
     }
 
-    fun part(x: Int, name: String) = apply {
+    /** [tint] は無彩色の画像を染める色。省略時は画像の色をそのまま使う。 */
+    fun part(x: Int, name: String, tint: Int? = null) = apply {
         move(x)
         for ((code, size) in hudParts.getValue(name)) {
-            line.append(Component.text(code.toChar().toString()).font(partFont))
+            line.append(Component.text(code.toChar().toString(), tint?.let(TextColor::color)).font(partFont))
             cursor += size + 1
             move(cursor - 1)
         }

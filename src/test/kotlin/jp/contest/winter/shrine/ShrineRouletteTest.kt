@@ -168,7 +168,7 @@ class ShrineRouletteTest {
         assertEquals(5, config.fortunes.size)
         assertEquals(64L, config.spinTicks)
         assertEquals(60L, config.cooldownTicks)
-        assertEquals(listOf(5, 5, 5, 4, 2), config.fortunes.map { it.prizes.size })
+        assertEquals(listOf(7, 6, 6, 5, 2), config.fortunes.map { it.prizes.size })
         assertNotNull(ShrineDraw.draw(config, 0.0, null, Random(21)))
     }
 

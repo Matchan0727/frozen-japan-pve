@@ -1,6 +1,13 @@
 # 最大HP = max-hp × (1 + 追加参加者数 × player-count-hp-step)
 # 参加者数はオンラインかつ非観戦の試合参加者を数え、最低1人として計算します。
 # scale はモデル表示倍率。fallback-scale は省略時、標準のバニラ倍率に scale の変更比を適用します。
+#
+# drops は敵1体のドロップ表です。個数は 2 または 2-4 のように書きます。
+#   always : 必ず落とす
+#   slots  : pools から重複なしで選ぶ枠数。選ばれた枠は items から1種類を落とす（weight が大きいほど選ばれやすい）
+#   extras : 枠とは別に確率で付くおまけ
+# 門前交渉のおまけ対象になった野盗は、枠数・個数が最大になり extras も必ず落とします。
+# drops を省いた敵には、プラグイン同梱の表を使います。
 spawning-scaling:
   waves:
     shiwasu: {grace-seconds: 45, intermission-seconds: 30, min: 2, max: 4, per-extra-player: 1.0}
@@ -20,6 +27,17 @@ winter_bandit:
   run-speed: 0.43
   knockback-resistance: 0.0
   scale: 1.0
+  # 合計 3〜4 枠
+  drops:
+    always: {SCRAP: 2-4}
+    slots: 2-3
+    pools:
+      fuel: {weight: 2, items: {FIREWOOD: 2-4, BINCHOTAN: 1-3}}
+      food: {weight: 3, items: {SNOW_VEGETABLE: 2-4, RIVER_FISH: 2-4, RICE: 2-4, WILD_MUSHROOM: 2-4, BEAR_MEAT: 2-3}}
+      mochi: {weight: 3, items: {FRESH_MOCHI: 2-4, ROASTED_MOCHI: 2-4}}
+      beans: {weight: 3, items: {ROASTED_BEANS: 8-16}}
+    extras:
+      OLD_COIN: {chance: 0.45, amount: 1}
 winter_bandit_firewood:
   max-hp: 30
   player-count-hp-step: 0.25
@@ -29,6 +47,18 @@ winter_bandit_firewood:
   run-speed: 0.40
   knockback-resistance: 0.12
   scale: 1.0
+  # 合計 4 枠。薪と備長炭が多い
+  drops:
+    always: {FIREWOOD: 5-8}
+    slots: 3
+    pools:
+      charcoal: {weight: 4, items: {BINCHOTAN: 2-4}}
+      scrap: {weight: 3, items: {SCRAP: 2-4}}
+      food: {weight: 2, items: {SNOW_VEGETABLE: 2-4, RIVER_FISH: 2-4, RICE: 2-4, WILD_MUSHROOM: 2-4, BEAR_MEAT: 2-3}}
+      mochi: {weight: 2, items: {ROASTED_MOCHI: 2-4}}
+      beans: {weight: 2, items: {ROASTED_BEANS: 8-16}}
+    extras:
+      OLD_COIN: {chance: 0.45, amount: 1}
 winter_bandit_food:
   max-hp: 20
   player-count-hp-step: 0.25
@@ -38,6 +68,17 @@ winter_bandit_food:
   run-speed: 0.45
   knockback-resistance: 0.0
   scale: 1.0
+  # 合計 4 枠。食材・餅・福豆が多い
+  drops:
+    always: {SNOW_VEGETABLE: 3-6}
+    slots: 3
+    pools:
+      food: {weight: 4, items: {RIVER_FISH: 3-5, RICE: 3-5, WILD_MUSHROOM: 3-5, BEAR_MEAT: 2-4, ROASTED_SWEET_POTATO: 2-3}}
+      mochi: {weight: 4, items: {FRESH_MOCHI: 4-6, ROASTED_MOCHI: 4-6}}
+      beans: {weight: 4, items: {ROASTED_BEANS: 12-20}}
+      resource: {weight: 2, items: {SCRAP: 2-4, FIREWOOD: 2-4}}
+    extras:
+      OLD_COIN: {chance: 0.45, amount: 1}
 oni_minion:
   max-hp: 16
   player-count-hp-step: 0.25
@@ -47,6 +88,14 @@ oni_minion:
   run-speed: 0.46
   knockback-resistance: 0.0
   scale: 0.85
+  # 合計 4 枠。福豆と餅は必ず落とす
+  drops:
+    always: {ROASTED_BEANS: 12-24, FRESH_MOCHI: 3-5}
+    slots: 2
+    pools:
+      resource: {weight: 3, items: {SCRAP: 2-4, BINCHOTAN: 1-3, FIREWOOD: 2-3}}
+      food: {weight: 3, items: {SNOW_VEGETABLE: 2-3, RIVER_FISH: 2-3, RICE: 2-3, WILD_MUSHROOM: 2-3}}
+      roasted: {weight: 1, items: {ROASTED_MOCHI: 2-4}}
 snow_oni:
   max-hp: 300
   player-count-hp-step: 0.45
@@ -56,6 +105,23 @@ snow_oni:
   run-speed: 0.38
   knockback-resistance: 0.80
   scale: 1.5
+  # 雪鬼の報酬。拾い残した分は立春へ移るときに参加者へ配られる
+  drops:
+    always:
+      FRESH_MOCHI: 16-24
+      ROASTED_MOCHI: 16-24
+      ROASTED_BEANS: 32-64
+      SNOW_VEGETABLE: 8-12
+      BEAR_MEAT: 6-10
+      RIVER_FISH: 6-10
+      WILD_MUSHROOM: 6-10
+      RICE: 6-10
+      YOSENABE: 3-4
+      YUNOHANA: 3-5
+      BINCHOTAN: 8-12
+      SCRAP: 12-16
+      OLD_COIN: 3-5
+      FUKUBUKURO: 1-2
 winter_bear:
   max-hp: 70
   player-count-hp-step: 0.25

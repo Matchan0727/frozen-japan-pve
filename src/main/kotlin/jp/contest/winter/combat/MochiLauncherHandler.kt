@@ -175,11 +175,18 @@ class MochiLauncherHandler(
         }
         val up = right.clone().crossProduct(forward).normalize()
         val handSign = if (player.mainHand == MainHand.LEFT) -1.0 else 1.0
-        val velocity = forward.clone().multiply(CombatBalance.MOCHI_PROJECTILE_SPEED)
         val launchLoc = eye.clone()
             .add(forward.clone().multiply(0.95))
             .add(right.clone().multiply(0.28 * handSign))
             .add(up.clone().multiply(-0.16))
+        // 銃口は目より右下にあるので、照準の先にある物へ向けて撃つ（平行に撃つと細い敵の横を抜ける）。
+        val aimed = player.world.rayTrace(
+            eye, forward, CombatBalance.MOCHI_AIM_RANGE, FluidCollisionMode.NEVER, true, 0.0
+        ) { it is LivingEntity && it != player }
+        val velocity = CombatLogic.aimedVelocity(
+            launchLoc.toVector(), eye.toVector(), forward,
+            aimed?.hitPosition?.distance(eye.toVector()), CombatBalance.MOCHI_PROJECTILE_SPEED
+        )
         // クライアントにバニラ雪玉／アイテム餅を出さずモデル表示のみにするため、スポーン前から非表示に設定する
         val snowball = player.world.spawn(launchLoc, Snowball::class.java) { proj ->
             proj.shooter = player

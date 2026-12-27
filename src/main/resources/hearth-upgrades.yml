@@ -1,4 +1,4 @@
-balance-version: 2
+balance-version: 3
 # 『DEMON BUSTERS』大囲炉裏 強化・恩恵・スケーリング設定
 # 変更後は /winter hearth reload で実行中に即時反映できます。
 
@@ -10,6 +10,15 @@ scaling:
     standard: 1.0
     long: 1.3
     custom: 1.0
+
+# 備長炭・湯の花の納品で回復できる量の上限。直近 window-seconds 秒の回復量を合計して判定する。
+# レベルアップ時の回復、Lv.4 の自然回復、おみくじの回復はこの枠に含めない。
+heal-limit:
+  window-seconds: 30
+  # 最大HPに対する割合（Lv.1 の 800 HP なら 200 HP / 30秒、Lv.4 の 1850 HP なら 約462 HP / 30秒）
+  max-hp-ratio: 0.25
+  # 0 より大きい値を入れると、割合の上限に加えて実数でも抑える
+  max-amount: 0
 
 interaction:
   # 右クリック時の大囲炉裏UI起動・素材納品から追加除外したいアイテムID / Material名（*_SUFFIX可）
@@ -85,9 +94,9 @@ levels:
     upgrade-blessing-duration-sec: 0
     upgrade-blessing-resist-bonus: 0.0
     cost:
-      firewood: 9
-      scrap: 6
-      drop_resource: 3
+      firewood: 6
+      scrap: 4
+      drop_resource: 2
       warm_food: 2
 
   "4":
@@ -107,7 +116,7 @@ levels:
     upgrade-blessing-duration-sec: 60
     upgrade-blessing-resist-bonus: 5.0
     cost:
-      firewood: 12
-      scrap: 9
-      drop_resource: 5
-      roasted_mochi_or_food: 3
+      firewood: 8
+      scrap: 6
+      drop_resource: 4
+      roasted_mochi_or_food: 2

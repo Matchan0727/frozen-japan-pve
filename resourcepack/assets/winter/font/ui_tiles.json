@@ -1,0 +1,1210 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_hand_warmer.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uedc5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_repair_kit.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uedca"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_winter_coat_t1.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uedcf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_mochi_launcher.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uedd4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_roasted_beans.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uedd9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_bean_machine_gun.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uedde"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_winter_coat_t2.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uede3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_kotatsu_trap.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uede8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_karakuri_snowman_kit.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\ueded"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_rescue_dog_whistle.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uedf2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_snow_vehicle.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uedf7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_tonjiru.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uedfc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_roasted_sweet_potato.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee01"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_amazake.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee06"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_nanakusa_gayu.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee0b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_grilled_fish.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee10"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_kinoko_jiru.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee15"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_yama_onigiri.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee1a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_kuma_kushi.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee1f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_oden.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee24"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_ozoni.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee29"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_ishikari_nabe.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee2e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_kuma_nabe.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee33"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_supreme_nabe.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee38"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_yosenabe.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee3d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_fresh_mochi.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee42"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_roasted_mochi.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee47"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_zunda_mochi.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee4c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_chikara_ozoni.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee51"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_zunda_shiruko.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee56"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_mame_onigiri.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee5b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_setsubun_mame_nabe.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee60"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_kinchaku_oden.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee65"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_tile_yukimi_chanko.png",
+      "height": 36,
+      "ascent": 34,
+      "chars": [
+        "\uee6a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_amazake.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee6f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_amazake.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee70"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_bean_machine_gun.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee71"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_bean_machine_gun.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee72"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_bear_meat.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee73"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_bear_meat.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee74"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_binchotan.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee75"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_binchotan.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee76"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_firewood.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee77"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_firewood.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee78"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_fresh_mochi.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee79"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_fresh_mochi.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee7a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_fukubukuro.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee7b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_fukubukuro.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee7c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_grilled_fish.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee7d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_grilled_fish.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee7e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_hand_warmer.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee7f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_hand_warmer.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee80"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_ishikari_nabe.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee81"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_ishikari_nabe.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee82"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_karakuri_snowman_kit.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee83"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_karakuri_snowman_kit.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee84"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_kinoko_jiru.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee85"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_kinoko_jiru.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee86"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_kotatsu_trap.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee87"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_kotatsu_trap.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee88"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_kuma_kushi.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee89"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_kuma_kushi.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee8a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_kuma_nabe.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee8b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_kuma_nabe.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee8c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_lobby_menu.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee8d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_lobby_menu.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee8e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_mochi_launcher.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee8f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_mochi_launcher.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee90"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_nanakusa_gayu.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee91"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_nanakusa_gayu.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee92"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_oden.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee93"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_oden.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee94"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_old_coin.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee95"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_old_coin.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee96"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_omamori.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee97"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_omamori.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee98"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_ozoni.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee99"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_ozoni.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee9a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_repair_kit.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee9b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_repair_kit.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee9c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_rescue_dog_whistle.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee9d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_rescue_dog_whistle.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\uee9e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_rice.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\uee9f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_rice.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueea0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_river_fish.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueea1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_river_fish.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueea2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_roasted_beans.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueea3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_roasted_beans.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueea4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_roasted_mochi.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueea5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_roasted_mochi.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueea6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_roasted_sweet_potato.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueea7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_roasted_sweet_potato.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueea8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_scrap.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueea9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_scrap.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueeaa"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_setup_wand.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueeab"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_setup_wand.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueeac"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_snow_vegetable.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueead"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_snow_vegetable.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueeae"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_snow_vehicle.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueeaf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_snow_vehicle.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueeb0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_starter_winter_blade.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueeb1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_starter_winter_blade.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueeb2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_supreme_nabe.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueeb3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_supreme_nabe.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueeb4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_tonjiru.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueeb5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_tonjiru.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueeb6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_wild_mushroom.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueeb7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_wild_mushroom.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueeb8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_winter_coat_t1.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueeb9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_winter_coat_t1.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueeba"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_winter_coat_t1_feet.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueebb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_winter_coat_t1_feet.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueebc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_winter_coat_t1_head.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueebd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_winter_coat_t1_head.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueebe"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_winter_coat_t1_legs.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueebf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_winter_coat_t1_legs.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueec0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_winter_coat_t2.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueec1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_winter_coat_t2.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueec2"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_winter_coat_t2_feet.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueec3"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_winter_coat_t2_feet.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueec4"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_winter_coat_t2_head.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueec5"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_winter_coat_t2_head.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueec6"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_winter_coat_t2_legs.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueec7"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_winter_coat_t2_legs.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueec8"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_yama_onigiri.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueec9"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_yama_onigiri.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueeca"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_yaminabe.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueecb"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_yaminabe.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueecc"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_yosenabe.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueecd"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_yosenabe.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueece"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_yunohana.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueecf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_yunohana.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueed0"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_icon_zunda_mochi.png",
+      "height": 41,
+      "ascent": 41,
+      "chars": [
+        "\ueed1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/craft_mini_zunda_mochi.png",
+      "height": 22,
+      "ascent": 21,
+      "chars": [
+        "\ueed2"
+      ]
+    }
+  ]
+}

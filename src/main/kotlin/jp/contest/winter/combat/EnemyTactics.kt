@@ -133,7 +133,8 @@ internal class EnemyActionClock(private val boss: Boolean) {
         endsAtTick = now + move.duration
     }
 
-    fun resistsFlinch(now: Long): Boolean = now < flinchImmunityUntilTick ||
+    // 口開き中は怯まない。吹き飛ばしだけが口開きを中断できる。
+    fun resistsFlinch(now: Long): Boolean = now < flinchImmunityUntilTick || state == EnemyActionState.MOUTH_OPEN ||
         state == EnemyActionState.ATTACKING && (boss || strike?.let { now - started >= it.hitTick } == true)
 
     fun impact(now: Long, blownAway: Boolean, flinchTicks: Long = if (boss) 26L else 18L): Boolean {

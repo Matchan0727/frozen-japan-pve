@@ -53,6 +53,44 @@ class HearthUpgradeAndInteractionTest {
     }
 
     @Test
+    fun `Lv3とLv4は緩和した素材数で昇格し、旧設定の標準値だけが移行される`() {
+        val stream = requireNotNull(javaClass.classLoader.getResourceAsStream("hearth-upgrades.yml"))
+        val yaml = InputStreamReader(stream, StandardCharsets.UTF_8).use { YamlConfiguration.loadConfiguration(it) }
+        val config = HearthUpgradeConfig.parse(yaml)
+        val lv3 = mapOf(HearthCostCategory.FIREWOOD to 6, HearthCostCategory.SCRAP to 4,
+            HearthCostCategory.DROP_RESOURCE to 2, HearthCostCategory.WARM_FOOD to 2)
+        val lv4 = mapOf(HearthCostCategory.FIREWOOD to 8, HearthCostCategory.SCRAP to 6,
+            HearthCostCategory.DROP_RESOURCE to 4, HearthCostCategory.ROASTED_MOCHI_OR_FOOD to 2)
+        assertEquals(lv3, config.computeScaledCostsForNextLevel(2, TimePreset.STANDARD, 1))
+        assertEquals(lv4, config.computeScaledCostsForNextLevel(3, TimePreset.STANDARD, 1))
+        // 合計は旧値（20個・29個）から 25〜35% 減っている。
+        assertTrue(1 - lv3.values.sum() / 20.0 in 0.25..0.35)
+        assertTrue(1 - lv4.values.sum() / 29.0 in 0.25..0.35)
+        // 6人（×2.25）でも人数倍率どおりに切り上げる。
+        assertEquals(14, config.computeScaledCostsForNextLevel(2, TimePreset.STANDARD, 6)[HearthCostCategory.FIREWOOD])
+        assertEquals(18, config.computeScaledCostsForNextLevel(3, TimePreset.STANDARD, 6)[HearthCostCategory.FIREWOOD])
+        assertEquals(HearthHealLimit(30, 0.25, 0.0), config.healLimit)
+
+        val tracker = HearthUpgradeTracker(maxLevel = 4).apply { setLevel(2) }
+        for (costs in listOf(lv3, lv4)) {
+            val outcomes = costs.map { (category, amount) -> tracker.tryDeliver(category, amount, costs) }
+            assertTrue(outcomes.last() is DeliveryOutcome.LeveledUp)
+        }
+        assertEquals(4, tracker.currentLevel)
+
+        // 旧版の標準値のままなら新しい必要数へ、運営が変えた値ならそのまま使う。
+        fun old(firewood: Int) = YamlConfiguration().apply {
+            loadFromString(yaml.saveToString())
+            set("balance-version", 2)
+            set("levels.3.cost", null)
+            set("levels.3.cost.firewood", firewood); set("levels.3.cost.scrap", 6)
+            set("levels.3.cost.drop_resource", 3); set("levels.3.cost.warm_food", 2)
+        }
+        assertEquals(6, HearthUpgradeConfig.parse(old(9)).levelSpec(3).cost[HearthCostCategory.FIREWOOD])
+        assertEquals(20, HearthUpgradeConfig.parse(old(20)).levelSpec(3).cost[HearthCostCategory.FIREWOOD])
+    }
+
+    @Test
     fun `partial delivery consumes only shortage keeps surplus levels up automatically and resets cleanly`() {
         val tracker = HearthUpgradeTracker(maxLevel = 4)
         val reqLv2 = mapOf(

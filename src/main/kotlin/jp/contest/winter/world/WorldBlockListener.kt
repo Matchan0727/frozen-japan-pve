@@ -209,6 +209,12 @@ internal class WorldBlockListener(
             canCollectIngredients(event.player)) {
             reward(event.player, ItemId.WILD_MUSHROOM, 1)
         }
+        if (harvested && canCollectIngredients(event.player)) {
+            HarvestBonus.roll(rule.pickaxeRequired)?.let { (item, count) ->
+                reward(event.player, item, count)
+                event.player.sendActionBar(Component.text("おまけ：${item.displayName} ×$count を見つけた！"))
+            }
+        }
         return harvested
     }
 

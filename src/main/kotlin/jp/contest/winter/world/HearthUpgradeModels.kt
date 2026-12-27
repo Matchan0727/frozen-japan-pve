@@ -136,7 +136,8 @@ data class HearthUpgradeConfig(
     val scaling: HearthScalingSpec,
     val ignoreRightClickItems: Set<String>,
     val levels: Map<Int, HearthLevelSpec>,
-    val visual: HearthVisualConfig = HearthVisualConfig()
+    val visual: HearthVisualConfig = HearthVisualConfig(),
+    val healLimit: HearthHealLimit = HearthHealLimit()
 ) {
     val maxLevel: Int get() = levels.keys.maxOrNull() ?: 4
 
@@ -196,9 +197,9 @@ data class HearthUpgradeConfig(
                 thawSpeedMultiplier = 1.5,
                 allyWarmthDecayMultiplier = 0.8,
                 cost = linkedMapOf(
-                    HearthCostCategory.FIREWOOD to 9,
-                    HearthCostCategory.SCRAP to 6,
-                    HearthCostCategory.DROP_RESOURCE to 3,
+                    HearthCostCategory.FIREWOOD to 6,
+                    HearthCostCategory.SCRAP to 4,
+                    HearthCostCategory.DROP_RESOURCE to 2,
                     HearthCostCategory.WARM_FOOD to 2
                 )
             ),
@@ -220,12 +221,20 @@ data class HearthUpgradeConfig(
                 upgradeBlessingDurationSec = 60,
                 upgradeBlessingResistBonus = 5.0,
                 cost = linkedMapOf(
-                    HearthCostCategory.FIREWOOD to 12,
-                    HearthCostCategory.SCRAP to 9,
-                    HearthCostCategory.DROP_RESOURCE to 5,
-                    HearthCostCategory.ROASTED_MOCHI_OR_FOOD to 3
+                    HearthCostCategory.FIREWOOD to 8,
+                    HearthCostCategory.SCRAP to 6,
+                    HearthCostCategory.DROP_RESOURCE to 4,
+                    HearthCostCategory.ROASTED_MOCHI_OR_FOOD to 2
                 )
             )
+        )
+
+        /** balance-version 2 で配布していた Lv.3 / Lv.4 の必要数。未変更のサーバーだけ新しい値へ移す。 */
+        private val VERSION_2_COSTS = mapOf(
+            3 to mapOf(HearthCostCategory.FIREWOOD to 9, HearthCostCategory.SCRAP to 6,
+                HearthCostCategory.DROP_RESOURCE to 3, HearthCostCategory.WARM_FOOD to 2),
+            4 to mapOf(HearthCostCategory.FIREWOOD to 12, HearthCostCategory.SCRAP to 9,
+                HearthCostCategory.DROP_RESOURCE to 5, HearthCostCategory.ROASTED_MOCHI_OR_FOOD to 3)
         )
 
         fun default(): HearthUpgradeConfig = HearthUpgradeConfig(
@@ -336,6 +345,23 @@ data class HearthUpgradeConfig(
                 }
             }
 
+            if (section.getInt("balance-version", 0) < 3) {
+                levels.replaceAll { lv, spec ->
+                    if (spec.cost == VERSION_2_COSTS[lv]) spec.copy(cost = DEFAULT_LEVELS.getValue(lv).cost) else spec
+                }
+            }
+
+            val limitSec = section.getConfigurationSection("heal-limit")
+            val base = HearthHealLimit()
+            val healLimit = HearthHealLimit(
+                windowSeconds = (limitSec?.getInt("window-seconds", base.windowSeconds) ?: base.windowSeconds)
+                    .coerceIn(1, 600),
+                maxHpRatio = finiteOr(limitSec?.getDouble("max-hp-ratio", base.maxHpRatio) ?: base.maxHpRatio,
+                    base.maxHpRatio).coerceIn(0.01, 1.0),
+                maxAmount = finiteOr(limitSec?.getDouble("max-amount", base.maxAmount) ?: base.maxAmount,
+                    base.maxAmount).coerceAtLeast(0.0)
+            )
+
             return HearthUpgradeConfig(
                 scaling = HearthScalingSpec(
                     playerCountStep = step,
@@ -343,7 +369,8 @@ data class HearthUpgradeConfig(
                 ),
                 ignoreRightClickItems = ignoreList,
                 levels = levels,
-                visual = visualConfig
+                visual = visualConfig,
+                healLimit = healLimit
             )
         }
 
