@@ -2,32 +2,85 @@ package jp.contest.winter.ui.dialog
 
 import jp.contest.winter.combat.WaveRules
 import jp.contest.winter.skill.SkillXpConfig
-import jp.contest.winter.ui.hud.HudLayout
-import jp.contest.winter.ui.hud.UiGlyphs
+import jp.contest.winter.ui.engine.CanvasDialogBuilder
+import jp.contest.winter.ui.engine.SPACE_START
+import jp.contest.winter.ui.engine.TILE_WIDTH
+import jp.contest.winter.ui.engine.UiButton
+import jp.contest.winter.ui.engine.guideAdvances
+import jp.contest.winter.ui.engine.guideTextWidth
+import jp.contest.winter.ui.engine.screens
+import jp.contest.winter.ui.engine.withSelection
 import jp.contest.winter.world.HearthHealLimit
-import net.kyori.adventure.text.format.NamedTextColor
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.TextComponent
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class RuleBookDialogTest {
     private val settings = GuideSettings(HearthHealLimit(), 4, SkillXpConfig.DEFAULT, WaveRules.defaults)
 
-    @Test fun allTabsRenderCustomHeaderIconAndUniqueSelection() {
+    @Test fun allTabsRenderEveryLineInsideCanvasWithNavigation() {
         assertEquals(6, GuideTab.entries.size)
+        val template = screens.getValue("rule_book")
+        val tip = template.slots.getValue("tip")
+        val lines = template.slots.filterKeys { it.startsWith("line_") }.values.toList()
+        val bodyRows = lines.map { it.y / 9 }
+        assertEquals(listOf(63, 81, 99, 117), lines.map { it.y })
         for (tab in GuideTab.entries) {
-            val components = tab.components(settings)
-            val rows = tab.rows(settings)
-            assertTrue(rows.isNotEmpty())
-            assertEquals(rows.size + 1, components.size)
-            assertTrue(components.first().toString().contains("winter:ui_space"))
-            assertTrue(components.drop(1).all { it.children().first() == UiGlyphs.glyph(tab.icon) })
-            for ((title, text) in rows) {
-                assertTrue(title.isNotBlank() && text.isNotBlank())
-                assertFalse(Regex("""[{}$]|[?]{2}""").containsMatchIn(text), text)
-                assertTrue(HudLayout.estimateTextWidthPx("  $title  $text") <= 296, "$title $text")
+            val first = RuleBookDialog.render(tab, settings, 0)
+            val visible = buildString {
+                repeat(first.total) { index ->
+                    val view = RuleBookDialog.render(tab, settings, index)
+                    val body = view.fields.filter { it.row in bodyRows }
+                    assertTrue(body.isNotEmpty())
+                    assertEquals(body.size, body.distinctBy { it.row }.size)
+                    assertTrue(body.all { it.x == tip.x && guideTextWidth(it.text) <= tip.maxWidth })
+                    assertTrue(view.fields.all { it.guideFont })
+                    val missingGlyphs = view.fields.flatMap { field -> field.text.filterNot(guideAdvances::containsKey).toList() }.toSet()
+                    assertTrue(missingGlyphs.isEmpty(), "${tab.label} の ${index + 1} ページ目に未収録の文字: $missingGlyphs")
+                    assertEquals(tab.tip, view.fields.single { it.row == tip.y / 9 }.text)
+                    assertEquals(template.withSelection(tab.action).rows.take(4), view.screen.rows.take(4))
+                    val actions = view.screen.buttons.map { it.id }
+                    assertTrue(actions.containsAll(GuideTab.entries.map { it.action } + "close"))
+                    assertEquals(index > 0, "prev" in actions)
+                    assertEquals(index < first.total - 1, "next" in actions)
+                    val canvas = CanvasDialogBuilder.canvas(view.screen, view.fields, emptyMap(), false)
+                    for (font in listOf("slices", "space", "guide", "hitbox")) assertTrue("winter:ui_$font" in canvas.toString())
+                    assertTrue("/winter ui click rule_book close" in canvas.toString())
+                    assertContinuousPanel(canvas, view.screen.buttons, view.screen.rows.size)
+                    body.forEach { append(it.text) }
+                }
             }
-            assertEquals(listOf(tab), GuideTab.entries.filter { it.button(tab).color() == NamedTextColor.GOLD })
+            assertEquals(tab.rows(settings).joinToString("") { (title, text) -> "$title　$text" }, visible)
         }
+        val flow = GuideTab.FLOW.rows(settings)
+        assertTrue(flow.any { it.first == "途中参加" })
+        assertFalse(flow.any { it.first == "初参加" })
+    }
+
+    private fun assertContinuousPanel(canvas: Component, buttons: List<UiButton>, rowCount: Int) {
+        val hitWidths = buttons.associate { it.glyph.toChar() to it.w }
+        val rows = mutableListOf<Int>()
+        var advance = 0
+        for (child in canvas.children().filterIsInstance<TextComponent>()) {
+            for (char in child.content()) {
+                if (char == '\n') {
+                    rows += advance
+                    advance = 0
+                    continue
+                }
+                advance += when (child.font()?.value()) {
+                    "ui_slices" -> TILE_WIDTH + 1
+                    "ui_hitbox" -> hitWidths.getValue(char)
+                    "ui_guide" -> guideAdvances.getValue(char)
+                    "ui_space" -> (if (char.code - SPACE_START < 10) 1 else -1) shl ((char.code - SPACE_START) % 10)
+                    else -> error("予期しないフォント ${child.font()}")
+                }
+                assertTrue(advance <= 312, "折り返し位置を超える送り幅 $advance")
+            }
+        }
+        rows += advance
+        assertEquals(List(rowCount) { 302 }, rows)
     }
 
     @Test fun updatedSettingsReflectInText() {

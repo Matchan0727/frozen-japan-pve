@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<link rel="stylesheet" href="../theme.css">
+<link rel="stylesheet" href="menus.css">
+<title>冬支度 カスタム設定</title>
+<body id="custom_settings" class="hub menu">
+<header>冬支度　カスタム設定</header>
+<section class="panel" style="top:27px">
+  第1節【師走】制限時間（分）
+  <button class="minus" data-ui-action="shiwasu_down" data-ui-off aria-label="師走を1分短く">−</button>
+  <div class="badge"><span class="slot center" data-ui-slot="shiwasu"></span></div>
+  <button class="plus" data-ui-action="shiwasu_up" data-ui-off aria-label="師走を1分長く">＋</button>
+</section>
+<section class="panel" style="top:45px">
+  第2節【正月】制限時間（分）
+  <button class="minus" data-ui-action="shogatsu_down" data-ui-off aria-label="正月を1分短く">−</button>
+  <div class="badge"><span class="slot center" data-ui-slot="shogatsu"></span></div>
+  <button class="plus" data-ui-action="shogatsu_up" data-ui-off aria-label="正月を1分長く">＋</button>
+</section>
+<section class="panel" style="top:63px">
+  寒さ厳しさ倍率
+  <button class="minus" data-ui-action="cold_down" data-ui-off aria-label="寒さ倍率を0.1下げる">−</button>
+  <div class="badge"><span class="slot center" data-ui-slot="cold"></span></div>
+  <button class="plus" data-ui-action="cold_up" data-ui-off aria-label="寒さ倍率を0.1上げる">＋</button>
+</section>
+<section class="panel" style="top:81px">
+  門前交渉イベント
+  <button class="toggle" data-ui-action="gate" aria-label="門前交渉イベント切替">
+    <span class="slot center" data-ui-slot="gate"></span>
+  </button>
+</section>
+<div class="footer">
+  <button class="primary" data-ui-action="apply">適用して戻る</button>
+  <button data-ui-action="back">戻る</button>
+</div>
+</body>
+</html>

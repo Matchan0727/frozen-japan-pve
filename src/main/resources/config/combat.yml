@@ -1,25 +1,21 @@
 # 特殊攻撃・ブロック破壊・開口頻度の調整設定。基礎ステータスは enemies.yml を参照。
 # 変更後はプラグイン再起動（または再読み込み）で反映されます。
 
-# 口開き（餅詰まりチャンス）。近くにお餅ランチャーを持つ人がいるときの抽選。20tick で1秒。
+# 口開き（餅詰まりチャンス）。近くにプレイヤーがいると抽選。20tick で1秒。
 mouth-open:
   launcher-range: 14.0
-  chance: 0.40            # 1回の判定で開く確率
+  chance: 0.18
   check-interval-ticks: 20
-  guarantee-ticks: 80     # 待ち時間が明けてからこの時間開かなければ必ず開く
-  small-cooldown-min-ticks: 200   # 野盗・雪鬼の子分
-  small-cooldown-max-ticks: 280
-  boss-cooldown-min-ticks: 240    # 雪鬼
-  boss-cooldown-max-ticks: 320
-  duration-min-ticks: 50
-  duration-max-ticks: 70
+  small-cooldown-min-ticks: 440   # 野盗・雪鬼の子分
+  small-cooldown-max-ticks: 600
+  boss-cooldown-min-ticks: 520    # 雪鬼
+  boss-cooldown-max-ticks: 700
+  small-duration-ticks: 30
+  boss-duration-ticks: 36
 
 bandit:
   melee-cooldown-ticks: 4
   block-hits-to-break: 2
-  # 近くにお餅ランチャーを持つ人がいないときの間隔
-  mouth-open-interval-min-ticks: 420
-  mouth-open-interval-max-ticks: 600
 
 oni-minion:
   block-hits-to-break: 2
@@ -52,9 +48,6 @@ snow-oni:
   # 同時に生存できる子分の数。base に参加者2人ごとの追加（enemies.yml）を足し、max で頭打ち（最大6）。
   summon-alive-base: 2
   summon-alive-max: 6
-  # 近くにお餅ランチャーを持つ人がいないとき、大技の前に口を開く間隔
-  mouth-open-interval-min-ticks: 320
-  mouth-open-interval-max-ticks: 420
   crush-interval-ticks: 6
   crush-forward-reach: 0.95
   crush-width-margin: 0.65

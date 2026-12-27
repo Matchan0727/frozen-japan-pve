@@ -35,7 +35,7 @@ internal class UiClickRouter(
     private val details: (Player, String) -> Unit
 ) {
     private data class View(val screen: String, val session: String, val selected: String, val expires: Long,
-        val commandId: String = screen, val handle: ((Player, String) -> Unit)? = null)
+        val buttons: List<UiButton>, val commandId: String = screen, val handle: ((Player, String) -> Unit)? = null)
     private val views = WeakHashMap<Player, View>()
     private val heights = WeakHashMap<Player, Int>()
     private val shaders = WeakHashMap<Player, Boolean>()
@@ -90,7 +90,7 @@ internal class UiClickRouter(
         val selectedScreen = template.withSelection(selectedAction)
         val screen = selectedScreen.withSelection("execute_blocked".takeIf { actionBlocked }).copy(id = commandId)
         views[player] = View(id, session().sessionId, "", System.nanoTime() + 5.minutes.inWholeNanoseconds,
-            commandId, handle)
+            screen.buttons, commandId, handle)
         player.showDialog(CanvasDialogBuilder.build(screen, fields, tips, shaders[player] != false, title,
             heights[player] ?: 480, keepOpen = id in RecipeBook.pages || id in setOf("craft", "lobby", "frozen_sos", "gallery"),
             textHover = textHover, extraButtons = extraButtons))
@@ -184,7 +184,8 @@ internal class UiClickRouter(
                 tips["details"] = "必要素材・キット作成"
             }
         }
-        views[p] = View(id, session().sessionId, choice?.hover ?: selected, System.nanoTime() + 5.minutes.inWholeNanoseconds)
+        views[p] = View(id, session().sessionId, choice?.hover ?: selected, System.nanoTime() + 5.minutes.inWholeNanoseconds,
+            screen.buttons)
         if (notifyChat && feedback.isNotBlank()) p.sendMessage(Component.text(feedback))
         p.showDialog(CanvasDialogBuilder.build(screen, fields, tips, shaders[p] != false,
             feedback.ifBlank { "冬囲い工房" }, heights[p] ?: 480, keepOpen = true))
@@ -331,12 +332,12 @@ internal class UiClickRouter(
         val game = session()
         if (!p.isOnline || id != view.commandId ||
             game.sessionId != view.session || System.nanoTime() > view.expires) return
-        val button = screens[view.screen]?.buttons?.singleOrNull { it.id == action } ?: return
+        val button = view.buttons.singleOrNull { it.id == action } ?: return
         views.remove(p)
         p.playSound(p.location, Sound.UI_BUTTON_CLICK, 0.5f, 1.2f)
         view.handle?.let { handle ->
             handle(p, action)
-            // 次画面のない操作だけ閉じる。設定入力は標準 Dialog に引き継ぐ。
+            // 次画面のない操作だけ閉じる。
             if (view.screen in setOf("lobby", "frozen_sos") &&
                 action != "custom" && p !in views) p.closeDialog()
             return

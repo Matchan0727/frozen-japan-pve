@@ -257,9 +257,16 @@ class UiEngineTest {
 
     @Test fun generatedLayout() {
         assertEquals(setOf("base", "craft", "cold", "ally", "custom", "lobby", "gallery", "frozen_sos",
-            "negotiate", "vehicle_cargo", "result", "defeat", "recipes", "recipes2", "recipes3"), screens.keys)
+            "negotiate", "vehicle_cargo", "result", "defeat", "recipes", "recipes2", "recipes3",
+            "rule_book", "custom_settings"), screens.keys)
         for (screen in screens.values) {
-            assertEquals(if (screen.slots.isEmpty()) 16 else 21, screen.rows.size)
+            val height = when {
+                screen.id == "rule_book" -> 18
+                screen.id == "custom_settings" -> 15
+                screen.slots.isEmpty() -> 16
+                else -> 21
+            }
+            assertEquals(height, screen.rows.size)
             assertTrue(screen.rows.all { it.size * TILE_WIDTH == CANVAS_WIDTH })
             assertEquals(screen.buttons.size, screen.buttons.distinctBy { it.id }.size)
             for (b in screen.buttons) {

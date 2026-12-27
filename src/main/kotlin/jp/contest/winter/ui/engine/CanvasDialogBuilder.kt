@@ -22,19 +22,22 @@ import org.bukkit.NamespacedKey
 import org.bukkit.inventory.ItemStack
 
 internal data class Overlay(val row: Int, val x: Int, val text: String = "", val part: String? = null,
-                            val color: Int = 0x4A3423, val tile: Int? = null)
+                            val color: Int = 0x4A3423, val tile: Int? = null, val guideFont: Boolean = false)
 
-internal fun UiScreen.field(key: String, text: String, color: Int = 0x4A3423): Overlay {
+internal fun guideTextWidth(text: String): Int = text.sumOf { guideAdvances[it] ?: guideAdvances.getValue('?') }
+
+internal fun UiScreen.field(key: String, text: String, color: Int = 0x4A3423, guideFont: Boolean = false): Overlay {
     val slot = slots.getValue(key)
+    val width = if (guideFont) ::guideTextWidth else HudLayout::estimateTextWidthPx
     var value = text
-    while (HudLayout.estimateTextWidthPx(value) > slot.maxWidth) value = value.dropLast(1)
-    val free = slot.maxWidth - HudLayout.estimateTextWidthPx(value)
+    while (width(value) > slot.maxWidth) value = value.dropLast(1)
+    val free = slot.maxWidth - width(value)
     val offset = when (slot.align) {
         "right" -> free
         "center" -> free / 2
         else -> 0
     }
-    return Overlay(slot.y / 9, slot.x + offset, value, color = color)
+    return Overlay(slot.y / 9, slot.x + offset, value, color = color, guideFont = guideFont)
 }
 
 // 選択されたボタンを含む背景だけを差し替え、判定と固定ホバーの座標を保つ。
@@ -47,6 +50,7 @@ internal fun UiScreen.withSelection(action: String?): UiScreen {
 }
 
 internal object CanvasDialogBuilder {
+    private val guideFont = Key.key("winter:ui_guide")
     private fun shift(px: Int) = Component.text(SpaceEncoder.encode(px)).font(Key.key("winter:ui_space"))
     private fun glyph(code: Int, font: String = "slices") =
         Component.text(code.toChar().toString()).font(Key.key("winter:ui_$font"))
@@ -124,7 +128,12 @@ internal object CanvasDialogBuilder {
                     }
                     continue
                 }
-                cursor = field.x + HudLayout.appendText(canvas, field.text, field.color)
+                val width = if (field.guideFont) {
+                    val text = field.text.map { if (it in guideAdvances) it else '?' }.joinToString("")
+                    canvas.append(Component.text(text, TextColor.color(field.color)).font(guideFont))
+                    guideTextWidth(text)
+                } else HudLayout.appendText(canvas, field.text, field.color)
+                cursor = field.x + width
             }
             for ((b, hit) in hits) {
                 // 26.3 の判定はグリフの実高を使う。先頭行だけに置く。

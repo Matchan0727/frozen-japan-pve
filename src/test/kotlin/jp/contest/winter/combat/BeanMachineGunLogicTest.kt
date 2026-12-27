@@ -48,9 +48,15 @@ class BeanMachineGunLogicTest {
 
     @Test
     fun `damage calculation applies 1_5x oni bonus to snow oni and minions only`() {
-        assertEquals(1.8, BeanMachineGunLogic.computeDamage(EnemyType.BANDIT), 1.0e-6)
-        assertEquals(2.7, BeanMachineGunLogic.computeDamage(EnemyType.SNOW_ONI), 1.0e-6)
-        assertEquals(2.7, BeanMachineGunLogic.computeDamage(EnemyType.ONI_MINION), 1.0e-6)
+        for ((type, oldDamage, newDamage) in listOf(
+            Triple(EnemyType.BANDIT, 1.8, 1.6),
+            Triple(EnemyType.SNOW_ONI, 2.7, 2.4),
+            Triple(EnemyType.ONI_MINION, 2.7, 2.4)
+        )) {
+            val damage = BeanMachineGunLogic.computeDamage(type)
+            assertEquals(newDamage, damage, 1.0e-6)
+            assertTrue(1.0 - damage / oldDamage in 0.10..0.15)
+        }
         assertEquals(0.0, BeanMachineGunLogic.computeDamage(null), 1.0e-6)
 
         assertFalse(BeanMachineGunLogic.isOniBonusTarget(EnemyType.BANDIT))

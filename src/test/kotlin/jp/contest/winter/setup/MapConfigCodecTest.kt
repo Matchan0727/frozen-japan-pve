@@ -14,12 +14,47 @@ import jp.contest.winter.api.StationAnchor
 import jp.contest.winter.api.StationType
 import jp.contest.winter.api.ZoneId
 import org.bukkit.configuration.file.YamlConfiguration
+import org.bukkit.plugin.java.JavaPlugin
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when` as whenever
+import java.io.File
+import java.util.logging.Logger
 
 class MapConfigCodecTest {
+    @Test
+    fun ruleBookDistributionPersistsAcrossPresetSavesAndRestarts(@TempDir dataFolder: File) {
+        val plugin = mock(JavaPlugin::class.java)
+        whenever(plugin.dataFolder).thenReturn(dataFolder)
+        whenever(plugin.logger).thenReturn(Logger.getAnonymousLogger())
+
+        val initial = MapConfigManager(plugin)
+        try {
+            assertTrue(initial.ruleBookDistributionEnabled)
+            assertTrue(initial.setGateNegotiationEnabled(false))
+            assertTrue(initial.setRuleBookDistributionEnabled(false))
+            initial.savePresets()
+        } finally {
+            initial.close()
+        }
+
+        val reloaded = MapConfigManager(plugin)
+        try {
+            assertFalse(reloaded.ruleBookDistributionEnabled)
+            assertFalse(reloaded.gateNegotiationEnabled)
+            assertTrue(reloaded.setRuleBookDistributionEnabled(true))
+            val saved = YamlConfiguration.loadConfiguration(dataFolder.resolve(GameConfig.PRESETS_RESOURCE_PATH))
+            assertTrue(saved.getBoolean("rule-book.distribution-enabled"))
+            assertFalse(saved.getBoolean("events.gate-negotiation.enabled"))
+        } finally {
+            reloaded.close()
+        }
+    }
+
     @Test fun legacyOffsetsAndSharedWorldRoundTrip() {
         val yaml = YamlConfiguration()
         val anchors = sampleAnchors()

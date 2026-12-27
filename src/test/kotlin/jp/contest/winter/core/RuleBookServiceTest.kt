@@ -6,7 +6,9 @@ import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.entity.PlayerDeathEvent
 import org.bukkit.event.inventory.ClickType
+import org.bukkit.event.inventory.InventoryAction
 import org.bukkit.event.inventory.InventoryClickEvent
+import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.event.player.PlayerDropItemEvent
 import org.bukkit.event.player.PlayerJoinEvent
@@ -15,6 +17,9 @@ import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.event.player.PlayerInteractEntityEvent
 import org.bukkit.event.block.Action
 import org.bukkit.inventory.EquipmentSlot
+import org.bukkit.inventory.CraftingInventory
+import org.bukkit.inventory.Inventory
+import org.bukkit.inventory.InventoryView
 import org.bukkit.inventory.PlayerInventory
 import java.util.UUID
 import org.bukkit.inventory.ItemStack
@@ -82,24 +87,56 @@ class RuleBookServiceTest {
         val guide = book(1)
         val player = mock(Player::class.java, RETURNS_DEEP_STUBS)
         whenever(player.inventory.getItem(8)).thenReturn(guide)
-        for (click in listOf(ClickType.SHIFT_LEFT, ClickType.NUMBER_KEY, ClickType.LEFT, ClickType.DROP)) {
+        val external = mock(Inventory::class.java)
+        val personalCrafting = mock(CraftingInventory::class.java)
+        whenever(personalCrafting.matrix).thenReturn(arrayOfNulls(4))
+        fun click(
+            action: InventoryAction,
+            target: Inventory?,
+            blocked: Boolean,
+            type: ClickType = ClickType.LEFT,
+            current: ItemStack? = guide,
+            cursor: ItemStack? = null,
+            top: Inventory = external
+        ) {
             val event = mock(InventoryClickEvent::class.java)
+            val view = mock(InventoryView::class.java)
             whenever(event.whoClicked).thenReturn(player)
-            whenever(event.click).thenReturn(click)
-            when (click) {
-                ClickType.NUMBER_KEY -> whenever(event.hotbarButton).thenReturn(8)
-                ClickType.LEFT -> whenever(event.cursor).thenReturn(guide)
-                else -> whenever(event.currentItem).thenReturn(guide)
-            }
+            whenever(event.click).thenReturn(type)
+            whenever(event.action).thenReturn(action)
+            whenever(event.clickedInventory).thenReturn(target)
+            whenever(event.view).thenReturn(view)
+            whenever(view.topInventory).thenReturn(top)
+            whenever(event.hotbarButton).thenReturn(8)
+            whenever(event.currentItem).thenReturn(current)
+            whenever(event.cursor).thenReturn(cursor)
             service.click(event)
-            verify(event).isCancelled = true
+            verify(event, times(if (blocked) 1 else 0)).isCancelled = true
         }
-        val drag = mock(InventoryDragEvent::class.java)
-        whenever(drag.oldCursor).thenReturn(guide)
-        service.drag(drag)
-        verify(drag).isCancelled = true
-        assertFalse(RuleBookPolicy.blockClick(true, false, false, true))
-        assertFalse(RuleBookPolicy.blockClick(false, false, false, false))
+        val own = player.inventory
+        click(InventoryAction.PICKUP_ALL, own, blocked = false)
+        click(InventoryAction.PLACE_ONE, own, blocked = false, type = ClickType.RIGHT, current = null, cursor = guide)
+        click(InventoryAction.SWAP_WITH_CURSOR, own, blocked = false, cursor = guide)
+        click(InventoryAction.HOTBAR_SWAP, own, blocked = false, type = ClickType.NUMBER_KEY, current = null)
+        click(InventoryAction.HOTBAR_SWAP, external, blocked = true, type = ClickType.NUMBER_KEY, current = null)
+        click(InventoryAction.PLACE_ALL, external, blocked = true, current = null, cursor = guide)
+        click(InventoryAction.PLACE_ALL, personalCrafting, blocked = true, current = null, cursor = guide, top = personalCrafting)
+        click(InventoryAction.MOVE_TO_OTHER_INVENTORY, own, blocked = true, type = ClickType.SHIFT_LEFT)
+        click(InventoryAction.MOVE_TO_OTHER_INVENTORY, own, blocked = false, type = ClickType.SHIFT_LEFT, top = personalCrafting)
+        click(InventoryAction.DROP_ALL_CURSOR, null, blocked = true, current = null, cursor = guide)
+        click(InventoryAction.DROP_ONE_SLOT, own, blocked = true, type = ClickType.DROP)
+        click(InventoryAction.PLACE_ALL_INTO_BUNDLE, own, blocked = true, current = null, cursor = guide)
+
+        for (slots in listOf(setOf(30), setOf(30, 1))) {
+            val drag = mock(InventoryDragEvent::class.java, RETURNS_DEEP_STUBS)
+            whenever(drag.whoClicked).thenReturn(player)
+            whenever(drag.oldCursor).thenReturn(guide)
+            whenever(drag.rawSlots).thenReturn(slots)
+            whenever(drag.view.getInventory(30)).thenReturn(own)
+            whenever(drag.view.getInventory(1)).thenReturn(external)
+            service.drag(drag)
+            verify(drag, times(if (1 in slots) 1 else 0)).isCancelled = true
+        }
     }
 
     @Test fun lobbyStartJoinRespawnAndReturn() {
@@ -120,7 +157,8 @@ class RuleBookServiceTest {
             slots[it.getArgument<Int>(0)] = it.getArgument(1)
             null
         }.`when`(inv).setItem(anyInt(), nullable(ItemStack::class.java))
-        val service = RuleBookService(plugin, { guide }) {}
+        var distribution = true
+        val service = RuleBookService(plugin, { guide }, { distribution }) {}
         val join = mock(PlayerJoinEvent::class.java)
         whenever(join.player).thenReturn(player)
         val respawn = mock(PlayerRespawnEvent::class.java)
@@ -135,7 +173,7 @@ class RuleBookServiceTest {
             whenever(player.gameMode).thenReturn(mode)
             slots.fill(null)
             service.join(join)
-            assertSame(guide, slots[8])
+            assertSame(guide, slots[0])
             for (phase in listOf("初期装備", "師走合流", "正月合流", "帰還")) {
                 slots.fill(null)
                 slots[8] = other
@@ -150,11 +188,37 @@ class RuleBookServiceTest {
             }
             slots.fill(null)
             service.respawn(respawn)
-            assertSame(guide, slots[8])
+            assertSame(guide, slots[0])
             slots.fill(other)
             service.ensure(player)
             assertTrue(slots.all { it === other })
         }
+
+        slots.fill(null)
+        distribution = false
+        service.join(join)
+        service.respawn(respawn)
+        service.ensure(player)
+        assertTrue(slots.all { it == null })
+        distribution = true
+        slots[40] = guide
+        service.ensure(player)
+        assertSame(guide, slots[40])
+        assertEquals(1, slots.count { it === guide })
+
+        slots.fill(null)
+        whenever(player.itemOnCursor).thenReturn(guide)
+        service.ensure(player)
+        assertTrue(slots.all { it == null })
+        val close = mock(InventoryCloseEvent::class.java, RETURNS_DEEP_STUBS)
+        whenever(close.player).thenReturn(player)
+        whenever(close.view.cursor).thenReturn(guide)
+        val view = close.view
+        service.close(close)
+        verify(view).setCursor(null)
+        assertSame(guide, slots[0])
+        whenever(player.itemOnCursor).thenReturn(null)
+
         for (mode in listOf(GameMode.CREATIVE, GameMode.SPECTATOR)) {
             whenever(player.gameMode).thenReturn(mode)
             slots.fill(null)

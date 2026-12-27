@@ -279,6 +279,8 @@ class WinterPlugin : JavaPlugin() {
         downedRef = playerDownedService
         downedService = playerDownedService
         temperatureService.downedCheckProvider = playerDownedService::isDowned
+        temperatureService.isReviveInvulnerable = playerDownedService::isReviveInvulnerable
+        temperatureService.onRescued = playerDownedService::grantReviveProtection
         playerDownedService.preventColdDowning = temperatureService::preventColdDowning
         val combatService = CombatServiceImpl(
             spawnPoints = { mapConfigManager.runtimeSpawns },
@@ -329,6 +331,7 @@ class WinterPlugin : JavaPlugin() {
         combatService.kotatsuTrapService = kotatsuTrapService
         combatService.allySummonService = allySummonService
         combatService.isDownedProvider = playerDownedService::isDowned
+        combatService.isReviveInvulnerable = playerDownedService::isReviveInvulnerable
         kotatsuTrapService.chunkTickets = chunkTickets
         allySummonService.chunkTickets = chunkTickets
         allySummonService.downedService = playerDownedService
@@ -457,11 +460,16 @@ class WinterPlugin : JavaPlugin() {
         )
         sessionImpl.onShowResult = { player, result -> dialogService.openResult(player, result) }
         sessionImpl.onResultPresented = { lobbyVoteService.onResultPresented() }
-        val ruleBooks = jp.contest.winter.core.RuleBookService(this, open = dialogService::openGuide)
+        val ruleBooks = jp.contest.winter.core.RuleBookService(
+            this, distributionEnabled = { mapConfigManager.ruleBookDistributionEnabled }, open = dialogService::openGuide
+        )
+        mapConfigManager.onRuleBookDistributionChanged = { server.onlinePlayers.forEach(ruleBooks::ensure) }
         server.pluginManager.registerEvents(ruleBooks, this)
         server.onlinePlayers.forEach(ruleBooks::ensure)
         sessionImpl.onLobbyEntered = {
             lobbyVoteService.onLobbyEntered()
+            autoShieldService.syncAllOnline()
+            lobbyItemController.giveToAllOnline()
             server.onlinePlayers.forEach(ruleBooks::ensure)
         }
         sessionImpl.onSessionStartedVoteReset = { lobbyVoteService.onSessionStarted() }
@@ -550,6 +558,8 @@ class WinterPlugin : JavaPlugin() {
             hudService = hudService,
             displayFacade = displayFacade
         )
+        skillService.isMiningParticipant = sessionImpl::isMiningParticipant
+        sessionImpl.onMiningModeSync = skillService::syncMiningBonus
         sessionImpl.onParticipantCleanup = { player ->
             val id = player.uniqueId
             snowVehicleService.releaseOccupant(id)
@@ -868,12 +878,10 @@ class WinterPlugin : JavaPlugin() {
             modelBridge.clearAll()
             chunkTickets.releaseAll()
             if (!disabling) {
-                // 前試合で作成したカスタム装備・武器・車両・設置キット等を整理してからロビーアイテムを配布
+                // 前試合で作成したカスタム装備・武器・車両・設置キット等を整理
                 Bukkit.getOnlinePlayers()
                     .filter { it.gameMode != org.bukkit.GameMode.CREATIVE && it.gameMode != org.bukkit.GameMode.SPECTATOR }
                     .forEach { skillService.removeSessionItems(it) }
-                autoShieldService.syncAllOnline()
-                lobbyItemController.giveToAllOnline()
             }
         }
         sessionImpl.onSpringStationsRespawn = ::spawnAllBaseStations
@@ -1151,6 +1159,7 @@ class WinterPlugin : JavaPlugin() {
         if (::twoHandedStance.isInitialized) twoHandedStance.onDisable()
         if (::setupWandController.isInitialized) setupWandController.onDisable()
         if (::downedService.isInitialized) downedService.onDisable()
+        if (::skillImpl.isInitialized) Bukkit.getOnlinePlayers().forEach { skillImpl.syncMiningBonus(it, false) }
         if (::nabeStationService.isInitialized) nabeStationService.onDisable()
         if (::mochiUsuStation.isInitialized) mochiUsuStation.onDisable()
         if (::shrineBoxStation.isInitialized) shrineBoxStation.onDisable()

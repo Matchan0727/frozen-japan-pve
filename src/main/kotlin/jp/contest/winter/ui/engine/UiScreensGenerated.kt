@@ -611,7 +611,88 @@ internal val screens = listOf(
         "badge_yukimi_chanko" to UiSlot(241, 81, 10, "center"),
         "action" to UiSlot(164, 162, 54, "center"),
     )),
+    UiScreen("custom_settings", listOf(
+        listOf(62464, 62465, 62466, 62467),
+        listOf(62468, 62469, 62470, 62471),
+        listOf(62472, 62473, 62474, 62475),
+        listOf(62476, 62477, 62478, 62479),
+        listOf(62480, 62481, 62482, 62483),
+        listOf(62484, 62485, 62486, 62487),
+        listOf(62488, 62489, 62490, 62491),
+        listOf(62492, 62493, 62494, 62495),
+        listOf(62496, 62497, 62498, 62499),
+        listOf(62500, 62501, 62502, 62503),
+        listOf(62504, 62505, 62506, 62507),
+        listOf(62508, 62509, 62510, 62511),
+        listOf(62512, 62513, 62514, 62515),
+        listOf(62516, 62517, 62518, 62519),
+        listOf(62520, 62521, 62522, 62523),
+    ), listOf(
+        UiButton("shiwasu_down", "師走を1分短く", 185, 27, 18, 18, 59999),
+        UiButton("shiwasu_up", "師走を1分長く", 258, 27, 18, 18, 59999),
+        UiButton("shogatsu_down", "正月を1分短く", 185, 45, 18, 18, 59999),
+        UiButton("shogatsu_up", "正月を1分長く", 258, 45, 18, 18, 59999),
+        UiButton("cold_down", "寒さ倍率を0.1下げる", 185, 63, 18, 18, 59999),
+        UiButton("cold_up", "寒さ倍率を0.1上げる", 258, 63, 18, 18, 59999),
+        UiButton("gate", "門前交渉イベント切替", 185, 81, 91, 18, 62524),
+        UiButton("apply", "適用して戻る", 145, 108, 90, 18, 60195),
+        UiButton("back", "戻る", 239, 108, 52, 18, 62525),
+    ), mapOf(
+        "shiwasu" to UiSlot(208, 36, 45, "center"),
+        "shogatsu" to UiSlot(208, 54, 45, "center"),
+        "cold" to UiSlot(208, 72, 45, "center"),
+        "gate" to UiSlot(185, 90, 91, "center"),
+    )),
+    UiScreen("rule_book", listOf(
+        listOf(62720, 62721, 62722, 62723),
+        listOf(62724, 62725, 62726, 62727),
+        listOf(62728, 62729, 62730, 62731),
+        listOf(62732, 62733, 62734, 62735),
+        listOf(62736, 62737, 62738, 62739),
+        listOf(62740, 62741, 62742, 62743),
+        listOf(62744, 62745, 62746, 62747),
+        listOf(62748, 62749, 62750, 62751),
+        listOf(62752, 62753, 62754, 62755),
+        listOf(62756, 62757, 62758, 62759),
+        listOf(62760, 62761, 62762, 62763),
+        listOf(62764, 62765, 62766, 62767),
+        listOf(62768, 62769, 62770, 62771),
+        listOf(62772, 62773, 62774, 62775),
+        listOf(62776, 62777, 62778, 62779),
+        listOf(62780, 62781, 62782, 62783),
+        listOf(62784, 62785, 62786, 62787),
+        listOf(62788, 62789, 62790, 62791),
+    ), listOf(
+        UiButton("flow", "遊び方・流れ", 9, 18, 45, 18, 62792),
+        UiButton("heat", "体温・救助", 56, 18, 45, 18, 62792),
+        UiButton("base", "拠点・資源", 103, 18, 45, 18, 62792),
+        UiButton("craft", "調理・製作", 150, 18, 45, 18, 62792),
+        UiButton("combat", "武器・戦闘", 197, 18, 45, 18, 62792),
+        UiButton("help", "操作・Q&A", 244, 18, 45, 18, 62792),
+        UiButton("prev", "前のページ", 107, 135, 18, 18, 59999),
+        UiButton("next", "次のページ", 175, 135, 18, 18, 59999),
+        UiButton("close", "閉じる", 239, 135, 52, 18, 62525),
+    ), mapOf(
+        "tip" to UiSlot(16, 45, 268, "start"),
+        "line_0" to UiSlot(16, 63, 268, "start"),
+        "line_1" to UiSlot(16, 81, 268, "start"),
+        "line_2" to UiSlot(16, 99, 268, "start"),
+        "line_3" to UiSlot(16, 117, 268, "start"),
+        "page" to UiSlot(129, 144, 42, "center"),
+    )),
 ).associateBy { it.id }
+internal val guideAdvances: Map<Char, Int> = buildMap {
+    " ".forEach { put(it, 3) }
+    "　".forEach { put(it, 8) }
+    "'`".forEach { put(it, 3) }
+    "!(),.:;Iil|".forEach { put(it, 4) }
+    "\"*-/[\\]cfjrstx".forEach { put(it, 5) }
+    "\$0123456789?BCEFJKLPRSTXYZ^_abdeghknopquvyz{}".forEach { put(it, 6) }
+    "#&+<=>ADGHNOQUVw~".forEach { put(it, 7) }
+    "%@MWm".forEach { put(it, 8) }
+    "→、。々あいうえおかがきくけこさしじすずせぜただちっつづてでとどなにのはびぶへべまみめもやよらりるれろわをんアイウカガキクグゲサシジスゼソダチットドニバビピフブプペマムャラリルレロン・ー一上下不中乗了人以仲伐休会体作使修倒備入全共具内再冬冷凍出分切初別制前剣副力加助効動化北半印危原参反収取受口古叩召台右各合同品員喚器回団囲図地場壊変大奥始子字守完定寒寝対射就山岩工左市布師帰帳常度張強弾待後得御復心必念急憩成戦房所手技投択押抽担拠持捗掘採接揃搬撃操支放救敗散数敵料断新方早映春時暖更最月木本材果枠柵業楽横橙欄次止正武毎気水氷汁泉波洞流消混温湯源準滅漬火炉炭点無然焼熊熱物特狙獲理用町画番発盗目直盾真着矢短石確示票福秒移空窟立第策管箱節米納素終結給続縄縮績繰置者耐能自臼色花荷菜薄薪行術街衛衝表装裏製襲要覧観解計記設試認調豆象費資賽走身車転軽込迎近返迷送途通連進遊運過選避還配野金鉄鉱銭鍋長開間闘防降限除険集離雪震霜青面音順類飛食餅鬼魚黄！（）＋／～".forEach { put(it, 9) }
+    "低".forEach { put(it, 10) }
+}
 internal data class CraftArt(val tile: Int, val trait: String, val lines: List<String>, val panel: List<Int>)
 internal val craftArt = mapOf(
     "hand_warmer" to CraftArt(60869, "防寒の道具", listOf("右クリックで60秒間、", "耐寒 +12℃"), listOf(60870, 60871, 60872, 60873)),
@@ -899,4 +980,18 @@ internal val selectedSlices = mapOf(
     "recipes3_pick_kinchaku_oden" to mapOf(24 to 61833, 25 to 61834, 28 to 61835, 29 to 61836, 32 to 61837, 33 to 61838, 38 to 61839, 39 to 61840, 42 to 61841, 43 to 61842, 46 to 61843, 47 to 61844, 50 to 61845, 51 to 61846, 56 to 61847, 57 to 61848, 60 to 61849, 61 to 61850),
     "recipes3_pick_yukimi_chanko" to mapOf(24 to 61851, 25 to 61852, 28 to 61853, 29 to 61854, 32 to 61855, 33 to 61856, 39 to 61857, 43 to 61858, 47 to 61859, 51 to 61860, 56 to 61861, 57 to 61862, 60 to 61863, 61 to 61864),
     "recipes3_execute_blocked" to mapOf(70 to 61865, 74 to 61866, 78 to 61867),
+    "custom_settings_shiwasu_down_off" to mapOf(14 to 62587, 18 to 62588),
+    "custom_settings_shiwasu_up_off" to mapOf(15 to 62589, 19 to 62590),
+    "custom_settings_shogatsu_down_off" to mapOf(22 to 62591, 26 to 62592),
+    "custom_settings_shogatsu_up_off" to mapOf(23 to 62593, 27 to 62594),
+    "custom_settings_cold_down_off" to mapOf(30 to 62595, 34 to 62596),
+    "custom_settings_cold_up_off" to mapOf(31 to 62597, 35 to 62598),
+    "rule_book_flow" to mapOf(8 to 62793, 12 to 62794),
+    "rule_book_heat" to mapOf(8 to 62795, 9 to 62796, 12 to 62797, 13 to 62798),
+    "rule_book_base" to mapOf(9 to 62799, 13 to 62800),
+    "rule_book_craft" to mapOf(10 to 62801, 14 to 62802),
+    "rule_book_combat" to mapOf(10 to 62803, 11 to 62804, 14 to 62805, 15 to 62806),
+    "rule_book_help" to mapOf(11 to 62807, 15 to 62808),
+    "rule_book_prev_off" to mapOf(61 to 62809, 65 to 62810),
+    "rule_book_next_off" to mapOf(62 to 62811, 66 to 62812),
 )

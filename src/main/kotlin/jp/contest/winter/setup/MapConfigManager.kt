@@ -36,6 +36,7 @@ import java.util.logging.Level
 class MapConfigManager(private val plugin: JavaPlugin) {
     private companion object {
         const val GATE_NEGOTIATION_ENABLED = "events.gate-negotiation.enabled"
+        const val RULE_BOOK_DISTRIBUTION_ENABLED = "rule-book.distribution-enabled"
         val DEFAULT_FIRST_SPAWN = AnchorPoint(0.5, 65.0, 4.5, yaw = 180f)
         val LEGACY_DUMMY_EXTRA_SPAWNS = setOf(
             Triple(3.5, 65.0, 3.5),
@@ -215,6 +216,10 @@ class MapConfigManager(private val plugin: JavaPlugin) {
     var onSpawnsChanged: (() -> Unit)? = null
     var onConfigChanged: ((World?) -> Unit)? = null
     var onGateNegotiationChanged: ((Boolean) -> Unit)? = null
+    var onRuleBookDistributionChanged: (() -> Unit)? = null
+    var ruleBookDistributionEnabled: Boolean =
+        YamlConfiguration.loadConfiguration(presetsFile()).getBoolean(RULE_BOOK_DISTRIBUTION_ENABLED, true)
+        private set
     var gateNegotiationEnabled: Boolean =
         YamlConfiguration.loadConfiguration(presetsFile()).getBoolean(GATE_NEGOTIATION_ENABLED, true)
         private set
@@ -324,16 +329,31 @@ class MapConfigManager(private val plugin: JavaPlugin) {
         val yaml = if (file.exists()) YamlConfiguration.loadConfiguration(file) else YamlConfiguration()
         MapConfigCodec.writePresets(yaml, currentConfig.presets)
         yaml.set(GATE_NEGOTIATION_ENABLED, gateNegotiationEnabled)
+        yaml.set(RULE_BOOK_DISTRIBUTION_ENABLED, ruleBookDistributionEnabled)
         yaml.save(file)
     }
 
     fun setGateNegotiationEnabled(enabled: Boolean): Boolean {
+        if (!savePresetFlag(GATE_NEGOTIATION_ENABLED, enabled, "門前交渉イベント")) return false
+        gateNegotiationEnabled = enabled
+        onGateNegotiationChanged?.invoke(enabled)
+        return true
+    }
+
+    fun setRuleBookDistributionEnabled(enabled: Boolean): Boolean {
+        if (!savePresetFlag(RULE_BOOK_DISTRIBUTION_ENABLED, enabled, "ルールブックの配布")) return false
+        ruleBookDistributionEnabled = enabled
+        onRuleBookDistributionChanged?.invoke()
+        return true
+    }
+
+    private fun savePresetFlag(key: String, enabled: Boolean, label: String): Boolean {
         val file = presetsFile()
         try {
             Files.createDirectories(file.parentFile.toPath())
             val yaml = YamlConfiguration()
             if (file.exists()) yaml.load(file)
-            yaml.set(GATE_NEGOTIATION_ENABLED, enabled)
+            yaml.set(key, enabled)
             val temporary = Files.createTempFile(file.parentFile.toPath(), "presets-", ".yml")
             try {
                 yaml.save(temporary.toFile())
@@ -342,14 +362,12 @@ class MapConfigManager(private val plugin: JavaPlugin) {
                 Files.deleteIfExists(temporary)
             }
         } catch (exception: IOException) {
-            plugin.logger.log(Level.WARNING, "門前交渉イベントの設定を保存できませんでした。", exception)
+            plugin.logger.log(Level.WARNING, "${label}の設定を保存できませんでした。", exception)
             return false
         } catch (exception: InvalidConfigurationException) {
-            plugin.logger.log(Level.WARNING, "presets.yml の構文エラーのため門前交渉イベントの設定を保存できませんでした。", exception)
+            plugin.logger.log(Level.WARNING, "presets.yml の構文エラーのため${label}の設定を保存できませんでした。", exception)
             return false
         }
-        gateNegotiationEnabled = enabled
-        onGateNegotiationChanged?.invoke(enabled)
         return true
     }
 

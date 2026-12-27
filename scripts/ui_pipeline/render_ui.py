@@ -45,12 +45,15 @@ def render(recipes_only=False):
         paths = sorted(set(src.glob("hub_*.html")) - {book}) + sorted(src.glob("dialogs/*.html"))
         pages = [(path, path.stem.removeprefix("hub_"), "") for path in paths]
         pages.extend([(book, "recipes", ""), (book, "recipes2", "?page=2"), (book, "recipes3", "?page=3")])
+        pages.extend((path, path.stem, "") for path in sorted(src.glob("canvas/*.html")))
         for path, name, query in pages:
             recipe_page = path == book
             if recipes_only and not recipe_page:
                 continue
             hub = path.name.startswith("hub_")
-            page.set_viewport_size(dict(width=WIDTH, height=189 if hub else HEIGHT))
+            canvas = path.parent.name == "canvas"
+            height = 189 if hub else {"rule_book": 162, "custom_settings": 135}.get(name, HEIGHT)
+            page.set_viewport_size(dict(width=WIDTH, height=height))
             page.goto(path.as_uri()+query)
             page.evaluate("document.fonts.ready")
             assert page.evaluate("Array.from(document.images).every(i => i.naturalWidth > 0)")
@@ -77,6 +80,11 @@ def render(recipes_only=False):
                 if name == "craft":
                     page.evaluate("craftBaseline()")
                 page.evaluate("document.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false')")
+            if canvas:
+                slots = page.locator("[data-ui-slot]").evaluate_all("""nodes => nodes.map(n => {
+                    const {x,y,width}=n.getBoundingClientRect()
+                    return {id:n.dataset.uiSlot,x,y,width,align:getComputedStyle(n).textAlign}
+                })""")
             buttons = page.locator("[data-ui-action]").evaluate_all(r"""nodes => nodes.map(n => {
                 const {x,y,width:w,height:h}=n.getBoundingClientRect()
                 return {x,y,w,h,id:n.dataset.uiAction,hover:n.dataset.uiHover,label:n.ariaLabel||n.innerText.trim().replace(/\s+/g,' ')}

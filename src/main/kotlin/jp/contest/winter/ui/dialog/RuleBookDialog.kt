@@ -1,25 +1,22 @@
 package jp.contest.winter.ui.dialog
 
-import io.papermc.paper.dialog.Dialog
-import io.papermc.paper.registry.data.dialog.ActionButton
-import io.papermc.paper.registry.data.dialog.DialogBase
-import io.papermc.paper.registry.data.dialog.action.DialogAction
-import io.papermc.paper.registry.data.dialog.body.DialogBody
-import io.papermc.paper.registry.data.dialog.type.DialogType
 import jp.contest.winter.api.SeasonStage
 import jp.contest.winter.combat.WaveRules
 import jp.contest.winter.core.LobbyVoteEngine
 import jp.contest.winter.skill.SkillXpConfig
 import jp.contest.winter.temp.TemperatureLogic
-import jp.contest.winter.ui.engine.CanvasDialogBuilder
-import jp.contest.winter.ui.hud.UiGlyphs
+import jp.contest.winter.ui.engine.Overlay
+import jp.contest.winter.ui.engine.UiClickRouter
+import jp.contest.winter.ui.engine.UiScreen
+import jp.contest.winter.ui.engine.field
+import jp.contest.winter.ui.engine.guideTextWidth
+import jp.contest.winter.ui.engine.screens
+import jp.contest.winter.ui.engine.withSelection
 import jp.contest.winter.world.HearthHealLimit
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.entity.Player
-import org.bukkit.plugin.java.JavaPlugin
 import java.math.BigDecimal
+import java.text.BreakIterator
+import java.util.Locale
 
 internal data class GuideSettings(
     val limit: HearthHealLimit,
@@ -41,26 +38,15 @@ internal data class GuideSettings(
     }
 }
 
-internal enum class GuideTab(val label: String, val icon: String, val tip: String) {
-    FLOW("遊び方・流れ", UiGlyphs.ICON_FLAME, "大囲炉裏を守ろう！ HPがゼロになると敗北"),
-    HEAT("体温・防寒・救助", UiGlyphs.ICON_THERMOMETER, "ゲージが青くなる前に、暖を取ろう"),
-    BASE("拠点・資源・移動", UiGlyphs.ICON_FUTON, "薪を集め、仲間と分担して拠点を強化"),
-    CRAFT("調理・クラフト・スキル", UiGlyphs.ICON_MOCHI, "まずは米を臼へ。餅は武器の弾にもなる"),
-    COMBAT("武器・敵・戦闘", UiGlyphs.ICON_SHIELD, "雪鬼が口を開けたら、餅で大技を止めよう"),
-    HELP("操作・Q&A", UiGlyphs.ICON_WARNING, "迷ったら /winter guide でいつでも開ける");
+internal enum class GuideTab(val label: String, val tip: String) {
+    FLOW("遊び方・流れ", "大囲炉裏を守ろう！ HPがゼロになると敗北"),
+    HEAT("体温・防寒・救助", "ゲージが青くなる前に、暖を取ろう"),
+    BASE("拠点・資源・移動", "薪を集め、仲間と分担して拠点を強化"),
+    CRAFT("調理・クラフト・スキル", "まずは米を臼へ。餅は武器の弾にもなる"),
+    COMBAT("武器・敵・戦闘", "雪鬼が口を開けたら、餅で大技を止めよう"),
+    HELP("操作・Q&A", "迷ったら /winter guide でいつでも開ける");
 
-    fun button(selected: GuideTab): Component = if (this == selected)
-        Component.text("▶ $label", NamedTextColor.GOLD).decorate(TextDecoration.BOLD)
-    else Component.text(label, NamedTextColor.AQUA)
-
-    fun components(settings: GuideSettings): List<Component> = buildList {
-        add(CanvasDialogBuilder.bannerComponent("冬の防衛  /  $label", tip))
-        for ((key, text) in rows(settings)) {
-            add(Component.empty().append(UiGlyphs.glyph(icon))
-                .append(Component.text("  $key  ", NamedTextColor.GOLD))
-                .append(Component.text(text, NamedTextColor.WHITE)))
-        }
-    }
+    val action: String get() = name.lowercase()
 
     fun rows(s: GuideSettings): List<Pair<String, String>> = when (this) {
         FLOW -> listOf(
@@ -72,7 +58,7 @@ internal enum class GuideTab(val label: String, val icon: String, val tip: Strin
             "節分" to "時間無制限。第1波を倒し、第2波の雪鬼を倒すと立春！",
             "襲撃" to "各波の敵を全滅させると休憩後に次の波",
             "各節の準備/休憩（秒）" to s.timing(),
-            "初参加" to "師走・正月は参戦、節分以降は観戦",
+            "途中参加" to "師走・正月は参戦、節分以降は観戦",
             "立春" to "散策や記念おみくじを楽しみ、結果画面で帰還投票"
         )
         HEAT -> listOf(
@@ -102,6 +88,7 @@ internal enum class GuideTab(val label: String, val icon: String, val tip: Strin
         )
         CRAFT -> listOf(
             "サイドバー" to "料理Lv0～${s.skills.cookingCumulativeExp.lastIndex}・技術Lv0～${s.skills.techCumulativeExp.lastIndex}。成長でレシピ解放",
+            "スキル効果" to "Lv毎 技術は採掘+4%／料理は鍋時間-3%、餅進捗+3.5%",
             "料理XP" to "臼・大鍋で完成品を受け取る、工房で餅弾を作る",
             "技術XP" to "伐採・採掘・囲炉裏や修復所への納品・囲炉裏強化",
             "技術XP" to "町内の防衛柵設置・工房の技術クラフトでも獲得",
@@ -125,8 +112,8 @@ internal enum class GuideTab(val label: String, val icon: String, val tip: Strin
             "冬熊" to "山の縄張りを守る。拠点は襲わないので離れよう"
         )
         HELP -> listOf(
-            "本を開く" to "通常は9番キー → 右クリック。観戦中は /winter guide",
-            "場所変更" to "所持欄にカーソルを合わせ、本のある枠の数字キー",
+            "本を開く" to "通常は本を手に持って右クリック。/winter guide でも開ける",
+            "場所変更" to "本のある枠から所持欄の中だけで移動。クリックや数字キーで操作",
             "開始前" to "時計で準備OK。もう一度押すと取り消し",
             "手ぶらで" to "大囲炉裏で拠点管理、臼で材料の一覧を開く",
             "試合終了" to "/winter giveup で投票。参加者の過半数で終了",
@@ -137,23 +124,67 @@ internal enum class GuideTab(val label: String, val icon: String, val tip: Strin
     }
 }
 
-internal class RuleBookDialog(private val plugin: JavaPlugin, private val settings: () -> GuideSettings) {
-    fun show(viewer: Player, selected: GuideTab = GuideTab.FLOW) {
-        val body = selected.components(settings()).map { DialogBody.plainMessage(it, 320) }
-        val buttons = GuideTab.entries.map { tab ->
-            ActionButton.builder(tab.button(selected)).width(DialogLayout.BUTTON_WIDTH_SMALL)
-                .action(DialogAction.customClick({ _, audience ->
-                    if (audience == viewer && plugin.isEnabled) plugin.server.scheduler.runTask(plugin, Runnable {
-                        if (viewer.isOnline) show(viewer, tab)
-                    })
-                }, DialogLayout.freshOptions())).build()
+internal class RuleBookDialog(private val router: UiClickRouter, private val settings: () -> GuideSettings) {
+    fun show(viewer: Player, selected: GuideTab = GuideTab.FLOW, page: Int = 0) {
+        val view = render(selected, settings(), page)
+        val tips = GuideTab.entries.associate { it.action to it.label }
+        router.show(viewer, SCREEN, "冬の防衛 ルールブック", view.fields, tips, template = view.screen) { player, action ->
+            when (action) {
+                "close" -> player.closeDialog()
+                "prev" -> show(player, selected, view.page - 1)
+                "next" -> show(player, selected, view.page + 1)
+                else -> GuideTab.entries.firstOrNull { it.action == action }?.let { show(player, it) }
+            }
         }
-        val close = ActionButton.builder(Component.text("閉じる")).width(DialogLayout.BUTTON_WIDTH_WIDE).build()
-        viewer.showDialog(Dialog.create { builder ->
-            builder.empty().base(DialogBase.builder(Component.text("冬の防衛  ルールブック"))
-                .canCloseWithEscape(true).pause(false).afterAction(DialogBase.DialogAfterAction.CLOSE)
-                .body(body).build())
-                .type(DialogType.multiAction(buttons).columns(DialogLayout.COLUMNS_THREE).exitAction(close).build())
-        })
+    }
+
+    internal data class Page(val screen: UiScreen, val fields: List<Overlay>, val page: Int, val total: Int)
+
+    companion object {
+        private const val SCREEN = "rule_book"
+
+        fun render(tab: GuideTab, settings: GuideSettings, requestedPage: Int): Page {
+            val template = screens.getValue(SCREEN)
+            val tip = template.slots.getValue("tip")
+            val lineSlots = template.slots.keys.filter { it.startsWith("line_") }.sorted()
+            val capacity = lineSlots.size
+            val pages = mutableListOf(mutableListOf<String>())
+            for ((title, body) in tab.rows(settings)) {
+                val lines = wrap("$title　$body", tip.maxWidth)
+                if (lines.size <= capacity && pages.last().size + lines.size > capacity) pages.add(mutableListOf())
+                for (line in lines) {
+                    if (pages.last().size == capacity) pages.add(mutableListOf())
+                    pages.last().add(line)
+                }
+            }
+            val page = requestedPage.coerceIn(pages.indices)
+            val disabled = setOfNotNull("prev".takeIf { page == 0 }, "next".takeIf { page == pages.lastIndex })
+            var screen = template.withSelection(tab.action)
+            for (action in disabled) screen = screen.withSelection("${action}_off")
+            screen = screen.copy(buttons = screen.buttons.filterNot { it.id in disabled })
+            val fields = listOf(template.field("tip", tab.tip, 0x94391D, guideFont = true),
+                template.field("page", "${page + 1} / ${pages.size}", guideFont = true)) +
+                pages[page].mapIndexed { index, line -> template.field(lineSlots[index], line, guideFont = true) }
+            return Page(screen, fields, page, pages.size)
+        }
+
+        private fun wrap(text: String, width: Int): List<String> = buildList {
+            val breaks = BreakIterator.getLineInstance(Locale.JAPANESE).apply { setText(text) }
+            var start = 0
+            while (start < text.length) {
+                var limit = start
+                var pixels = 0
+                while (limit < text.length) {
+                    val next = limit + Character.charCount(text.codePointAt(limit))
+                    pixels += guideTextWidth(text.substring(limit, next))
+                    if (pixels > width) break
+                    limit = next
+                }
+                val boundary = if (breaks.isBoundary(limit)) limit else breaks.preceding(limit)
+                val end = if (boundary > start) boundary else limit
+                add(text.substring(start, end))
+                start = end
+            }
+        }
     }
 }

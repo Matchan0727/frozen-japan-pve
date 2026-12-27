@@ -14,7 +14,9 @@ import jp.contest.winter.api.SkillService
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.minimessage.MiniMessage
+import org.bukkit.Bukkit
 import org.bukkit.Material
+import org.bukkit.attribute.Attribute
 import org.bukkit.Sound
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.entity.Player
@@ -117,6 +119,14 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
         return SkillExpLogic.gainedExp(previous, updated, skillXpConfig)
     }
 
+    internal var isMiningParticipant: (Player) -> Boolean = { false }
+
+    internal fun syncMiningBonus(player: Player, participating: Boolean) {
+        val attribute = player.getAttribute(Attribute.BLOCK_BREAK_SPEED) ?: return
+        val level = if (participating) getSkillLevel(player.uniqueId, SkillId.TECH) else 0
+        TechMiningModifier.apply(attribute, level)
+    }
+
     override fun addSkillExp(player: Player, skillId: SkillId, amount: Int): SkillProgress {
         val current = getSkillProgress(player.uniqueId, skillId)
         val (updated, gainedLevels) = SkillExpLogic.addExp(current, amount, skillXpConfig)
@@ -125,14 +135,20 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
         onProgressChanged(player)
 
         if (gainedLevels > 0) {
+            if (skillId == SkillId.TECH) syncMiningBonus(player, isMiningParticipant(player))
             player.playSound(player.location, Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.15f)
             val unlocked = RecipeMatcher.newlyUnlocked(extendedRecipes, skillId, current.level, updated.level)
             for (level in (current.level + 1)..updated.level) {
                 val title = Component.text("${skillId.displayName} Lv.$level に到達！", NamedTextColor.GOLD)
                 val names = unlocked[level]
-                player.sendMessage(if (names.isNullOrEmpty()) title else title.append(
+                val unlockedMessage = if (names.isNullOrEmpty()) title else title.append(
                     Component.text(" 解放：${names.joinToString("、")}", NamedTextColor.YELLOW)
-                ))
+                )
+                val passive = when (skillId) {
+                    SkillId.TECH -> "採掘速度 +${SkillPassiveBonus.miningBonusPercent(level)}%"
+                    SkillId.COOKING -> "大鍋の調理時間 -${SkillPassiveBonus.cookingTimeReductionPercent(level)}%・餅つき進捗アップ"
+                }
+                player.sendMessage(unlockedMessage.appendNewline().append(Component.text(passive, NamedTextColor.GREEN)))
             }
         } else {
             val now = System.nanoTime()
@@ -406,6 +422,7 @@ class SkillServiceImpl(private val plugin: JavaPlugin) : SkillService {
     override fun resetAllSkills() {
         progressMap.clear()
         lastXpSound.clear()
+        Bukkit.getOnlinePlayers().forEach { syncMiningBonus(it, false) }
     }
 
     private fun readRecipes(yaml: YamlConfiguration): List<ExtendedRecipeEntry> {

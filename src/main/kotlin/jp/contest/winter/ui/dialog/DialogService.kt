@@ -155,7 +155,7 @@ class DialogService(
         }
     }
 
-    private val guide = RuleBookDialog(plugin) {
+    private val guide = RuleBookDialog(hub) {
         val config = baseDefenseProvider().hearthUpgradeConfig
         GuideSettings(config.healLimit, config.maxLevel, skillProvider().skillXpConfig, combat.guideWaves)
     }
@@ -198,10 +198,13 @@ class DialogService(
 
     fun openCustomConfig(player: Player, draft: PresetEntry? = null) {
         val voteService = lobbyVoteProvider()
-        val dialog = CustomConfigDialog.create(
+        CustomConfigDialog.show(
+            router = hub,
+            viewer = player,
             session = sessionProvider(),
             gateEnabled = configManager.gateNegotiationEnabled,
             draft = draft,
+            onAdjust = { p, currentDraft -> openCustomConfig(p, currentDraft) },
             onToggleGate = { p, currentDraft ->
                 if (sessionProvider().phase != GamePhase.LOBBY) {
                     p.sendMessage(Component.text("試合進行中のため変更できません。"))
@@ -216,7 +219,6 @@ class DialogService(
                 else sessionProvider().applyCustomSettings(entry)
             }
         )
-        player.showDialog(dialog)
     }
 
     fun openBaseDashboard(player: Player) = hub.open(player, "base")

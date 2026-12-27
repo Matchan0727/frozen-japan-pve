@@ -5,6 +5,7 @@ from PIL import Image
 from build_pack_and_kt import PACK, KT, PREVIEW, ROOT, strip_at, SCALE, TILE, COLUMNS
 from build_pack_and_kt import ACTION_CODES, ACTION_EXTRAS, DIALOG_CODES
 from actionbar import ACTIONBAR_PREVIEW, ACTIONBAR_Y_SHIFT, TEXT_GROUPS, uses_actionbar
+from guide_font import guide_font
 
 
 def validate_recipe_slots(layout):
@@ -68,9 +69,23 @@ def validate_craft(source, tiles):
 def validate(recipes_only=False):
     seen = set()
     source = KT.read_text(encoding="utf-8")
-    assert source.count("    UiScreen(") == 15
+    assert source.count("    UiScreen(") == 17
     assert source.count('UiButton("pick_') == 9 + 23
     assert source.count('UiButton("select_') == 2
+    guide_providers = json.loads((PACK / "font/ui_guide.json").read_text(encoding="utf-8"))["providers"]
+    expected_providers, advances = guide_font(lambda name, _image, height, ascent, chars: dict(
+        type="bitmap", file=f"winter:ui/generated/{name}.png", height=height, ascent=ascent, chars=[chars]))
+    assert guide_providers == expected_providers
+    assert "\n".join(advances) in source
+    for provider in guide_providers[1:]:
+        chars = provider["chars"][0]
+        with Image.open(PACK / "textures" / provider["file"].split(":")[1]) as atlas:
+            cell = atlas.width // len(chars)
+            advance = int(provider["file"].split("_")[-2])
+            assert cell == (advance - 1) * SCALE and atlas.height == provider["height"] * SCALE
+            for x in range(0, atlas.width, cell):
+                alpha = atlas.getchannel("A").crop((x, 0, x + cell, atlas.height))
+                assert alpha.getbbox()[2] == cell
     for path in PACK.glob("font/ui_*.json"):
         json.loads(path.read_text(encoding="utf-8"))
     slices = {}
@@ -111,11 +126,13 @@ def validate(recipes_only=False):
                     assert alpha.histogram()[1:] == [2]+[0]*254
     validate_craft(source, tiles)
     # 実際の差し替え表で画面を復元して、選択中の原本と全画素を比較する。
-    variants = re.findall(r'"(craft_pick_\w+|recipes[23]?_pick_\w+|ally_select_\w+|lobby_\w+)" to mapOf\((.+?)\)', source)
+    variants = re.findall(r'"(craft_pick_\w+|recipes[23]?_pick_\w+|ally_select_\w+|lobby_[a-z]+)" to mapOf\((.+?)\)', source)
     assert len(variants) == 15 + 23
     blocked_variants = re.findall(r'"(craft_execute_blocked|recipes[23]?_execute_blocked)" to mapOf\((.+?)\)', source)
     if "internal val recipeDescriptionLines" in source:
         assert len(blocked_variants) == 4
+    menu_variants = re.findall(r'"((?:rule_book|custom_settings)_\w+)" to mapOf\((.+?)\)', source)
+    assert len(menu_variants) == 14
     preview = ROOT / "build/ui-preview"
     book_layouts = {}
     for screen in ("recipes", "recipes2", "recipes3"):
@@ -132,10 +149,10 @@ def validate(recipes_only=False):
                 (key, int(x), int(y), int(w), align)
                 for key, x, y, w, align in re.findall(r'"(\w+)" to UiSlot\((\d+), (\d+), (\d+), "(\w+)"\)', generated)
             }
-    for key, entries in variants + blocked_variants:
-        screen = key.split("_")[0]
+    for key, entries in variants + blocked_variants + menu_variants:
+        screen = next((name for name in ("rule_book", "custom_settings") if key.startswith(name + "_")), key.split("_")[0])
         patch = {int(i): slices[int(c)] for i, c in re.findall(r"(\d+) to (\d+)", entries)}
-        length = COLUMNS * (16 if screen == "lobby" else 21)
+        length = COLUMNS * {"rule_book": 18, "custom_settings": 15, "lobby": 16}.get(screen, 21)
         assert patch and all(0 <= i < length for i in patch)
         variant_path = preview / (key + ".png")
         if not variant_path.is_file():

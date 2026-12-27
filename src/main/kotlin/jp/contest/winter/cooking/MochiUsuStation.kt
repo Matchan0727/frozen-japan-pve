@@ -12,6 +12,7 @@ import jp.contest.winter.api.ItemId
 import jp.contest.winter.api.MapStageService
 import jp.contest.winter.api.SessionService
 import jp.contest.winter.api.WinterService
+import jp.contest.winter.api.SkillId
 import jp.contest.winter.skill.SkillServiceImpl
 import jp.contest.winter.world.ChunkTicketRegistry
 import net.kyori.adventure.text.Component
@@ -199,7 +200,7 @@ class MochiUsuStation(
             player.inventory.setItemInMainHand(
                 if (held.amount == recipe.count) null else held.asQuantity(held.amount - recipe.count)
             )
-            state.start(now, recipe.product)
+            state.start(now, recipe.product, skillService.getSkillLevel(player.uniqueId, SkillId.COOKING))
             player.sendActionBar(Component.text(
                 "${recipe.product.item.displayName}作りを始めました！ 右クリックでつこう", NamedTextColor.GOLD))
             stats?.assistCooking(player.uniqueId)

@@ -15,9 +15,12 @@ import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.entity.PlayerDeathEvent
 import org.bukkit.event.inventory.ClickType
+import org.bukkit.event.inventory.InventoryAction
 import org.bukkit.event.inventory.InventoryClickEvent
+import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.event.player.*
+import org.bukkit.inventory.CraftingInventory
 import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataType
 import org.bukkit.plugin.java.JavaPlugin
@@ -26,22 +29,32 @@ import java.util.UUID
 internal object RuleBookPolicy {
     fun tagged(value: Byte?) = value == 1.toByte()
 
-    // 防具・副手も重複検出に含め、配布先は通常の所持枠だけに限定する。
+    // 既存の本は移動先に残し、新しく配るときだけ通常の空き枠を探す。
     fun reconcile(mode: GameMode, books: List<Int>, empty: (Int) -> Boolean, set: (Int, Boolean) -> Unit) {
         if (!SessionParticipationPolicy.isEligibleForStart(mode)) return
-        val keep = books.firstOrNull { it in 0..35 }
-            ?: 8.takeIf(empty) ?: (0..35).firstOrNull(empty) ?: books.firstOrNull() ?: return
+        val keep = books.firstOrNull() ?: (0..35).firstOrNull(empty) ?: return
         books.filter { it != keep }.forEach { set(it, false) }
         set(keep, true)
     }
 
-    fun blockClick(current: Boolean, cursor: Boolean, incoming: Boolean, internalNumberSwap: Boolean) =
-        cursor || ((current || incoming) && !internalNumberSwap)
+    fun allowsMove(action: InventoryAction, personalView: Boolean) = when (action) {
+        InventoryAction.NOTHING,
+        InventoryAction.PICKUP_ALL, InventoryAction.PICKUP_SOME,
+        InventoryAction.PICKUP_HALF, InventoryAction.PICKUP_ONE,
+        InventoryAction.PLACE_ALL, InventoryAction.PLACE_SOME, InventoryAction.PLACE_ONE,
+        InventoryAction.SWAP_WITH_CURSOR,
+        InventoryAction.HOTBAR_SWAP, InventoryAction.HOTBAR_MOVE_AND_READD -> true
+        InventoryAction.MOVE_TO_OTHER_INVENTORY -> personalView
+        else -> false
+    }
+
+    fun isPersonalSlot(slot: Int) = slot in 0..35 || slot == 40
 }
 
 internal class RuleBookService(
     private val plugin: JavaPlugin,
     private val newBook: () -> ItemStack = { create() },
+    private val distributionEnabled: () -> Boolean = { true },
     private val open: (Player) -> Unit
 ) : Listener {
     companion object {
@@ -65,9 +78,9 @@ internal class RuleBookService(
 
     fun ensure(player: Player) {
         full.remove(player.uniqueId)
-        if (!SessionParticipationPolicy.isEligibleForStart(player.gameMode) || player.isDead) return
+        if (!distributionEnabled() || !SessionParticipationPolicy.isEligibleForStart(player.gameMode) ||
+            player.isDead || isRuleBook(player.itemOnCursor)) return
         val inv = player.inventory
-        if (isRuleBook(player.itemOnCursor)) player.setItemOnCursor(null)
         val books = inv.contents.mapIndexedNotNull { index, item -> index.takeIf { isRuleBook(item) } }
         if (books.isEmpty() && inv.firstEmpty() < 0) {
             full.add(player.uniqueId)
@@ -82,6 +95,7 @@ internal class RuleBookService(
 
     // インベントリ取引の確定後に再検査。同じ tick の変更はまとめる。
     private fun defer(player: Player) {
+        if (!distributionEnabled()) return
         if (!pending.add(player.uniqueId)) return
         plugin.server.scheduler.runTask(plugin, Runnable {
             pending.remove(player.uniqueId)
@@ -116,11 +130,6 @@ internal class RuleBookService(
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
-    fun swap(event: PlayerSwapHandItemsEvent) {
-        if (isRuleBook(event.mainHandItem) || isRuleBook(event.offHandItem)) event.isCancelled = true
-    }
-
-    @EventHandler(priority = EventPriority.LOWEST)
     fun click(event: InventoryClickEvent) {
         val player = event.whoClicked as? Player ?: return
         val inv = player.inventory
@@ -129,15 +138,36 @@ internal class RuleBookService(
             ClickType.SWAP_OFFHAND -> inv.itemInOffHand
             else -> null
         }
-        // カーソルに載せないことで、外投げ・束への収納・作業台への投入も防ぐ。
-        val internal = event.click == ClickType.NUMBER_KEY && event.clickedInventory == inv && event.slot in 0..35
-        if (RuleBookPolicy.blockClick(isRuleBook(event.currentItem), isRuleBook(event.cursor),
-                isRuleBook(incoming), internal)) event.isCancelled = true
+        if (!isRuleBook(event.currentItem) && !isRuleBook(event.cursor) && !isRuleBook(incoming)) return
+        val personalSlot = event.clickedInventory == inv && RuleBookPolicy.isPersonalSlot(event.slot)
+        val personalCrafting = event.action == InventoryAction.MOVE_TO_OTHER_INVENTORY &&
+            (event.view.topInventory as? CraftingInventory)?.matrix?.size == 4
+        if (!personalSlot || !RuleBookPolicy.allowsMove(event.action, personalCrafting)) {
+            event.isCancelled = true
+        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
     fun drag(event: InventoryDragEvent) {
-        if (isRuleBook(event.oldCursor) || event.newItems.values.any(::isRuleBook)) event.isCancelled = true
+        if (!isRuleBook(event.oldCursor) && event.newItems.values.none(::isRuleBook)) return
+        val player = event.whoClicked as? Player ?: return
+        val view = event.view
+        if (event.rawSlots.any {
+                view.getInventory(it) != player.inventory || !RuleBookPolicy.isPersonalSlot(view.convertSlot(it))
+            }) event.isCancelled = true
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    fun close(event: InventoryCloseEvent) {
+        val player = event.player as? Player ?: return
+        val cursor = event.view.cursor
+        if (!isRuleBook(cursor)) return
+        // 所持枠が満杯でも、閉じたときにカーソルの本を落とさない。
+        event.view.setCursor(null)
+        val inventory = player.inventory
+        val empty = inventory.firstEmpty()
+        if (empty >= 0) inventory.setItem(empty, cursor)
+        else if (!inventory.contents.any(::isRuleBook)) ensure(player)
     }
 
     @EventHandler(priority = EventPriority.LOWEST)

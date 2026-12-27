@@ -403,7 +403,7 @@ class NabeStationService(
         var added = false
         try {
             after.forEach { (slot, stack) -> inv.setItem(slot, stack) }
-            added = state.addIngredients(items)
+            added = state.addIngredients(items, skillService.getSkillLevel(player.uniqueId, SkillId.COOKING))
         } finally {
             if (!added) before.forEach { (slot, stack) -> inv.setItem(slot, stack) }
         }

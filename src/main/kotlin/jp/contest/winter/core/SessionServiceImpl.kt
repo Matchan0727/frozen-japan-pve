@@ -33,9 +33,11 @@ import org.bukkit.entity.Monster
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
+import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent
 import org.bukkit.event.player.PlayerChangedWorldEvent
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
+import org.bukkit.inventory.CraftingInventory
 import org.bukkit.plugin.java.JavaPlugin
 import org.bukkit.persistence.PersistentDataType
 import org.bukkit.potion.PotionEffect
@@ -64,6 +66,7 @@ class SessionServiceImpl(
 
     var sleepController: SleepController? = null
     var downedIdsProvider: () -> Set<UUID> = { emptySet() }
+    internal var onMiningModeSync: (Player, Boolean) -> Unit = { _, _ -> }
     internal var onParticipantCleanup: (Player) -> Unit = {}
     internal var onParticipantDepartureRecheck: () -> Unit = {}
     internal var onStarterKit: (Player) -> Unit = {}
@@ -393,7 +396,9 @@ class SessionServiceImpl(
         val returningParticipants = LinkedHashSet(participantIds)
         val restoredSpectators = restoreLateJoinSpectators()
         returningParticipants.addAll(restoredSpectators)
-        if (respawnLobbyStations) onlineParticipants().forEach { it.persistentDataContainer.remove(participantSessionKey) }
+        resetParticipantInventories()
+        Bukkit.getOnlinePlayers().filter { participantTracker.isRegistered(it.uniqueId) }
+            .forEach { it.persistentDataContainer.remove(participantSessionKey) }
         participantTracker.clear()
         waitingForResume.clear()
         sleepingPlayers.clear()
@@ -480,6 +485,7 @@ class SessionServiceImpl(
                     displayFacade.cleanupSessionEntities(sessionId)
                 }
             } finally {
+                resetParticipantInventories()
                 sessionDrops?.cleanup()
             }
         }, showSpring = {
@@ -717,6 +723,7 @@ class SessionServiceImpl(
         val playing = phase == GamePhase.ACTIVE || phase == GamePhase.TRANSITIONING
         val previousMatch = marker != null && (marker != sessionId || !playing)
         if (previousMatch) {
+            clearPlayerInventory(player)
             onExpiredParticipant(player)
             player.persistentDataContainer.remove(participantSessionKey)
         }
@@ -899,16 +906,30 @@ class SessionServiceImpl(
     private fun resetPlayerForMatch(player: Player) {
         if (player.isInsideVehicle) player.leaveVehicle()
         player.gameMode = GameMode.SURVIVAL
-        player.inventory.clear()
-        player.inventory.armorContents = arrayOfNulls(4)
-        player.inventory.setItemInOffHand(null)
-        player.setItemOnCursor(null)
+        clearPlayerInventory(player)
         player.activePotionEffects.forEach { player.removePotionEffect(it.type) }
         player.fireTicks = 0
         player.freezeTicks = 0
         temperatureService.resetPlayerState(player.uniqueId)
         temperatureService.setBodyTemperature(player.uniqueId, 100.0)
         resetPlayerVitals(player)
+    }
+
+    private fun resetParticipantInventories() {
+        Bukkit.getOnlinePlayers().filter { participantTracker.isRegistered(it.uniqueId) }
+            .forEach(::clearPlayerInventory)
+    }
+
+    private fun clearPlayerInventory(player: Player) {
+        player.setItemOnCursor(null)
+        val crafting = player.openInventory.topInventory as? CraftingInventory
+        if (crafting != null) {
+            crafting.matrix = arrayOfNulls(crafting.matrix.size)
+            crafting.result = null
+        }
+        player.inventory.clear()
+        player.inventory.armorContents = arrayOfNulls(4)
+        player.inventory.setItemInOffHand(null)
     }
 
     private fun grantStarterKit(player: Player) {
@@ -1012,11 +1033,11 @@ class SessionServiceImpl(
         }
     }
 
-    private fun syncMiningMode(player: Player) {
-        val playing = (phase == GamePhase.ACTIVE || phase == GamePhase.TRANSITIONING) &&
+    internal fun isMiningParticipant(player: Player): Boolean =
+        (phase == GamePhase.ACTIVE || phase == GamePhase.TRANSITIONING) &&
             participantTracker.isOnline(player.uniqueId) && baseDefenseService.rollback.tracks(player.world.uid)
-        applyMiningMode(player, playing)
-    }
+
+    private fun syncMiningMode(player: Player) = applyMiningMode(player, isMiningParticipant(player))
 
     private fun restoreMiningModes() {
         Bukkit.getOnlinePlayers().forEach { applyMiningMode(it, false) }
@@ -1028,10 +1049,14 @@ class SessionServiceImpl(
             player.gameMode == target
         }
         if (!applied) plugin.logger.warning("ゲームモード変更が拒否されました ${player.name} 試合参加中=$playing")
+        onMiningModeSync(player, playing)
     }
 
     @EventHandler
     fun onMiningWorldChange(event: PlayerChangedWorldEvent) = syncMiningMode(event.player)
+
+    @EventHandler
+    fun onMiningRespawn(event: PlayerPostRespawnEvent) = syncMiningMode(event.player)
 
     private fun startTickScheduler() {
         stopTickScheduler()

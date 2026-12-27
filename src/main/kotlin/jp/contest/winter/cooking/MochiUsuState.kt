@@ -1,6 +1,8 @@
 package jp.contest.winter.cooking
 
+import jp.contest.winter.skill.SkillPassiveBonus
 import java.util.UUID
+import kotlin.math.roundToInt
 
 enum class MochiUsuStatus { IDLE, POUNDING, READY }
 enum class MochiUsuPhase { POUND, TURN }
@@ -21,9 +23,9 @@ class MochiUsuState {
         private set
     var phase = MochiUsuPhase.POUND
         private set
-    var progressPercent = 0
-        private set
-    val progress: Double get() = progressPercent / 100.0
+    private var progressPoints = 0.0
+    val progressPercent: Int get() = if (status == MochiUsuStatus.READY) 100 else progressPoints.roundToInt().coerceAtMost(99)
+    val progress: Double get() = progressPoints / 100.0
     var combo = 0
         private set
     private var bonusAmount = 0
@@ -41,11 +43,13 @@ class MochiUsuState {
     private var firstBeatTick = 0L
     private var acceptedBeat = -1L
     private var successfulHits = 0
+    private var progressMultiplier = 1.0
     private var cooperationUntilTick = 0L
 
-    fun start(now: Long, product: MochiUsuProduct = MochiUsuProduct()) {
+    fun start(now: Long, product: MochiUsuProduct = MochiUsuProduct(), cookingLevel: Int = 0) {
         if (status != MochiUsuStatus.IDLE) return
         this.product = product
+        progressMultiplier = SkillPassiveBonus.mochiProgressMultiplier(cookingLevel)
         status = MochiUsuStatus.POUNDING
         firstBeatTick = now + BEAT_TICKS
     }
@@ -84,22 +88,23 @@ class MochiUsuState {
             cooperationUntilTick = now + BEAT_TICKS
         }
         bonusAmount = bonusAmount.coerceAtMost(MAX_AMOUNT - BASE_AMOUNT)
-        progressPercent = (progressPercent + gain).coerceAtMost(100)
+        progressPoints = (progressPoints + gain * progressMultiplier).coerceAtMost(100.0)
         phase = if (successfulHits % 3 == 2) MochiUsuPhase.TURN else MochiUsuPhase.POUND
-        if (progressPercent == 100) complete()
+        if (progressPoints >= 100.0) complete()
         return if (cooperative) MochiUsuHit.COOPERATIVE_JUST else MochiUsuHit.JUST
     }
 
     fun complete() {
         status = MochiUsuStatus.READY
-        progressPercent = 100
+        progressPoints = 100.0
     }
 
     fun reset() {
         status = MochiUsuStatus.IDLE
         product = MochiUsuProduct()
         phase = MochiUsuPhase.POUND
-        progressPercent = 0
+        progressPoints = 0.0
+        progressMultiplier = 1.0
         combo = 0
         bonusAmount = 0
         lastOperatorId = null

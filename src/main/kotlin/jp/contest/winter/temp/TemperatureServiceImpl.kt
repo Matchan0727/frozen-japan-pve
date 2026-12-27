@@ -122,6 +122,8 @@ class TemperatureServiceImpl(
     var extraHeatProvider: ((Location) -> Double)? = null
     var extraPlayerResistanceProvider: ((Player) -> Double)? = null
     var downedCheckProvider: (UUID) -> Boolean = { false }
+    internal var isReviveInvulnerable: (UUID) -> Boolean = { false }
+    internal var onRescued: (Player) -> Unit = {}
     private var tickTask: BukkitTask? = null
     private var tickCounter: Long = 0L
 
@@ -443,7 +445,7 @@ class TemperatureServiceImpl(
 
     private fun freezePlayer(player: Player, allowOmamori: Boolean) {
         if (TemperatureLogic.isColdExemptGameMode(player.gameMode)) return
-        if (downedCheckProvider(player.uniqueId)) return
+        if (downedCheckProvider(player.uniqueId) || isReviveInvulnerable(player.uniqueId)) return
         if (isFrozen(player.uniqueId)) return
         if (trySpendOmamori(player, allowOmamori)) return
 
@@ -551,6 +553,10 @@ class TemperatureServiceImpl(
             lastBodyTempDeltas[targetId] = 0.0
 
             if (targetPlayer != null) {
+                if (source == ThawSource.ALLY_INTERACT || source == ThawSource.ALLY_DOG ||
+                    source == ThawSource.HOT_FOOD_SHARE || source == ThawSource.TOWN_ASSOCIATION_RESCUE) {
+                    onRescued(targetPlayer)
+                }
                 targetPlayer.freezeTicks = 0
                 val center = targetPlayer.location.add(0.0, 1.0, 0.0)
                 targetPlayer.world.spawnParticle(
@@ -746,6 +752,11 @@ class TemperatureServiceImpl(
             }
 
             // 予兆2: 体温 < 30 → 霜エフェクト + 軽い移動速度低下 + 初回警告トースト
+            if (isReviveInvulnerable(id)) {
+                if (player.freezeTicks > 0) player.freezeTicks = 0
+                continue
+            }
+
             if (updated < 30.0) {
                 player.freezeTicks = 150
                 player.addPotionEffect(

@@ -117,6 +117,7 @@ class CombatServiceImpl(
 
     private data class EnemyRuntimeState(
         val type: EnemyType,
+        val mouth: MouthOpenTimer,
         val homeLocation: Location,
         val profile: EnemyProfile = EnemyProfile.resolve(type, null),
         var desiredModel: EnemyModelDefinition? = null,
@@ -156,16 +157,6 @@ class CombatServiceImpl(
     ) {
         val clock = EnemyActionClock(type == EnemyType.SNOW_ONI)
         val summon = OniSummonTimer()
-        val mouth = MouthOpenTimer(
-            launcherCooldown = Random.nextLong(
-                CombatBalance.MOUTH_OPEN_LAUNCHER_INITIAL_MIN_TICKS,
-                CombatBalance.MOUTH_OPEN_LAUNCHER_INITIAL_MAX_TICKS + 1L
-            ),
-            idleCooldown = if (type == EnemyType.SNOW_ONI) CombatBalance.SNOW_ONI_MOUTH_OPEN_INITIAL_TICKS else Random.nextLong(
-                CombatBalance.BANDIT_MOUTH_OPEN_INITIAL_MIN_TICKS,
-                CombatBalance.BANDIT_MOUTH_OPEN_INITIAL_MAX_TICKS + 1L
-            )
-        )
         var bear: BearController? = null
         val pursuit = EnemyPursuit()
         val navigation = EnemyNavigation(type)
@@ -234,16 +225,11 @@ class CombatServiceImpl(
     )
     internal fun isAttributedWeaponDamage(): Boolean = weaponDamageProvokes != null
 
+    private fun newMouthTimer(type: EnemyType) =
+        MouthOpenTimer(combatTick + combatTuning.mouthOpen.cooldown(type == EnemyType.SNOW_ONI))
+
     private fun resetMouthTimer(state: EnemyRuntimeState) {
-        val boss = state.type == EnemyType.SNOW_ONI
-        state.mouth.reset(
-            launcherCooldown = combatTuning.mouthOpen.cooldown(boss),
-            idleCooldown = if (boss) {
-                Random.nextLong(combatTuning.snowOniMouthOpenIntervalMinTicks, combatTuning.snowOniMouthOpenIntervalMaxTicks + 1L)
-            } else {
-                Random.nextLong(combatTuning.banditMouthOpenIntervalMinTicks, combatTuning.banditMouthOpenIntervalMaxTicks + 1L)
-            }
-        )
+        state.mouth.reset(combatTick + combatTuning.mouthOpen.cooldown(state.type == EnemyType.SNOW_ONI))
     }
 
     private fun carriesLauncher(player: Player): Boolean {
@@ -282,6 +268,7 @@ class CombatServiceImpl(
     var kotatsuTrapService: KotatsuTrapService? = null
     var allySummonService: AllySummonService? = null
     var isDownedProvider: (UUID) -> Boolean = { false }
+    internal var isReviveInvulnerable: (UUID) -> Boolean = { false }
     var modelBridge: ModelBridge = NoOpModelBridge
     var modelConfig: ModelConfig = ModelConfig.EMPTY
     var hearthRegionProvider: () -> jp.contest.winter.world.HearthRegion = {
@@ -403,7 +390,8 @@ class CombatServiceImpl(
     private fun livingParticipant(player: Player) =
         player.uniqueId in sessionService.getParticipants() && !player.isDead &&
             player.gameMode != GameMode.CREATIVE && player.gameMode != GameMode.SPECTATOR &&
-            !temperatureService.isFrozen(player.uniqueId) && !isDownedProvider(player.uniqueId)
+            !temperatureService.isFrozen(player.uniqueId) && !isDownedProvider(player.uniqueId) &&
+            !isReviveInvulnerable(player.uniqueId)
 
     /** 賽銭箱の凶。通常出現の待ち時間とは独立し、裏山と安全半径の制約は守る。 */
     fun spawnBearNear(location: Location): LivingEntity? {
@@ -478,6 +466,7 @@ class CombatServiceImpl(
         }
         val state = EnemyRuntimeState(
             type = type,
+            mouth = newMouthTimer(type),
             homeLocation = Location(world, spawnLoc.x, spawnLoc.y, spawnLoc.z),
             profile = profile,
             desiredModel = modelDef
@@ -573,6 +562,7 @@ class CombatServiceImpl(
         val modelId = entity.persistentDataContainer.get(CombatBalance.KEY_ENEMY_MODEL, PersistentDataType.STRING)
         return EnemyRuntimeState(
             type = type,
+            mouth = newMouthTimer(type),
             homeLocation = entity.location.clone(),
             profile = EnemyProfile.resolve(type, modelId),
             desiredModel = modelId?.let { modelConfig.enemies[it] }
@@ -1156,7 +1146,7 @@ class CombatServiceImpl(
                 val mob = createEnemy(type, point.toLocation(world)) ?: return@repeat
                 spawned.add(mob.uniqueId)
                 if (ambush && mob is Mob) enemyRuntimeStates[mob.uniqueId]?.let {
-                    enterMouthOpen(mob, type, it, durationTicks = 70L)
+                    enterMouthOpen(mob, type, it, durationTicks = combatTuning.mouthOpen.duration(type == EnemyType.SNOW_ONI))
                 }
             }
         }
@@ -1213,7 +1203,6 @@ class CombatServiceImpl(
 
         val currentStage = sessionService.currentStage
         val world = activeWorld ?: return
-        val hearthLoc = config.mapAnchors.hearth.toLocation(world)
         if (activeEnemies.isEmpty()) return
         val pathBudget = EnemyPathBudget()
         // 所持品の確認は敵の数によらず、1周期に1人1回だけ行う。
@@ -1266,14 +1255,8 @@ class CombatServiceImpl(
             }
 
             val launcherTarget = nearestOf(launcherHolders, mob.location, combatTuning.mouthOpen.launcherRange)
-            if (allowBaseAttack) {
-                // 攻撃や怯みが続いても、口開きと召喚の待ち時間は止めない。
-                if (state.actionState != EnemyActionState.MOUTH_OPEN && state.actionState != EnemyActionState.MOUTH_STUFFED_STUN) {
-                    state.mouth.advance(CombatBalance.AI_TICK_INTERVAL, launcherTarget != null)
-                }
-                if (type == EnemyType.SNOW_ONI) {
-                    state.summon.advance(CombatBalance.AI_TICK_INTERVAL, hpRatio(mob), combatTuning.snowOniSummon)
-                }
+            if (allowBaseAttack && type == EnemyType.SNOW_ONI) {
+                state.summon.advance(CombatBalance.AI_TICK_INTERVAL, hpRatio(mob), combatTuning.snowOniSummon)
             }
             if (allowBaseAttack &&
                 (state.actionState == EnemyActionState.NORMAL || state.actionState == EnemyActionState.ATTACKING)) {
@@ -1321,7 +1304,6 @@ class CombatServiceImpl(
             }
 
             if (state.actionState == EnemyActionState.MOUTH_OPEN) {
-                state.stateRemainingTicks -= CombatBalance.AI_TICK_INTERVAL
                 state.mouthOpenElapsedTicks += CombatBalance.AI_TICK_INTERVAL
                 mob.target = null
                 mob.pathfinder.stopPathfinding()
@@ -1343,35 +1325,6 @@ class CombatServiceImpl(
                     0.02
                 )
 
-                if (state.stateRemainingTicks <= 0L) {
-                    state.actionState = EnemyActionState.NORMAL
-                    state.stateRemainingTicks = 0L
-                    state.mouthOpenElapsedTicks = 0L
-                    displayFacade.removeEnemyAlertPlate(mob.uniqueId)
-                    resetMouthTimer(state)
-                    if (type == EnemyType.SNOW_ONI) {
-                        val skill = state.pendingOniSkill
-                        val pendingTarget = state.pendingOniTargetLoc
-                        state.pendingOniSkill = null
-                        state.pendingOniTargetLoc = null
-                        when (skill) {
-                            SnowOniWindupSkill.BOULDER -> {
-                                val speed = EnemyAnimationTiming.WINDUP_THROW_SPEED
-                                playEnemyStateAnim(mob, state, "snowball_throw", loop = null, forceRestart = true, protectTicks = 20L, speed = speed)
-                                // 雪玉は、手を離れる瞬間に出す
-                                state.quickThrowTargetLoc = pendingTarget ?: hearthLoc.clone().add(0.0, 1.0, 0.0)
-                                state.quickThrowFireTick = combatTick + EnemyAnimationTiming.releaseDelay(speed)
-                            }
-                            SnowOniWindupSkill.SUMMON -> {
-                                playEnemyStateAnim(mob, state, "roar_start", loop = null, forceRestart = true, protectTicks = 20L)
-                                summonOniMinions(mob, state)
-                            }
-                            null -> playEnemyStateAnim(mob, state, "mouth_open_end", loop = null, forceRestart = true, protectTicks = 10L)
-                        }
-                    } else {
-                        playEnemyStateAnim(mob, state, "mouth_open_end", loop = null, forceRestart = true, protectTicks = 10L)
-                    }
-                }
                 continue
             }
 
@@ -1389,11 +1342,11 @@ class CombatServiceImpl(
                         state.navigation.stall.sample(mob.location.toAnchor(), moving = false)
                         continue
                     }
-                    val open = state.mouth.rollLauncher(launcherTarget != null, combatTuning.mouthOpen, Random::nextDouble) ||
-                        type == EnemyType.BANDIT && launcherTarget == null && state.mouth.idleReady &&
-                        findNearestDefender(mob.location, 24.0) != null
+                    val open = state.mouth.roll(combatTick, combatTuning.mouthOpen, Random::nextDouble) {
+                        launcherTarget != null || findNearestDefender(mob.location, 24.0) != null
+                    }
                     if (open) {
-                        enterMouthOpen(mob, type, state, combatTuning.mouthOpen.duration(), faceTo = launcherTarget)
+                        enterMouthOpen(mob, type, state, combatTuning.mouthOpen.duration(false), faceTo = launcherTarget)
                         continue
                     }
                 }
@@ -1410,6 +1363,36 @@ class CombatServiceImpl(
             }
             advanceEnemy(mob, state, pathBudget, attackBase = type != EnemyType.BANDIT || currentStage != SeasonStage.SHIWASU)
             if (state.actionState == EnemyActionState.NORMAL) playLocomotion(mob, state)
+        }
+    }
+
+    private fun finishMouthOpen(mob: Mob, state: EnemyRuntimeState) {
+        val type = state.type
+        state.actionState = EnemyActionState.NORMAL
+        state.mouthOpenElapsedTicks = 0L
+        displayFacade.removeEnemyAlertPlate(mob.uniqueId)
+        resetMouthTimer(state)
+        if (type == EnemyType.SNOW_ONI) {
+            val skill = state.pendingOniSkill
+            val pendingTarget = state.pendingOniTargetLoc
+            state.pendingOniSkill = null
+            state.pendingOniTargetLoc = null
+            when (skill) {
+                SnowOniWindupSkill.BOULDER -> {
+                    val speed = EnemyAnimationTiming.WINDUP_THROW_SPEED
+                    playEnemyStateAnim(mob, state, "snowball_throw", loop = null, forceRestart = true, protectTicks = 20L, speed = speed)
+                    // 雪玉は、手を離れる瞬間に出す
+                    state.quickThrowTargetLoc = pendingTarget ?: config.mapAnchors.hearth.toLocation(mob.world).add(0.0, 1.0, 0.0)
+                    state.quickThrowFireTick = combatTick + EnemyAnimationTiming.releaseDelay(speed)
+                }
+                SnowOniWindupSkill.SUMMON -> {
+                    playEnemyStateAnim(mob, state, "roar_start", loop = null, forceRestart = true, protectTicks = 20L)
+                    summonOniMinions(mob, state)
+                }
+                null -> playEnemyStateAnim(mob, state, "mouth_open_end", loop = null, forceRestart = true, protectTicks = 10L)
+            }
+        } else {
+            playEnemyStateAnim(mob, state, "mouth_open_end", loop = null, forceRestart = true, protectTicks = 10L)
         }
     }
 
@@ -1440,19 +1423,21 @@ class CombatServiceImpl(
         if (state.quickThrowFireTick != null || combatTick < state.skillHoldUntilTick) return
         val region = hearthRegion
         val surfaceTarget = region.nearestSurfacePoint(mob.location).toLocation(mob.world)
-        val launcherOpen = state.mouth.rollLauncher(launcherTarget != null, combatTuning.mouthOpen, Random::nextDouble)
-        val canOpenMouth = launcherOpen || launcherTarget == null && state.mouth.idleReady
+        val launcherOpen = state.mouth.roll(combatTick, combatTuning.mouthOpen, Random::nextDouble) { launcherTarget != null }
+        fun canOpenForSkill() = launcherOpen || state.mouth.roll(combatTick, combatTuning.mouthOpen, Random::nextDouble) {
+            launcherTarget == null && findNearestDefender(mob.location, 32.0) != null
+        }
 
         // パターン1: 一定間隔で子分召喚。短い間隔で繰り返す雪塊投擲に割り込まれ続けないよう先に判定する。
         val scaler = enemySettings.spawning
         if (state.summon.due(livingMinions(mob.world), activePlayerCount, combatTuning.snowOniSummon, scaler) > 0) {
             state.summon.restart(hpRatio(mob), combatTuning.snowOniSummon)
-            if (canOpenMouth) {
+            if (canOpenForSkill()) {
                 enterMouthOpen(
                     mob = mob,
                     type = EnemyType.SNOW_ONI,
                     state = state,
-                    durationTicks = combatTuning.mouthOpen.duration(),
+                    durationTicks = combatTuning.mouthOpen.duration(true),
                     skill = SnowOniWindupSkill.SUMMON,
                     faceTo = launcherTarget
                 )
@@ -1478,12 +1463,12 @@ class CombatServiceImpl(
                 } else {
                     surfaceTarget.clone().add(0.0, 1.0, 0.0)
                 }
-                if (canOpenMouth) {
+                if (canOpenForSkill()) {
                     enterMouthOpen(
                         mob = mob,
                         type = EnemyType.SNOW_ONI,
                         state = state,
-                        durationTicks = combatTuning.mouthOpen.duration(),
+                        durationTicks = combatTuning.mouthOpen.duration(true),
                         skill = SnowOniWindupSkill.BOULDER,
                         targetLoc = targetLoc,
                         faceTo = launcherTarget
@@ -1506,7 +1491,7 @@ class CombatServiceImpl(
 
         // パターン3: ランチャー所持者が近くにいるときは、大技を伴わない口開きも行う。
         if (launcherOpen) {
-            enterMouthOpen(mob, EnemyType.SNOW_ONI, state, combatTuning.mouthOpen.duration(), faceTo = launcherTarget)
+            enterMouthOpen(mob, EnemyType.SNOW_ONI, state, combatTuning.mouthOpen.duration(true), faceTo = launcherTarget)
         }
     }
 
@@ -1571,7 +1556,7 @@ class CombatServiceImpl(
         state.quickThrowFireTick = null
         state.quickThrowTargetLoc = null
         state.actionState = EnemyActionState.MOUTH_OPEN
-        state.stateRemainingTicks = durationTicks
+        state.mouth.open(combatTick, durationTicks)
         state.mouthOpenElapsedTicks = 0L
         state.pendingOniSkill = skill
         state.pendingOniTargetLoc = targetLoc
@@ -1692,7 +1677,7 @@ class CombatServiceImpl(
         player.world == mob.world && !player.isDead && player.gameMode != GameMode.CREATIVE &&
             player.gameMode != GameMode.SPECTATOR &&
             !temperatureService.isFrozen(player.uniqueId) &&
-            !isDownedProvider(player.uniqueId) &&
+            !isDownedProvider(player.uniqueId) && !isReviveInvulnerable(player.uniqueId) &&
             !(resolveEnemyType(mob) == EnemyType.BANDIT && sessionService.currentStage == SeasonStage.SHIWASU &&
                 mapStageService.resolveZone(player.location) != ZoneId.CITY)
 
@@ -1970,6 +1955,7 @@ class CombatServiceImpl(
     }
 
     private fun damageFromEnemy(target: LivingEntity, damage: Double, source: Entity) {
+        if (target is Player && isReviveInvulnerable(target.uniqueId)) return
         val previous = synchronizedStriker
         synchronizedStriker = source.uniqueId
         try {
@@ -2343,7 +2329,19 @@ class CombatServiceImpl(
                 state.quickThrowTargetLoc = null
                 state.jumpWindupRemainingTicks = 0L
                 state.jumpPhaseTicks = 0L
+                if (state.actionState == EnemyActionState.MOUTH_OPEN ||
+                    state.actionState == EnemyActionState.MOUTH_STUFFED_STUN) {
+                    state.pendingOniSkill = null
+                    state.pendingOniTargetLoc = null
+                    displayFacade.removeEnemyAlertPlate(mob.uniqueId)
+                    resetMouthTimer(state)
+                }
                 state.actionState = EnemyActionState.NORMAL
+                continue
+            }
+
+            if (state.actionState == EnemyActionState.MOUTH_OPEN && !state.mouth.isOpen(combatTick)) {
+                finishMouthOpen(mob, state)
                 continue
             }
 
@@ -2447,7 +2445,7 @@ class CombatServiceImpl(
         state.pendingOniSkill = null
         state.pendingOniTargetLoc = null
         // 口開き中の中断だけ待ち時間を引き直す。怯むたびに引き直すと、撃たれている敵ほど口を開かなくなる。
-        if (state.stateRemainingTicks > 0L) resetMouthTimer(state)
+        if (state.actionState == EnemyActionState.MOUTH_OPEN || state.stateRemainingTicks > 0L) resetMouthTimer(state)
         state.mouthOpenElapsedTicks = 0L
         state.mouthStuffedElapsedTicks = 0L
         state.stateRemainingTicks = 0L
@@ -2690,7 +2688,8 @@ class CombatServiceImpl(
 
     private fun isDefender(player: Player): Boolean =
         !player.isDead && player.gameMode != GameMode.CREATIVE && player.gameMode != GameMode.SPECTATOR &&
-            !temperatureService.isFrozen(player.uniqueId) && !isDownedProvider(player.uniqueId)
+            !temperatureService.isFrozen(player.uniqueId) && !isDownedProvider(player.uniqueId) &&
+            !isReviveInvulnerable(player.uniqueId)
 
     private fun findNearestDefender(origin: Location, maxRange: Double): Player? =
         origin.world?.let { nearestOf(it.players.filter(::isDefender), origin, maxRange) }
@@ -3242,7 +3241,7 @@ class CombatServiceImpl(
                 null
             }
             val bear = state?.bear
-            val open = bear?.brain?.mouthOpen(combatTick) ?: (state?.actionState == EnemyActionState.MOUTH_OPEN)
+            val open = bear?.brain?.mouthOpen(combatTick) ?: (state?.actionState == EnemyActionState.MOUTH_OPEN && state.mouth.isOpen(combatTick))
             val isCrit = shooterType == MochiShooterType.PLAYER && (bear == null || ammoType == MochiAmmoType.FRESH) && (
                 (mouthBoneLoc != null && CombatLogic.isMouthStuffCritHitAtBone(
                     isMouthOpen = open,
@@ -3450,7 +3449,7 @@ class CombatServiceImpl(
                     player.gameMode == GameMode.CREATIVE ||
                     player.gameMode == GameMode.SPECTATOR ||
                     temperatureService.isFrozen(player.uniqueId) ||
-                    isDownedProvider(player.uniqueId)
+                    isDownedProvider(player.uniqueId) || isReviveInvulnerable(player.uniqueId)
                 ) {
                     continue
                 }

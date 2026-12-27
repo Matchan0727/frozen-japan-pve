@@ -161,6 +161,33 @@
       "chars": [
         "\uecc0"
       ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_91_18.png",
+      "height": 18,
+      "ascent": 7,
+      "chars": [
+        "\uf43c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_52_18.png",
+      "height": 18,
+      "ascent": 7,
+      "chars": [
+        "\uf43d"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "winter:ui/generated/hit_45_18.png",
+      "height": 18,
+      "ascent": 7,
+      "chars": [
+        "\uf548"
+      ]
     }
   ]
 }

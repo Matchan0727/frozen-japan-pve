@@ -130,6 +130,17 @@ object WinterCommand {
         val root = Commands.literal("winter")
             .then(Commands.literal("guide").executes { ctx -> openDialogWith(ctx, dialogService::openGuide) })
             .then(Commands.literal("rules").executes { ctx -> openDialogWith(ctx, dialogService::openGuide) })
+            .then(
+                Commands.literal("rulebook")
+                    .requires { WinterPermissions.hasAdmin(it) }
+                    .executes { ctx ->
+                        val state = if (mapConfigManager.ruleBookDistributionEnabled) "ON" else "OFF"
+                        ctx.source.sender.sendMessage(Component.text("ルールブックの配布：$state（/winter rulebook on または off）"))
+                        Command.SINGLE_SUCCESS
+                    }
+                    .then(ruleBookToggle("on", true, mapConfigManager))
+                    .then(ruleBookToggle("off", false, mapConfigManager))
+            )
             .then(modelCommand)
             .then(
                 Commands.literal("status")
@@ -1333,6 +1344,18 @@ object WinterCommand {
 
         commands.register(root, "DEMON BUSTERS コマンド")
     }
+
+    private fun ruleBookToggle(command: String, enabled: Boolean, configManager: MapConfigManager) =
+        Commands.literal(command).executes { ctx ->
+            val sender = ctx.source.sender
+            if (!configManager.setRuleBookDistributionEnabled(enabled)) {
+                sender.sendMessage(Component.text("ルールブックの配布設定を保存できませんでした。"))
+                return@executes 0
+            }
+            val state = if (enabled) "ON" else "OFF"
+            sender.sendMessage(Component.text("ルールブックの配布：$state（設定を保存しました）"))
+            Command.SINGLE_SUCCESS
+        }
 
     private fun gateToggle(command: String, enabled: Boolean, configManager: MapConfigManager) =
         Commands.literal(command)

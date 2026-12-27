@@ -4,6 +4,7 @@ import json
 from PIL import Image, ImageDraw
 from render_ui import ROOT, WIDTH, SCALE, TILE, COLUMNS, craft_icons, render, render_craft, render_hud
 from gen_hitbox import hitbox
+from guide_font import guide_font
 from recipe_output import merge_recipe_output, recipe_description_code, recipe_texture
 from actionbar import shifted, text_atlases, uses_actionbar, write_preview
 
@@ -101,6 +102,11 @@ def build(recipes_only=False):
         for sign, offset in [(1, 0), (-1, 10)] for i in range(10)
     }}]}
     ids = iter(DIALOG_CODES)
+    custom_ids = iter(range(0xf400, 0xf47b))
+    # 既存パックの設定画面と、ルールブックの帯を別々に採番する。
+    custom_selection_ids = iter(range(0xf47b, 0xf500))
+    guide_ids = iter(range(0xf500, 0xf600))
+    menu_ids = {"rule_book": guide_ids, "custom_settings": custom_ids}
     # カイロ枠などを追加しても、既存の Dialog 差し替え帯の番号を維持する。
     action_ids = iter(ACTION_CODES)
     # ?????????????????????
@@ -156,7 +162,9 @@ internal const val TILE_WIDTH = %d
 internal val screens = listOf(""" % TILE]
     selections = {}
     descriptions = {}
-    for screen, bg, buttons, panels, slots in render(recipes_only=recipes_only):
+    # 画面の撮影を完了してから、工房の詳細を別のブラウザーで撮影する。
+    for screen, bg, buttons, panels, slots in list(render(recipes_only=recipes_only)):
+        screen_ids = menu_ids.get(screen, ids)
         height = bg.height // SCALE
         preview_dir = ROOT / "build/ui-preview"
         preview_dir.mkdir(parents=True, exist_ok=True)
@@ -166,7 +174,7 @@ internal val screens = listOf(""" % TILE]
             row = []
             for x in range(0, WIDTH, TILE):
                 strip = strip_at(bg, x, y)
-                row.append(bitmap(f"{screen}_{y}_{x}", strip, 9))
+                row.append(bitmap(f"{screen}_{y}_{x}", strip, 9, codepoints=screen_ids))
             lines.append("        listOf("+", ".join(map(str, row))+"),")
         lines.append("    ), listOf(")
         for b in buttons:
@@ -185,7 +193,7 @@ internal val screens = listOf(""" % TILE]
                 assert (x,y,w,h) == (160+40*(i%3),45+36*(i//3),36,36), "text.vsh の座標も更新してください"
             assert all(isinstance(n, int) for n in (x,y,w,h)) and y % 9 == h % 9 == 0, b
             # activeRight は bitmap 幅 + 1。ファイル名は DOM の判定寸法。
-            glyph = bitmap(f"hit_{w}_{h}", hitbox(w - 1, h), h, "hitbox")
+            glyph = bitmap(f"hit_{w}_{h}", hitbox(w - 1, h), h, "hitbox", codepoints=screen_ids)
             for suffix, pressed in ((b["id"], b.get("selected")), ("execute_blocked", b.get("blocked")),
                                     (b["id"] + "_off", b.get("off"))):
                 if pressed is None:
@@ -227,7 +235,18 @@ internal val screens = listOf(""" % TILE]
             lines.append(f'        "{slot["id"]}" to UiSlot({x}, {y}, {w}, "{slot["align"]}"),')
         lines.append("    )),")
         samples = {"craft": "3", "recipes": "tonjiru", "recipes2": "yosenabe", "recipes3": "setsubun_mame_nabe"}
-        if screen in samples:
+        if screen in samples or screen in menu_ids:
+            if screen in menu_ids:
+                preview = bg.copy()
+                draw = ImageDraw.Draw(preview)
+                for b in buttons:
+                    x, y, w, h = (SCALE*b[k] for k in "xywh")
+                    draw.rectangle((x, y, x+w-1, y+h-1), outline="#52f4cb")
+                for slot in slots:
+                    x, y, w = (SCALE*slot[k] for k in ("x", "y", "width"))
+                    draw.rectangle((x, y, x+w-1, y+9*SCALE-1), outline="#ff8344")
+                preview.save(preview_dir / f"{screen}_debug.png")
+                continue
             sample = Image.open(preview_dir / f"hub_{screen}.png").convert("RGBA")
             if screen == "craft":
                 sample.save(PREVIEW.with_name("phase1_preview.png"))
@@ -270,7 +289,14 @@ internal val screens = listOf(""" % TILE]
 
     def selection_entries():
         for key, tiles in selections.items():
-            pairs = [f'{i} to {bitmap(f"selected_{key}_{i}", tile, 9)}' for i, tile in tiles.items()]
+            if key.startswith("rule_book_"):
+                codepoints = guide_ids
+            elif key.startswith("custom_settings_"):
+                codepoints = custom_selection_ids
+            else:
+                codepoints = ids
+            pairs = [f'{i} to {bitmap(f"selected_{key}_{i}", tile, 9, codepoints=codepoints)}'
+                     for i, tile in tiles.items()]
             yield f'    "{key}" to mapOf({", ".join(pairs)}),\n'
 
     if recipes_only:
@@ -294,6 +320,8 @@ internal val screens = listOf(""" % TILE]
         return
 
     lines.append(").associateBy { it.id }")
+    fonts["guide"], guide_widths = guide_font(provider)
+    lines.extend(guide_widths)
     lines.extend(craft_code(craft, icons, bitmap))
     # 両辺を 256px アトラスの半分より大きくし、UV から四隅を識別する。
     frame = Image.new("RGBA", (245, 135))

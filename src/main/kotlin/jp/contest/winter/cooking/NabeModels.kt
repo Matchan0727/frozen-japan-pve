@@ -3,6 +3,7 @@ package jp.contest.winter.cooking
 import jp.contest.winter.api.ItemId
 import jp.contest.winter.skill.ExtendedRecipeEntry
 import jp.contest.winter.skill.NabeIngredients
+import jp.contest.winter.skill.SkillPassiveBonus
 import kotlin.math.roundToInt
 
 /**
@@ -62,6 +63,8 @@ class NabeState(val stationId: String) {
 
     val ingredients: MutableList<ItemId> = mutableListOf()
 
+    private var cookingTimeMultiplier = 1.0
+
     var progress: Double = 0.0
         private set
 
@@ -91,8 +94,11 @@ class NabeState(val stationId: String) {
 
     fun addIngredient(itemId: ItemId): Boolean = addIngredients(listOf(itemId))
 
-    internal fun addIngredients(items: List<ItemId>): Boolean {
+    internal fun addIngredients(items: List<ItemId>, cookingLevel: Int = 0): Boolean {
         if (completed || items.isEmpty() || items.size > MAX_SLOTS - ingredients.size) return false
+        if (ingredients.isEmpty()) {
+            cookingTimeMultiplier = SkillPassiveBonus.cookingTimeMultiplier(cookingLevel)
+        }
         ingredients.addAll(items)
         return true
     }
@@ -108,7 +114,7 @@ class NabeState(val stationId: String) {
 
         val clampedRatio = hearthHpRatio.coerceIn(0.0, 1.0)
         val speedMultiplier = 0.4 + 0.6 * clampedRatio
-        val deltaProgress = (deltaTicks.toDouble() / BASE_COOK_TICKS) * speedMultiplier
+        val deltaProgress = (deltaTicks.toDouble() / (BASE_COOK_TICKS * cookingTimeMultiplier)) * speedMultiplier
         progress = (progress + deltaProgress).coerceAtMost(1.0)
 
         var event = NabeTickEvent.PROGRESSING
@@ -175,6 +181,7 @@ class NabeState(val stationId: String) {
 
     fun reset() {
         ingredients.clear()
+        cookingTimeMultiplier = 1.0
         progress = 0.0
         stirWindowActive = false
         stirWindowRemainingTicks = 0L

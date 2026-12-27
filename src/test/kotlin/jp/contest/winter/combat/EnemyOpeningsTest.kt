@@ -56,56 +56,36 @@ class EnemyOpeningsTest {
         assertEquals(1, OniSummonTimer.count(3, 6, summon, scaler), "1回の召喚数も残り枠を超えない")
     }
 
-    private fun openings(launcherNearby: Boolean, seconds: Int, random: Random): Int {
-        val timer = MouthOpenTimer(mouth.cooldown(false, random), 420L)
-        var opened = 0
-        for (now in step..seconds * 20L step step) {
-            timer.advance(step, launcherNearby)
-            if (timer.rollLauncher(launcherNearby, mouth, random::nextDouble)) {
-                opened++
-                timer.reset(mouth.cooldown(false, random), 420L)
-            }
+    @Test
+    fun `敵ごとの待ち時間中は口を開かず開口は所定の時刻に終わる`() {
+        for (boss in listOf(false, true)) {
+            val cooldown = mouth.cooldown(boss, Random(17))
+            val timer = MouthOpenTimer(cooldown)
+            assertTrue(cooldown in if (boss) 520L..700L else 440L..600L)
+            assertFalse(timer.roll(cooldown - 1, mouth, { 0.0 }) { true })
+            assertFalse(timer.roll(cooldown, mouth, { 0.0 }) { false })
+            assertTrue(timer.roll(cooldown, mouth, { 0.179 }) { true })
+            val duration = mouth.duration(boss)
+            assertEquals(if (boss) 36L else 30L, duration)
+            timer.open(cooldown, duration)
+            assertFalse(timer.roll(cooldown + 20, mouth, { 0.0 }) { true })
+            val closedAt = cooldown + duration
+            assertTrue(timer.isOpen(closedAt - 1))
+            assertFalse(timer.isOpen(closedAt))
+            timer.reset(closedAt + cooldown)
+            assertFalse(timer.roll(closedAt + cooldown - 1, mouth, { 0.0 }) { true })
+            assertTrue(timer.roll(closedAt + cooldown, mouth, { 0.0 }) { true })
         }
-        return opened
     }
 
     @Test
-    fun `ランチャー所持者が近くにいるときだけ待ち時間が明けるたびに口を開く`() {
-        repeat(50) { seed ->
-            // 待ち時間 10～14秒 ＋ 天井 4秒なので、180秒なら最低10回は開く
-            assertTrue(openings(true, 180, Random(seed)) >= 10)
-            assertEquals(0, openings(false, 180, Random(seed)))
-        }
-    }
-
-    @Test
-    fun `口開きは待ち時間中は開かず抽選に外れ続けても天井で必ず開く`() {
-        val timer = MouthOpenTimer(200L, 420L)
-        timer.advance(190L, true)
-        assertFalse(timer.rollLauncher(true, mouth) { 0.0 })
-        timer.advance(10L, true)
-        assertTrue(timer.rollLauncher(true, mouth) { 0.39 })
-
-        timer.reset(0L, 420L)
-        var waited = 0L
-        while (!timer.rollLauncher(true, mouth) { 0.99 }) {
-            timer.advance(step, true)
-            waited += step
-        }
-        assertEquals(mouth.guaranteeTicks, waited)
-        timer.reset(200L, 420L)
-        assertFalse(timer.rollLauncher(true, mouth) { 0.0 })
-    }
-
-    @Test
-    fun `抽選は判定間隔ごとに1回だけ行う`() {
-        val timer = MouthOpenTimer(0L, 420L)
+    fun `天井なしで20tickごとに18パーセントの抽選を行う`() {
+        val timer = MouthOpenTimer(0L)
         var rolls = 0
-        repeat(6) {
-            timer.rollLauncher(true, mouth) { rolls++; 0.99 }
-            timer.advance(step, true)
+        for (now in 0L until 2000L step step) {
+            assertFalse(timer.roll(now, mouth, { rolls++; 0.18 }) { true })
         }
-        assertEquals(3, rolls)
+        assertEquals(100, rolls)
     }
 
     @Test
@@ -148,7 +128,6 @@ class EnemyOpeningsTest {
         }
         assertEquals(summon, CombatTuning.fromYaml(legacy).snowOniSummon)
         assertEquals(mouth, CombatTuning.fromYaml(legacy).mouthOpen)
-        assertEquals(50L..70L, mouth.durationTicks)
         assertEquals(14.0, mouth.launcherRange)
     }
 }

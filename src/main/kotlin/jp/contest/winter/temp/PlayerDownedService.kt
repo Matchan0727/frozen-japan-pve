@@ -2,6 +2,7 @@ package jp.contest.winter.temp
 
 import org.joml.Vector3f
 import jp.contest.winter.display.PropModels
+import io.papermc.paper.event.entity.EntityKnockbackEvent
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent
 import jp.contest.winter.api.GameConfig
 import jp.contest.winter.api.GamePhase
@@ -88,7 +89,7 @@ class PlayerDownedService(
 
     private val downedStates = linkedMapOf<UUID, DownedState>()
     private val downedEntities = mutableMapOf<UUID, DownedEntityGroup>()
-    private val reviveInvulnerableUntilTick = mutableMapOf<UUID, Long>()
+    private val reviveProtection = ReviveProtection { Bukkit.getCurrentTick().toLong() }
     private var settings = DownedRuntimeSettings()
     private var tickTask: BukkitTask? = null
 
@@ -132,14 +133,16 @@ class PlayerDownedService(
 
     fun getDownedPlayerIds(): Set<UUID> = downedStates.keys.toSet()
 
-    fun isReviveInvulnerable(playerId: UUID): Boolean {
-        val until = reviveInvulnerableUntilTick[playerId] ?: return false
-        val now = Bukkit.getCurrentTick().toLong()
-        if (now >= until) {
-            reviveInvulnerableUntilTick.remove(playerId)
-            return false
-        }
-        return true
+    fun isReviveInvulnerable(playerId: UUID): Boolean = reviveProtection.isProtected(playerId)
+
+    internal fun grantReviveProtection(player: Player) {
+        reviveProtection.grant(player.uniqueId)
+        player.freezeTicks = 0
+        val seconds = DownedBalance.POST_REVIVE_INVULNERABLE_TICKS / 20
+        val notice = mm.deserialize("<green>救助完了！ ${seconds}秒間無敵</green>")
+        player.sendActionBar(notice)
+        player.sendMessage(notice)
+        player.world.spawnParticle(Particle.TOTEM_OF_UNDYING, player.location.add(0.0, 1.0, 0.0), 8, 0.3, 0.4, 0.3, 0.04)
     }
 
     fun getHudSnapshot(playerId: UUID): DownedHudSnapshot? {
@@ -169,12 +172,12 @@ class PlayerDownedService(
             }
         }
         downedEntities.clear()
-        reviveInvulnerableUntilTick.clear()
+        reviveProtection.clear()
     }
 
     fun enterDowned(player: Player) {
         val id = player.uniqueId
-        if (isDowned(id)) return
+        if (isDowned(id) || isReviveInvulnerable(id)) return
         if (TemperatureLogic.isColdExemptGameMode(player.gameMode)) return
 
         // 氷漬け・就寝・乗車を先に安全解除して表示や座席の競合を防ぐ
@@ -188,7 +191,6 @@ class PlayerDownedService(
 
         val state = DownedState()
         downedStates[id] = state
-        reviveInvulnerableUntilTick.remove(id)
 
         player.health = DownedBalance.DOWNED_FIXED_HP
         player.fireTicks = 0
@@ -280,19 +282,15 @@ class PlayerDownedService(
             else -> Unit
         }
 
-        reviveInvulnerableUntilTick[targetId] =
-            Bukkit.getCurrentTick().toLong() + DownedBalance.POST_REVIVE_INVULNERABLE_TICKS
-
         val player = Bukkit.getPlayer(targetId) ?: return@completeRescue
         val maxHp = player.getAttribute(Attribute.MAX_HEALTH)?.value ?: 20.0
         player.setPose(Pose.STANDING, false)
         player.health = DownedLogic.computeRevivedHealth(maxHp, source)
         player.fireTicks = 0
-        player.noDamageTicks = DownedBalance.POST_REVIVE_INVULNERABLE_TICKS.toInt()
+        grantReviveProtection(player)
 
         val fxLoc = player.location.clone().add(0.0, 1.0, 0.0)
         player.world.spawnParticle(Particle.HEART, fxLoc, 8, 0.45, 0.4, 0.45, 0.05)
-        player.world.spawnParticle(Particle.TOTEM_OF_UNDYING, fxLoc, 16, 0.4, 0.5, 0.4, 0.08)
         player.world.playSound(fxLoc, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.25f)
         player.world.playSound(fxLoc, Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.3f)
 
@@ -375,6 +373,7 @@ class PlayerDownedService(
     }
 
     private fun tickLoop() {
+        reviveProtection.expire()
         if (isSessionPaused() || downedStates.isEmpty()) return
         val capableCount = countCapableResponders()
         val radiusSq = DownedBalance.REVIVE_SNEAK_RADIUS * DownedBalance.REVIVE_SNEAK_RADIUS
@@ -571,6 +570,11 @@ class PlayerDownedService(
         }
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    fun onKnockback(event: EntityKnockbackEvent) {
+        if (event.entity is Player && isReviveInvulnerable(event.entity.uniqueId)) event.isCancelled = true
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     fun onPlayerDeathSafetyNet(event: PlayerDeathEvent) {
         val player = event.player
@@ -580,15 +584,18 @@ class PlayerDownedService(
         if (!isActiveParticipant) return
 
         event.isCancelled = true
-        event.reviveHealth = DownedBalance.DOWNED_FIXED_HP
+        val protected = isReviveInvulnerable(player.uniqueId)
+        event.reviveHealth = if (protected) player.health.coerceAtLeast(1.0) else DownedBalance.DOWNED_FIXED_HP
         event.setShouldPlayDeathSound(false)
         event.keepInventory = true
         event.keepLevel = true
         event.drops.clear()
         event.deathMessage(null)
-        Bukkit.getScheduler().runTask(plugin, Runnable {
-            if (player.isOnline) enterDowned(player)
-        })
+        if (!protected) {
+            Bukkit.getScheduler().runTask(plugin, Runnable {
+                if (player.isOnline) enterDowned(player)
+            })
+        }
     }
 
     // ---- 救助操作 ----
@@ -687,7 +694,7 @@ class PlayerDownedService(
 
     internal fun clearDepartingPlayer(player: Player) {
         val id = player.uniqueId
-        reviveInvulnerableUntilTick.remove(id)
+        reviveProtection.remove(id)
         if (downedStates.remove(id) == null) return
         despawnVisuals(id)
         player.setPose(Pose.STANDING, false)

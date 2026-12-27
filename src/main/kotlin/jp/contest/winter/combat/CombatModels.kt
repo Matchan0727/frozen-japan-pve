@@ -11,6 +11,7 @@ import jp.contest.winter.world.HearthRegion
 import org.bukkit.util.Vector
 import org.bukkit.Material
 import org.bukkit.NamespacedKey
+import jp.contest.winter.core.ShippedConfigs
 import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.plugin.java.JavaPlugin
@@ -49,7 +50,7 @@ object CombatBalance {
     const val BEAN_SPREAD_DEGREES: Double = 2.5
     const val BEAN_PROJECTILE_SPEED: Double = 2.35
     const val BEAN_PROJECTILE_MAX_LIFETIME_TICKS: Int = 30
-    const val BEAN_BASE_DAMAGE: Double = 1.8
+    const val BEAN_BASE_DAMAGE: Double = 1.6
     const val BEAN_ONI_MULTIPLIER: Double = 1.5
     const val BEAN_HIT_NO_DAMAGE_TICKS: Int = 2
     const val BEAN_DRY_FIRE_MESSAGE_COOLDOWN_MILLIS: Long = 1_200L
@@ -105,17 +106,8 @@ object CombatBalance {
     const val SNOW_ONI_JUMP_LAND_RADIUS: Double = 5.5
 
     // ---- 開口予備動作・餅詰まりクリティカル・大技キャンセル ----
-    const val BANDIT_MOUTH_OPEN_INITIAL_MIN_TICKS: Long = 260L
-    const val BANDIT_MOUTH_OPEN_INITIAL_MAX_TICKS: Long = 520L
-    const val BANDIT_MOUTH_OPEN_INTERVAL_MIN_TICKS: Long = 420L
-    const val BANDIT_MOUTH_OPEN_INTERVAL_MAX_TICKS: Long = 600L
-    const val MOUTH_OPEN_LAUNCHER_INITIAL_MIN_TICKS: Long = 40L
-    const val MOUTH_OPEN_LAUNCHER_INITIAL_MAX_TICKS: Long = 140L
     const val BANDIT_STUFFED_STUN_TICKS: Long = 80L
     const val BANDIT_STUFFED_BONUS_DAMAGE: Double = 10.0
-    const val SNOW_ONI_MOUTH_OPEN_INITIAL_TICKS: Long = 180L
-    const val SNOW_ONI_MOUTH_OPEN_INTERVAL_MIN_TICKS: Long = 320L
-    const val SNOW_ONI_MOUTH_OPEN_INTERVAL_MAX_TICKS: Long = 420L
     const val SNOW_ONI_CANCEL_STUN_TICKS: Long = 50L
     const val SNOW_ONI_CANCEL_BONUS_DAMAGE: Double = 16.0
     const val FORCE_OPEN_DURATION_TICKS: Long = 100L
@@ -150,8 +142,6 @@ internal class SnowOniBreakBudget(configuredLimit: Int) {
 data class CombatTuning(
     val banditMeleeCooldownTicks: Long = CombatBalance.BANDIT_MELEE_COOLDOWN_TICKS,
     val banditBlockHitsToBreak: Int = CombatBalance.BANDIT_BLOCK_HITS_TO_BREAK,
-    val banditMouthOpenIntervalMinTicks: Long = CombatBalance.BANDIT_MOUTH_OPEN_INTERVAL_MIN_TICKS,
-    val banditMouthOpenIntervalMaxTicks: Long = CombatBalance.BANDIT_MOUTH_OPEN_INTERVAL_MAX_TICKS,
     val oniMinionBlockHitsToBreak: Int = CombatBalance.ONI_MINION_BLOCK_HITS_TO_BREAK,
     val snowOniStepHeight: Double = CombatBalance.SNOW_ONI_STEP_HEIGHT,
     val snowOniMeleeCooldownTicks: Long = CombatBalance.SNOW_ONI_MELEE_COOLDOWN_TICKS,
@@ -174,8 +164,6 @@ data class CombatTuning(
     val snowOniBoulderSplashRadius: Double = CombatBalance.SNOW_ONI_BOULDER_SPLASH_RADIUS,
     val snowOniBoulderHearthHitRadius: Double = CombatBalance.SNOW_ONI_BOULDER_HEARTH_HIT_RADIUS,
     val snowOniSummon: OniSummonRules = OniSummonRules(),
-    val snowOniMouthOpenIntervalMinTicks: Long = CombatBalance.SNOW_ONI_MOUTH_OPEN_INTERVAL_MIN_TICKS,
-    val snowOniMouthOpenIntervalMaxTicks: Long = CombatBalance.SNOW_ONI_MOUTH_OPEN_INTERVAL_MAX_TICKS,
     val mouthOpen: MouthOpenRules = MouthOpenRules(),
     val snowOniCrushIntervalTicks: Long = CombatBalance.SNOW_ONI_CRUSH_INTERVAL_TICKS,
     val snowOniCrushForwardReach: Double = CombatBalance.SNOW_ONI_CRUSH_FORWARD_REACH,
@@ -198,6 +186,7 @@ data class CombatTuning(
         val DEFAULT = CombatTuning()
 
         fun load(plugin: JavaPlugin): CombatTuning {
+            ShippedConfigs.refresh(plugin, RESOURCE_PATH)
             val file = File(plugin.dataFolder, RESOURCE_PATH)
             if (!file.exists()) {
                 file.parentFile?.mkdirs()
@@ -229,18 +218,18 @@ data class CombatTuning(
         private fun readMouthOpen(s: ConfigurationSection?): MouthOpenRules {
             val d = MouthOpenRules()
             if (s == null) return d
-            fun range(key: String, default: LongRange, least: Long): LongRange {
-                val min = s.getLong("$key-min-ticks", default.first).coerceAtLeast(least)
+            fun range(key: String, default: LongRange): LongRange {
+                val min = s.getLong("$key-min-ticks", default.first).coerceAtLeast(default.first)
                 return min..s.getLong("$key-max-ticks", default.last).coerceAtLeast(min)
             }
             return MouthOpenRules(
                 launcherRange = s.getDouble("launcher-range", d.launcherRange).coerceIn(0.0, 32.0),
-                chance = s.getDouble("chance", d.chance).coerceIn(0.0, 1.0),
+                chance = s.getDouble("chance", d.chance).coerceIn(0.0, 0.20),
                 checkIntervalTicks = s.getLong("check-interval-ticks", d.checkIntervalTicks).coerceAtLeast(10L),
-                guaranteeTicks = s.getLong("guarantee-ticks", d.guaranteeTicks).coerceAtLeast(0L),
-                smallCooldownTicks = range("small-cooldown", d.smallCooldownTicks, 20L),
-                bossCooldownTicks = range("boss-cooldown", d.bossCooldownTicks, 20L),
-                durationTicks = range("duration", d.durationTicks, 10L)
+                smallCooldownTicks = range("small-cooldown", d.smallCooldownTicks),
+                bossCooldownTicks = range("boss-cooldown", d.bossCooldownTicks),
+                smallDurationTicks = s.getLong("small-duration-ticks", d.smallDurationTicks).coerceIn(26L, 36L),
+                bossDurationTicks = s.getLong("boss-duration-ticks", d.bossDurationTicks).coerceIn(26L, 36L)
             )
         }
 
@@ -249,23 +238,12 @@ data class CombatTuning(
             val b = yaml.getConfigurationSection("bandit")
             val m = yaml.getConfigurationSection("oni-minion")
             val s = yaml.getConfigurationSection("snow-oni")
-            val bMin = (b?.getLong("mouth-open-interval-min-ticks", d.banditMouthOpenIntervalMinTicks)
-                ?: d.banditMouthOpenIntervalMinTicks).coerceAtLeast(20L)
-            val bMax = (b?.getLong("mouth-open-interval-max-ticks", d.banditMouthOpenIntervalMaxTicks)
-                ?: d.banditMouthOpenIntervalMaxTicks).coerceAtLeast(bMin)
-            val sMin = (s?.getLong("mouth-open-interval-min-ticks", d.snowOniMouthOpenIntervalMinTicks)
-                ?: d.snowOniMouthOpenIntervalMinTicks).coerceAtLeast(20L)
-            val sMax = (s?.getLong("mouth-open-interval-max-ticks", d.snowOniMouthOpenIntervalMaxTicks)
-                ?: d.snowOniMouthOpenIntervalMaxTicks).coerceAtLeast(sMin)
-
             return CombatTuning(
                 bear = BearTuning.read(yaml, warn),
                 banditMeleeCooldownTicks = (b?.getLong("melee-cooldown-ticks", d.banditMeleeCooldownTicks)
                     ?: d.banditMeleeCooldownTicks).coerceAtLeast(0L),
                 banditBlockHitsToBreak = (b?.getInt("block-hits-to-break", d.banditBlockHitsToBreak)
                     ?: d.banditBlockHitsToBreak).coerceAtLeast(1),
-                banditMouthOpenIntervalMinTicks = bMin,
-                banditMouthOpenIntervalMaxTicks = bMax,
                 oniMinionBlockHitsToBreak = (m?.getInt("block-hits-to-break", d.oniMinionBlockHitsToBreak)
                     ?: d.oniMinionBlockHitsToBreak).coerceAtLeast(1),
                 snowOniStepHeight = (s?.getDouble("step-height", d.snowOniStepHeight)
@@ -306,8 +284,6 @@ data class CombatTuning(
                 snowOniBoulderHearthHitRadius = (s?.getDouble("boulder-hearth-hit-radius", d.snowOniBoulderHearthHitRadius)
                     ?: d.snowOniBoulderHearthHitRadius).coerceAtLeast(1.0),
                 snowOniSummon = readSummon(s),
-                snowOniMouthOpenIntervalMinTicks = sMin,
-                snowOniMouthOpenIntervalMaxTicks = sMax,
                 mouthOpen = readMouthOpen(yaml.getConfigurationSection("mouth-open")),
                 snowOniCrushIntervalTicks = (s?.getLong("crush-interval-ticks", d.snowOniCrushIntervalTicks)
                     ?: d.snowOniCrushIntervalTicks).coerceIn(4L, 6L),

@@ -17,7 +17,7 @@ object DownedBalance {
     const val DOWNED_FIXED_HP: Double = 1.0
     const val REVIVE_HP_RATIO: Double = 0.65
     const val EMERGENCY_REVIVE_HP_RATIO: Double = 0.60
-    const val POST_REVIVE_INVULNERABLE_TICKS: Long = 60L // 3.0秒
+    const val POST_REVIVE_INVULNERABLE_TICKS: Long = 80L // 4.0秒
     const val REVIVE_SNEAK_RADIUS: Double = 3.0
     const val SNEAK_REVIVE_PER_10TICKS: Double = 14.5 // 約 3.5秒で100%
     const val INTERACT_REVIVE_AMOUNT: Double = 7.5
@@ -188,4 +188,28 @@ object DownedLogic {
         val index = (((angleDeg + 22.5) / 45.0).toInt()) % 8
         return DIRECTIONS_8[index] to dist
     }
+}
+
+/** 救助から一定 tick だけ有効な、プレイヤーごとの保護状態。 */
+internal class ReviveProtection(private val currentTick: () -> Long) {
+    private val invulnerableUntilTick = mutableMapOf<UUID, Long>()
+
+    fun grant(playerId: UUID) {
+        invulnerableUntilTick[playerId] = currentTick() + DownedBalance.POST_REVIVE_INVULNERABLE_TICKS
+    }
+
+    fun isProtected(playerId: UUID): Boolean =
+        invulnerableUntilTick[playerId]?.let { currentTick() < it } ?: false
+
+    fun expire() {
+        if (invulnerableUntilTick.isEmpty()) return
+        val now = currentTick()
+        invulnerableUntilTick.values.removeIf { it <= now }
+    }
+
+    fun remove(playerId: UUID) {
+        invulnerableUntilTick.remove(playerId)
+    }
+
+    fun clear() = invulnerableUntilTick.clear()
 }

@@ -331,8 +331,8 @@ class EnemyOverhaulLogicTest {
         assertTrue(tuning.snowOniBoulderHearthDamage >= 14.0)
 
         // 近くにお餅ランチャー所持者がいないときの開口頻度（頻繁に開かない）
-        assertTrue(tuning.banditMouthOpenIntervalMinTicks >= 400L)
-        assertTrue(tuning.snowOniMouthOpenIntervalMinTicks >= 300L)
+        assertTrue(tuning.mouthOpen.smallCooldownTicks.first >= 440L)
+        assertTrue(tuning.mouthOpen.bossCooldownTicks.first >= 520L)
 
         assertEquals(8, PlayerCountScaler().concurrentLimit(1))
         assertEquals(18, PlayerCountScaler().concurrentLimit(6))
