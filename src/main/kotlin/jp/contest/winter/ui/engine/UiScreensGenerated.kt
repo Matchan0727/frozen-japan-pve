@@ -681,17 +681,36 @@ internal val screens = listOf(
         "page" to UiSlot(129, 144, 42, "center"),
     )),
 ).associateBy { it.id }
+internal const val GUIDE_FONT_SCALE = 3
 internal val guideAdvances: Map<Char, Int> = buildMap {
-    " ".forEach { put(it, 3) }
+    " ".forEach { put(it, 2) }
     "　".forEach { put(it, 8) }
-    "'`".forEach { put(it, 3) }
-    "!(),.:;Iil|".forEach { put(it, 4) }
-    "\"*-/[\\]cfjrstx".forEach { put(it, 5) }
-    "\$0123456789?BCEFJKLPRSTXYZ^_abdeghknopquvyz{}".forEach { put(it, 6) }
-    "#&+<=>ADGHNOQUVw~".forEach { put(it, 7) }
-    "%@MWm".forEach { put(it, 8) }
-    "→、。々あいうえおかがきくけこさしじすずせぜただちっつづてでとどなにのはびぶへべまみめもやよらりるれろわをんアイウカガキクグゲサシジスゼソダチットドニバビピフブプペマムャラリルレロン・ー一上下不中乗了人以仲伐休会体作使修倒備入全共具内再冬冷凍出分切初別制前剣副力加助効動化北半印危原参反収取受口古叩召台右各合同品員喚器回団囲図地場壊変大奥始子字守完定寒寝対射就山岩工左市布師帰帳常度張強弾待後得御復心必念急憩成戦房所手技投択押抽担拠持捗掘採接揃搬撃操支放救敗散数敵料断新方早映春時暖更最月木本材果枠柵業楽横橙欄次止正武毎気水氷汁泉波洞流消混温湯源準滅漬火炉炭点無然焼熊熱物特狙獲理用町画番発盗目直盾真着矢短石確示票福秒移空窟立第策管箱節米納素終結給続縄縮績繰置者耐能自臼色花荷菜薄薪行術街衛衝表装裏製襲要覧観解計記設試認調豆象費資賽走身車転軽込迎近返迷送途通連進遊運過選避還配野金鉄鉱銭鍋長開間闘防降限除険集離雪震霜青面音順類飛食餅鬼魚黄！（）＋／～".forEach { put(it, 9) }
-    "低".forEach { put(it, 10) }
+    "!',.I`il".forEach { put(it, 4) }
+    "\"()-:;jr|".forEach { put(it, 5) }
+    "\$*/EFJLS[\\]_abcdefghknopqstuvxyz{}".forEach { put(it, 6) }
+    "#&0123456789<>?ABCDGHKNOPRTUVXYZ^~".forEach { put(it, 7) }
+    "%+=@MQmw".forEach { put(it, 8) }
+    "W".forEach { put(it, 9) }
+    "→、。々あいうえおかがきくけこさしじすずせぜただちっつづてでとどなにのはびぶへべまみめもやよらりるれろわをんアイウカガキクグゲサシジスゼソダチットドニバビピフブプペマムャラリルレロン・ー一上下不中乗了人以仲伐休会低体作使修倒備入全共具内再冬冷凍出分切初別制前剣副力加助効動化北半印危原参反収取受口古叩召台右各合同品員喚器回団囲図地場壊変大奥始子字守完定寒寝対射就山岩工左市布師帰帳常度張強弾待後得御復心必念急憩成戦房所手技投択押抽担拠持捗掘採接揃搬撃操支放救敗散数敵料断新方早映春時暖更最月木本材果枠柵業楽横橙欄次止正武毎気水氷汁泉波洞流消混温湯源準滅漬火炉炭点無然焼熊熱物特狙獲理用町画番発盗目直盾真着矢短石確示票福秒移空窟立第策管箱節米納素終結給続縄縮績繰置者耐能自臼色花荷菜薄薪行術街衛衝表装裏製襲要覧観解計記設試認調豆象費資賽走身車転軽込迎近返迷送途通連進遊運過選避還配野金鉄鉱銭鍋長開間闘防降限除険集離雪震霜青面音順類飛食餅鬼魚黄！（）＋／～".forEach { put(it, 10) }
+}
+internal val guideNaturalAdvances: Map<Char, Int> = buildMap {
+    "'`".forEach { put(it, 6) }
+    ", ".forEach { put(it, 7) }
+    "!.Iil".forEach { put(it, 8) }
+    "():;j|".forEach { put(it, 9) }
+    "\"".forEach { put(it, 10) }
+    "-r".forEach { put(it, 11) }
+    "*/[\\]cfstx".forEach { put(it, 12) }
+    "Jaekvyz{}".forEach { put(it, 13) }
+    "\$EFLS_bdghnopqu".forEach { put(it, 14) }
+    "0123456789?ABCKPRTVXYZ^".forEach { put(it, 15) }
+    "#<>DU~".forEach { put(it, 16) }
+    "&GHNOQ".forEach { put(it, 17) }
+    "+=w".forEach { put(it, 18) }
+    "m".forEach { put(it, 19) }
+    "%@M".forEach { put(it, 20) }
+    "W".forEach { put(it, 21) }
+    "→、。々あいうえおかがきくけこさしじすずせぜただちっつづてでとどなにのはびぶへべまみめもやよらりるれろわをんアイウカガキクグゲサシジスゼソダチットドニバビピフブプペマムャラリルレロン・ー一上下不中乗了人以仲伐休会低体作使修倒備入全共具内再冬冷凍出分切初別制前剣副力加助効動化北半印危原参反収取受口古叩召台右各合同品員喚器回団囲図地場壊変大奥始子字守完定寒寝対射就山岩工左市布師帰帳常度張強弾待後得御復心必念急憩成戦房所手技投択押抽担拠持捗掘採接揃搬撃操支放救敗散数敵料断新方早映春時暖更最月木本材果枠柵業楽横橙欄次止正武毎気水氷汁泉波洞流消混温湯源準滅漬火炉炭点無然焼熊熱物特狙獲理用町画番発盗目直盾真着矢短石確示票福秒移空窟立第策管箱節米納素終結給続縄縮績繰置者耐能自臼色花荷菜薄薪行術街衛衝表装裏製襲要覧観解計記設試認調豆象費資賽走身車転軽込迎近返迷送途通連進遊運過選避還配野金鉄鉱銭鍋長開間闘防降限除険集離雪震霜青面音順類飛食餅鬼魚黄！（）＋／～　".forEach { put(it, 24) }
 }
 internal data class CraftArt(val tile: Int, val trait: String, val lines: List<String>, val panel: List<Int>)
 internal val craftArt = mapOf(

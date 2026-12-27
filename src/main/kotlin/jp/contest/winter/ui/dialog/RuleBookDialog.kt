@@ -139,6 +139,7 @@ internal class RuleBookDialog(private val router: UiClickRouter, private val set
     }
 
     internal data class Page(val screen: UiScreen, val fields: List<Overlay>, val page: Int, val total: Int)
+    private data class BodyLine(val text: String, val indent: Int)
 
     companion object {
         private const val SCREEN = "rule_book"
@@ -148,9 +149,10 @@ internal class RuleBookDialog(private val router: UiClickRouter, private val set
             val tip = template.slots.getValue("tip")
             val lineSlots = template.slots.keys.filter { it.startsWith("line_") }.sorted()
             val capacity = lineSlots.size
-            val pages = mutableListOf(mutableListOf<String>())
+            val pages = mutableListOf(mutableListOf<BodyLine>())
             for ((title, body) in tab.rows(settings)) {
-                val lines = wrap("$title　$body", tip.maxWidth)
+                val prefix = "$title　"
+                val lines = wrap(prefix + body, tip.maxWidth, guideTextWidth(prefix))
                 if (lines.size <= capacity && pages.last().size + lines.size > capacity) pages.add(mutableListOf())
                 for (line in lines) {
                     if (pages.last().size == capacity) pages.add(mutableListOf())
@@ -164,25 +166,33 @@ internal class RuleBookDialog(private val router: UiClickRouter, private val set
             screen = screen.copy(buttons = screen.buttons.filterNot { it.id in disabled })
             val fields = listOf(template.field("tip", tab.tip, 0x94391D, guideFont = true),
                 template.field("page", "${page + 1} / ${pages.size}", guideFont = true)) +
-                pages[page].mapIndexed { index, line -> template.field(lineSlots[index], line, guideFont = true) }
+                pages[page].mapIndexed { index, line ->
+                    val slot = template.slots.getValue(lineSlots[index])
+                    Overlay(slot.y / 9, slot.x + line.indent, line.text, guideFont = true)
+                }
             return Page(screen, fields, page, pages.size)
         }
 
-        private fun wrap(text: String, width: Int): List<String> = buildList {
+        private fun wrap(text: String, width: Int, indent: Int): List<BodyLine> = buildList {
             val breaks = BreakIterator.getLineInstance(Locale.JAPANESE).apply { setText(text) }
             var start = 0
             while (start < text.length) {
                 var limit = start
-                var pixels = 0
+                val lineIndent = if (start == 0) 0 else indent
                 while (limit < text.length) {
                     val next = limit + Character.charCount(text.codePointAt(limit))
-                    pixels += guideTextWidth(text.substring(limit, next))
-                    if (pixels > width) break
+                    if (guideTextWidth(text.substring(start, next)) + lineIndent > width) break
                     limit = next
                 }
                 val boundary = if (breaks.isBoundary(limit)) limit else breaks.preceding(limit)
-                val end = if (boundary > start) boundary else limit
-                add(text.substring(start, end))
+                var end = if (boundary > start) boundary else limit
+                // 数文字だけが次行に残る場合は、行の後半にある文末で折り返す。
+                if (end < text.length && guideTextWidth(text.substring(end)) < width / 6) {
+                    val midpoint = start + (end - start + 1) / 2
+                    val sentence = (end downTo midpoint).firstOrNull { it > start && text[it - 1] in "。！？" && breaks.isBoundary(it) }
+                    if (sentence != null) end = sentence
+                }
+                add(BodyLine(text.substring(start, end), lineIndent))
                 start = end
             }
         }

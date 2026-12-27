@@ -34,7 +34,7 @@ class RuleBookDialogTest {
                     val body = view.fields.filter { it.row in bodyRows }
                     assertTrue(body.isNotEmpty())
                     assertEquals(body.size, body.distinctBy { it.row }.size)
-                    assertTrue(body.all { it.x == tip.x && guideTextWidth(it.text) <= tip.maxWidth })
+                    assertTrue(body.all { it.x >= tip.x && it.x - tip.x + guideTextWidth(it.text) <= tip.maxWidth })
                     assertTrue(view.fields.all { it.guideFont })
                     val missingGlyphs = view.fields.flatMap { field -> field.text.filterNot(guideAdvances::containsKey).toList() }.toSet()
                     assertTrue(missingGlyphs.isEmpty(), "${tab.label} の ${index + 1} ページ目に未収録の文字: $missingGlyphs")
@@ -56,6 +56,23 @@ class RuleBookDialogTest {
         val flow = GuideTab.FLOW.rows(settings)
         assertTrue(flow.any { it.first == "途中参加" })
         assertFalse(flow.any { it.first == "初参加" })
+    }
+
+    @Test fun inlineLatinTextUsesNaturalAdvancesAndContinuationFollowsDescription() {
+        assertEquals(14, guideTextWidth("Lv1"))
+        assertEquals(53, guideTextWidth("/winter guide"))
+        val template = screens.getValue("rule_book")
+        val x = template.slots.getValue("line_0").x
+        val first = RuleBookDialog.render(GuideTab.HELP, settings, 0)
+        val paragraphs = (0 until first.total).flatMap { RuleBookDialog.render(GuideTab.HELP, settings, it).fields }
+            .filter { it.row in 7..13 }
+        val opening = paragraphs.single { it.text.startsWith("本を開く　") }
+        assertTrue("/winter guide でも開ける" in opening.text)
+        val prefix = "場所変更　"
+        val location = paragraphs.indexOfFirst { it.text.startsWith(prefix) }
+        assertTrue(location >= 0)
+        assertEquals(x + guideTextWidth(prefix), paragraphs[location + 1].x)
+        assertEquals("クリックや数字キーで操作", paragraphs[location + 1].text)
     }
 
     private fun assertContinuousPanel(canvas: Component, buttons: List<UiButton>, rowCount: Int) {

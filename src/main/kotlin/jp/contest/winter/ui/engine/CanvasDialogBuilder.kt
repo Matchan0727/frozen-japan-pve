@@ -24,7 +24,9 @@ import org.bukkit.inventory.ItemStack
 internal data class Overlay(val row: Int, val x: Int, val text: String = "", val part: String? = null,
                             val color: Int = 0x4A3423, val tile: Int? = null, val guideFont: Boolean = false)
 
-internal fun guideTextWidth(text: String): Int = text.sumOf { guideAdvances[it] ?: guideAdvances.getValue('?') }
+private fun guideWidthInAtlas(char: Char): Int = guideNaturalAdvances[char] ?: guideNaturalAdvances.getValue('?')
+private fun guidePixels(atlasWidth: Int): Int = (atlasWidth + GUIDE_FONT_SCALE / 2) / GUIDE_FONT_SCALE
+internal fun guideTextWidth(text: String): Int = guidePixels(text.sumOf(::guideWidthInAtlas))
 
 internal fun UiScreen.field(key: String, text: String, color: Int = 0x4A3423, guideFont: Boolean = false): Overlay {
     val slot = slots.getValue(key)
@@ -130,8 +132,27 @@ internal object CanvasDialogBuilder {
                 }
                 val width = if (field.guideFont) {
                     val text = field.text.map { if (it in guideAdvances) it else '?' }.joinToString("")
-                    canvas.append(Component.text(text, TextColor.color(field.color)).font(guideFont))
-                    guideTextWidth(text)
+                    val color = TextColor.color(field.color)
+                    var runStart = 0
+                    var atlasWidth = 0
+                    var pixels = 0
+                    for ((index, char) in text.withIndex()) {
+                        atlasWidth += guideWidthInAtlas(char)
+                        val next = guidePixels(atlasWidth)
+                        val correction = next - pixels - guideAdvances.getValue(char)
+                        pixels = next
+                        // ビットマップ固有の送りをフォント本来の送りへ戻す。
+                        // 文字ごとに丸めず、行頭からの位置を丸めて誤差を蓄積させない。
+                        if (correction != 0) {
+                            canvas.append(Component.text(text.substring(runStart, index + 1), color).font(guideFont))
+                            canvas.append(shift(correction))
+                            runStart = index + 1
+                        }
+                    }
+                    if (runStart < text.length) {
+                        canvas.append(Component.text(text.substring(runStart), color).font(guideFont))
+                    }
+                    pixels
                 } else HudLayout.appendText(canvas, field.text, field.color)
                 cursor = field.x + width
             }
