@@ -25,7 +25,6 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * 複数リソースパックの同時配信・SHA-1解決・再読込配信を担うサービス。
@@ -39,7 +38,9 @@ class ResourcePackService(
     }
 
     private val miniMessage = MiniMessage.miniMessage()
-    private val reloading = AtomicBoolean(false)
+    // 待機列と配信対象の更新はサーバースレッドで行う。
+    private val joins = PackJoinQueue()
+    private var reload: CompletableFuture<ResourcePackReloadResult>? = null
 
     @Volatile
     private var settings: ResourcePackSettings = ResourcePackSettings()
@@ -59,7 +60,6 @@ class ResourcePackService(
     private var httpClient: HttpClient? = null
 
     override fun onEnable() {
-        ensureDefaultConfigExists()
         ioExecutor = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "winter-rp-loader").apply { isDaemon = true }
         }
@@ -73,6 +73,11 @@ class ResourcePackService(
     }
 
     override fun onDisable() {
+        joins.reset()
+        reload?.cancel(false)
+        reload = null
+        activePacks = emptyList()
+        settings = ResourcePackSettings()
         playerPackStatuses.clear()
         ioExecutor?.shutdownNow()
         ioExecutor = null
@@ -81,145 +86,133 @@ class ResourcePackService(
 
     @EventHandler
     fun onPlayerJoin(event: PlayerJoinEvent) {
-        val currentSettings = settings
-        if (!currentSettings.enabled || !currentSettings.sendOnJoin) return
-        if (activePacks.isEmpty()) return
+        if (ioExecutor == null || (reload == null && (!settings.enabled || !settings.sendOnJoin))) return
+        val id = event.player.uniqueId
+        val ticket = joins.register(id)
+        val delay = settings.joinDelayTicks
+        if (delay == 0L) {
+            readyToSend(id, ticket)
+        } else {
+            Bukkit.getScheduler().runTaskLater(plugin, Runnable { readyToSend(id, ticket) }, delay)
+        }
+    }
 
-        val playerId = event.player.uniqueId
-        val delayTicks = currentSettings.joinDelayTicks
-        if (delayTicks <= 0L) {
-            sendToPlayer(event.player)
+    private fun readyToSend(id: UUID, ticket: Long) {
+        if (!joins.ready(id, ticket) || reload != null) return
+        val current = settings
+        if (!current.enabled || !current.sendOnJoin || current.packs.none {
+                it.enabled && ResourcePackConfigCodec.normalizeSha1(it.sha1) == null
+            }) {
+            sendWaiting()
             return
         }
-        Bukkit.getScheduler().runTaskLater(
-            plugin,
-            Runnable {
-                val player = Bukkit.getPlayer(playerId) ?: return@Runnable
-                if (!player.isOnline) return@Runnable
-                sendToPlayer(player)
-            },
-            delayTicks
-        )
+        when (joins.check(System.nanoTime())) {
+            PackJoinQueue.Check.WAIT -> return
+            PackJoinQueue.Check.REUSE -> sendWaiting()
+            PackJoinQueue.Check.START -> {
+                val executor = ioExecutor ?: return
+                val generation = joins.generation
+                val previous = activePacks
+                resolveAsync(executor, { resolveAllPacks(current, previous) }) { result ->
+                    // 手動再読込が始まった場合はそちらの結果で配信する。
+                    if (generation != joins.generation) return@resolveAsync
+                    val resolution = result.getOrNull()
+                    joins.finish(resolution?.errors?.isEmpty() == true)
+                    if (resolution != null) {
+                        val changed = activePacks != resolution.resolved
+                        activePacks = resolution.resolved
+                        lastErrors = resolution.errors
+                        if (changed || lastErrors.isNotEmpty()) logReloadSummary(current, resolution)
+                    } else {
+                        lastErrors = listOf("参加時のパック確認に失敗しました: ${result.exceptionOrNull()?.message}")
+                        plugin.logger.warning("[ResourcePack] ${lastErrors.first()}")
+                    }
+                    sendWaiting()
+                }
+            }
+        }
+    }
+
+    private fun sendWaiting() {
+        val waiting = joins.drain()
+        if (!settings.enabled || !settings.sendOnJoin || activePacks.isEmpty()) return
+        for (id in waiting) {
+            val player = Bukkit.getPlayer(id) ?: continue
+            if (player.isOnline) sendToPlayer(player)
+        }
     }
 
     @EventHandler
     fun onPlayerQuit(event: PlayerQuitEvent) {
+        joins.remove(event.player.uniqueId)
         playerPackStatuses.remove(event.player.uniqueId)
     }
 
-    /**
-     * 設定ファイルを非同期で再読込・SHA-1解決し、必要に応じてオンライン全員へ反映する。
-     */
-    fun reloadAsync(broadcastToOnline: Boolean): CompletableFuture<ResourcePackReloadResult> {
-        val future = CompletableFuture<ResourcePackReloadResult>()
-        val executor = ioExecutor
-        if (executor == null || executor.isShutdown) {
-            future.complete(
-                ResourcePackReloadResult(
-                    loadedCount = 0,
-                    skippedCount = 0,
-                    errors = listOf("リソースパックサービスが稼働していません。"),
-                    removedPackIds = emptyList(),
-                    pushedPlayerCount = 0
-                )
-            )
-            return future
-        }
-
-        if (!reloading.compareAndSet(false, true)) {
-            future.complete(
-                ResourcePackReloadResult(
-                    loadedCount = activePacks.size,
-                    skippedCount = 0,
-                    errors = listOf("既にリソースパックの再読込が実行中です。"),
-                    removedPackIds = emptyList(),
-                    pushedPlayerCount = 0
-                )
-            )
-            return future
-        }
-
+    private fun <T> resolveAsync(
+        executor: ExecutorService,
+        load: () -> T,
+        apply: (Result<T>) -> Unit
+    ) {
+        val scheduler = Bukkit.getScheduler()
         executor.submit {
-            try {
-                ensureDefaultConfigExists()
-                val loadedSettings = loadSettingsFromDisk()
-                val resolution = resolveAllPacks(loadedSettings)
-
-                if (!plugin.isEnabled) {
-                    reloading.set(false)
-                    future.complete(
-                        ResourcePackReloadResult(
-                            loadedCount = resolution.resolved.size,
-                            skippedCount = resolution.skippedCount,
-                            errors = resolution.errors,
-                            removedPackIds = emptyList(),
-                            pushedPlayerCount = 0
-                        )
-                    )
-                    return@submit
-                }
-
-                Bukkit.getScheduler().runTask(
-                    plugin,
-                    Runnable {
-                        try {
-                            val previousIds = activePacks.map { it.uuid }
-                            val newIds = resolution.resolved.map { it.uuid }
-                            val removedIds = ResourcePackConfigCodec.buildRemoveIds(previousIds, newIds)
-
-                            settings = loadedSettings
-                            activePacks = resolution.resolved
-                            lastErrors = resolution.errors
-
-                            // 削除・無効化されたパックの追跡情報を掃除し、オンラインプレイヤーから解除
-                            if (removedIds.isNotEmpty()) {
-                                val removedSet = removedIds.toSet()
-                                playerPackStatuses.values.forEach { map ->
-                                    removedSet.forEach { map.remove(it) }
-                                }
-                                if (broadcastToOnline) {
-                                    Bukkit.getOnlinePlayers().forEach { player ->
-                                        player.removeResourcePacks(removedIds)
-                                    }
-                                }
-                            }
-
-                            var pushedCount = 0
-                            if (broadcastToOnline && loadedSettings.enabled && resolution.resolved.isNotEmpty()) {
-                                pushedCount = sendToAllOnline()
-                            }
-
-                            logReloadSummary(loadedSettings, resolution)
-
-                            future.complete(
-                                ResourcePackReloadResult(
-                                    loadedCount = resolution.resolved.size,
-                                    skippedCount = resolution.skippedCount,
-                                    errors = resolution.errors,
-                                    removedPackIds = removedIds,
-                                    pushedPlayerCount = pushedCount
-                                )
-                            )
-                        } finally {
-                            reloading.set(false)
-                        }
-                    }
-                )
-            } catch (ex: Exception) {
-                reloading.set(false)
-                plugin.logger.warning("[ResourcePack] 設定の再読込に失敗しました: ${ex.message}")
-                future.complete(
-                    ResourcePackReloadResult(
-                        loadedCount = activePacks.size,
-                        skippedCount = 0,
-                        errors = listOf("再読込エラー: ${ex.message ?: ex.javaClass.simpleName}"),
-                        removedPackIds = emptyList(),
-                        pushedPlayerCount = 0
-                    )
-                )
+            val result = runCatching(load)
+            if (!executor.isShutdown && plugin.isEnabled) {
+                scheduler.runTask(plugin, Runnable {
+                    if (ioExecutor === executor && plugin.isEnabled) apply(result)
+                })
             }
         }
+    }
 
+    /** 設定を再読込する。自動確認中でも手動再読込を優先する。 */
+    fun reloadAsync(broadcastToOnline: Boolean): CompletableFuture<ResourcePackReloadResult> {
+        fun failure(message: String) = ResourcePackReloadResult(activePacks.size, 0, listOf(message), emptyList(), 0)
+        val executor = ioExecutor
+        if (executor == null || executor.isShutdown) {
+            return CompletableFuture.completedFuture(failure("リソースパックサービスが稼働していません。"))
+        }
+        if (reload != null) {
+            return CompletableFuture.completedFuture(failure("既にリソースパックの再読込が実行中です。"))
+        }
+        val future = CompletableFuture<ResourcePackReloadResult>()
+        reload = future
+        joins.invalidate()
+        val previous = activePacks
+        resolveAsync(executor, {
+            ensureDefaultConfigExists()
+            val loaded = loadSettingsFromDisk()
+            loaded to resolveAllPacks(loaded, previous)
+        }) { result ->
+            reload = null
+            try {
+                val (loaded, resolution) = result.getOrThrow()
+                val removedIds = ResourcePackConfigCodec.buildRemoveIds(
+                    previous.map { it.uuid }, resolution.resolved.map { it.uuid }
+                )
+                settings = loaded
+                activePacks = resolution.resolved
+                lastErrors = resolution.errors
+                if (removedIds.isNotEmpty()) {
+                    playerPackStatuses.values.forEach { map -> removedIds.forEach { map.remove(it) } }
+                    if (broadcastToOnline) Bukkit.getOnlinePlayers().forEach { it.removeResourcePacks(removedIds) }
+                }
+                val pushed = if (broadcastToOnline) {
+                    joins.reset()
+                    sendToAllOnline()
+                } else {
+                    sendWaiting()
+                    0
+                }
+                logReloadSummary(loaded, resolution)
+                future.complete(ResourcePackReloadResult(activePacks.size, resolution.skippedCount, lastErrors, removedIds, pushed))
+            } catch (ex: Exception) {
+                val error = failure("再読込エラー: ${ex.message ?: ex.javaClass.simpleName}")
+                lastErrors = error.errors
+                plugin.logger.warning("[ResourcePack] ${lastErrors.first()}")
+                future.complete(error)
+                sendWaiting()
+            }
+        }
         return future
     }
 
@@ -232,6 +225,7 @@ class ResourcePackService(
         if (!currentSettings.enabled || packs.isEmpty()) return false
 
         val request = buildRequest(currentSettings, packs)
+        joins.remove(player.uniqueId)
         player.sendResourcePacks(request)
         return true
     }
@@ -246,7 +240,10 @@ class ResourcePackService(
 
         val request = buildRequest(currentSettings, packs)
         val players = Bukkit.getOnlinePlayers()
-        players.forEach { it.sendResourcePacks(request) }
+        players.forEach {
+            joins.remove(it.uniqueId)
+            it.sendResourcePacks(request)
+        }
         return players.size
     }
 
@@ -256,6 +253,7 @@ class ResourcePackService(
     fun clearFromPlayer(player: Player): Int {
         val ids = activePacks.map { it.uuid }
         if (ids.isEmpty()) return 0
+        joins.remove(player.uniqueId)
         player.removeResourcePacks(ids)
         playerPackStatuses.remove(player.uniqueId)
         return ids.size
@@ -269,6 +267,7 @@ class ResourcePackService(
         if (ids.isEmpty()) return 0
         val players = Bukkit.getOnlinePlayers()
         players.forEach { it.removeResourcePacks(ids) }
+        joins.reset()
         playerPackStatuses.clear()
         return players.size
     }
@@ -289,7 +288,7 @@ class ResourcePackService(
             sendOnJoin = currentSettings.sendOnJoin,
             replaceExisting = currentSettings.replaceExisting,
             required = currentSettings.required,
-            isReloading = reloading.get(),
+            isReloading = reload != null || joins.checking,
             activePacks = activePacks,
             lastErrors = lastErrors,
             statusCounts = counts
@@ -330,16 +329,14 @@ class ResourcePackService(
         val file = File(plugin.dataFolder, CONFIG_RESOURCE_PATH)
         if (!file.exists()) {
             file.parentFile?.mkdirs()
-            if (plugin.getResource(CONFIG_RESOURCE_PATH) != null) {
-                plugin.saveResource(CONFIG_RESOURCE_PATH, false)
-            }
+            plugin.saveResource(CONFIG_RESOURCE_PATH, false)
         }
     }
 
     private fun loadSettingsFromDisk(): ResourcePackSettings {
         val file = File(plugin.dataFolder, CONFIG_RESOURCE_PATH)
         if (!file.exists()) return ResourcePackSettings()
-        val yaml = YamlConfiguration.loadConfiguration(file)
+        val yaml = YamlConfiguration().apply { load(file) }
         return ResourcePackConfigCodec.parse(yaml)
     }
 
@@ -349,7 +346,7 @@ class ResourcePackService(
         val errors: List<String>
     )
 
-    private fun resolveAllPacks(loadedSettings: ResourcePackSettings): ResolutionResult {
+    private fun resolveAllPacks(loadedSettings: ResourcePackSettings, previous: List<ResolvedResourcePack>): ResolutionResult {
         if (!loadedSettings.enabled) {
             return ResolutionResult(emptyList(), loadedSettings.packs.size, emptyList())
         }
@@ -386,7 +383,10 @@ class ResourcePackService(
 
             val hashOutcome = resolveSha1(entry, uri, timeout)
             if (hashOutcome == null) {
-                errors += "[${entry.id}] SHA-1の取得・計算に失敗しました (${uri})"
+                val cached = previous.firstOrNull { it.uuid == uuid && it.uri == uri && it.id == entry.id }
+                if (cached != null) resolved += cached
+                errors += "[${entry.id}] SHA-1の取得・計算に失敗しました。" +
+                    if (cached != null) "前回の成功値を使用します。" else "配信を保留します。"
                 continue
             }
 
@@ -426,6 +426,7 @@ class ResourcePackService(
             if (sha1Uri != null) {
                 try {
                     val req = HttpRequest.newBuilder(sha1Uri)
+                        .header("Cache-Control", "no-cache")
                         .timeout(timeout)
                         .GET()
                         .build()
@@ -458,11 +459,13 @@ class ResourcePackService(
         // 3. パック本体URLからストリーミングでSHA-1を計算
         return try {
             val req = HttpRequest.newBuilder(packUri)
+                .header("Cache-Control", "no-cache")
                 .timeout(timeout)
                 .GET()
                 .build()
             val res = client.send(req, HttpResponse.BodyHandlers.ofInputStream())
             if (res.statusCode() !in 200..299) {
+                res.body().close()
                 plugin.logger.warning(
                     "[ResourcePack] [${entry.id}] パックダウンロード失敗 (HTTP ${res.statusCode()}): $packUri"
                 )
