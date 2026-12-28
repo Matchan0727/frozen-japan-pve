@@ -1,5 +1,7 @@
 package jp.contest.winter.world
 
+import jp.contest.winter.core.nearParticle
+
 import jp.contest.winter.core.SessionStatsTracker
 
 import jp.contest.winter.api.BaseDefenseService
@@ -323,7 +325,7 @@ class BaseDefenseServiceImpl(
     private fun playCaveSupplyEffect(world: World, steam: Boolean) {
         val center = hearthRegion.center().toLocation(world)
         val particle = if (steam) Particle.CAMPFIRE_COSY_SMOKE else Particle.FLAME
-        world.spawnParticle(particle, center, 12, 0.65, 0.5, 0.65, 0.012)
+        world.nearParticle(particle, center, 12, 0.65, 0.5, 0.65, 0.012)
         world.playSound(center, Sound.BLOCK_CAMPFIRE_CRACKLE, 0.9f, if (steam) 1.2f else 0.9f)
     }
 
@@ -334,7 +336,8 @@ class BaseDefenseServiceImpl(
 
     private fun applyLevelSpecAfterChange(level: Int, heal: Boolean, isDebug: Boolean): HearthLevelSpec {
         val spec = hearthUpgradeConfig.levelSpec(level)
-        hearthModel.updateMaxHp(spec.maxHp * sessionHpMultiplier, healBonus = if (heal) spec.healOnUpgrade else 0.0)
+        val maxHp = spec.maxHp * sessionHpMultiplier
+        hearthModel.updateMaxHp(maxHp, healBonus = if (heal) minOf(spec.healOnUpgrade, maxHp * 0.15) else 0.0)
         if (autoRepairTask != null) {
             startAutoRepairTask()
         }
@@ -409,15 +412,17 @@ class BaseDefenseServiceImpl(
         block.setType(Material.AIR, false)
         clearDependentAttachments(world, pos, trackInRepairQueue = true, silentEffect = false)
         val center = pos.toLocation(world).add(0.5, 0.5, 0.5)
-        world.spawnParticle(Particle.BLOCK, center, 14, 0.25, 0.25, 0.25, 0.05, particleData)
+        world.nearParticle(Particle.BLOCK, center, 14, 0.25, 0.25, 0.25, 0.05, particleData)
         world.playSound(center, Sound.BLOCK_WOOD_BREAK, 1.0f, 0.9f)
         notifyStructureBroken(particleData.material)
         return true
     }
 
+    internal fun isPlayerDefense(block: Block) = WorldBlock(block) in rollback.playerPlacedBlocks
+
     /**
      * 敵による動的ブロック破壊（`destructibles.yml` 未登録ブロックも対象）。
-     * 必ず [WorldBlockRollbackService.recordBeforeChange] を呼んでから `Material.AIR` へ置換する。
+     * 必ず [WorldBlockRollbackService.recordDestruction] を呼んでから `Material.AIR` へ置換する。
      */
     fun breakBlockDynamic(
         world: World,
@@ -447,7 +452,7 @@ class BaseDefenseServiceImpl(
         val attachments = dependentAttachments(world, pos)
         val affected = listOfNotNull(other, block) + attachments
         if (!reserveBlocks(affected.size)) return false
-        affected.forEach(rollback::recordBeforeChange)
+        if (!rollback.recordDestruction(affected)) return false
         for (removed in affected) {
             if (!silentEffect && removed in attachments && removed.type == Material.SNOW) playRemovedSnowEffect(removed)
             removeRecordedBlock(removed, trackInRepairQueue)
@@ -455,7 +460,7 @@ class BaseDefenseServiceImpl(
 
         if (!silentEffect) {
             val center = pos.toLocation(world).add(0.5, 0.5, 0.5)
-            world.spawnParticle(Particle.BLOCK, center, 14, 0.28, 0.28, 0.28, 0.06, originalData)
+            world.nearParticle(Particle.BLOCK, center, 14, 0.28, 0.28, 0.28, 0.06, originalData)
             world.playSound(center, originalData.soundGroup.breakSound, 1.0f, 0.9f)
         }
 
@@ -505,7 +510,7 @@ class BaseDefenseServiceImpl(
 
     private fun playRemovedSnowEffect(block: Block) {
         val fx = block.location.add(0.5, 0.25, 0.5)
-        block.world.spawnParticle(Particle.SNOWFLAKE, fx, 4, 0.25, 0.12, 0.25, 0.03)
+        block.world.nearParticle(Particle.SNOWFLAKE, fx, 4, 0.25, 0.12, 0.25, 0.03)
     }
 
     private fun removeRecordedBlock(block: Block, trackInRepairQueue: Boolean) {
@@ -592,7 +597,7 @@ class BaseDefenseServiceImpl(
                 block.setBlockData(blockData, false)
                 stats?.autoRepair()
                 val center = pos.toLocation(world).add(0.5, 0.5, 0.5)
-                world.spawnParticle(Particle.BLOCK, center, 12, 0.25, 0.25, 0.25, 0.04, blockData)
+                world.nearParticle(Particle.BLOCK, center, 12, 0.25, 0.25, 0.25, 0.04, blockData)
                 world.playSound(center, Sound.BLOCK_WOOD_PLACE, 0.9f, 1.0f)
                 world.playSound(center, Sound.BLOCK_ANVIL_USE, 0.4f, 1.35f)
             }

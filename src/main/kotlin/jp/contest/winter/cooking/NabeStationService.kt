@@ -1,5 +1,7 @@
 package jp.contest.winter.cooking
 
+import jp.contest.winter.core.nearParticle
+
 import jp.contest.winter.core.springDisplay
 import jp.contest.winter.core.SessionStatsTracker
 
@@ -169,7 +171,7 @@ class NabeStationService(
                 view.syncIngredientDisplays(world, sessionProvider().sessionId, state.ingredients)
                 view.updateStatusIfDirty(state)
                 val loc = view.anchor.toLocation(world).add(0.0, 1.1, 0.0)
-                world.spawnParticle(Particle.END_ROD, loc, 16, 0.35, 0.3, 0.35, 0.05)
+                world.nearParticle(Particle.END_ROD, loc, 16, 0.35, 0.3, 0.35, 0.05)
                 world.playSound(loc, Sound.BLOCK_BELL_USE, 0.9f, 1.35f)
             }
         }
@@ -299,7 +301,7 @@ class NabeStationService(
             if (state.tryStir()) {
                 stats?.assistCooking(player.uniqueId)
                 val loc = entity.location.clone().add(0.0, 1.0, 0.0)
-                world.spawnParticle(Particle.HEART, loc, 5, 0.3, 0.25, 0.3, 0.02)
+                world.nearParticle(Particle.HEART, loc, 5, 0.3, 0.25, 0.3, 0.02)
                 world.playSound(loc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.9f, 1.35f)
                 player.sendActionBar(
                     mm.deserialize("<gold><bold>混ぜ成功！</bold></gold> <yellow>品質ランク ${state.qualityTier}（進行UP）</yellow>")
@@ -413,8 +415,8 @@ class NabeStationService(
         val loc = entity.location.clone().add(0.0, 0.95, 0.0)
         repeat(items.size) {
             stats?.assistCooking(player.uniqueId)
-            world.spawnParticle(Particle.SPLASH, loc, 10, 0.25, 0.15, 0.25, 0.05)
-            world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, loc, 3, 0.2, 0.15, 0.2, 0.02)
+            world.nearParticle(Particle.SPLASH, loc, 10, 0.25, 0.15, 0.25, 0.05)
+            world.nearParticle(Particle.CAMPFIRE_COSY_SMOKE, loc, 3, 0.2, 0.15, 0.2, 0.02)
             world.playSound(loc, Sound.ENTITY_GENERIC_SPLASH, 0.8f, 1.15f)
         }
         val name = items.singleOrNull()?.displayName ?: "材料${items.size}個"

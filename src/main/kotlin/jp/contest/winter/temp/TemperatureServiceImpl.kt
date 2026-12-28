@@ -1,5 +1,9 @@
 package jp.contest.winter.temp
 
+import jp.contest.winter.core.nearParticle
+import jp.contest.winter.core.TickPlayers
+import jp.contest.winter.core.duePlayer
+
 import jp.contest.winter.core.springDisplay
 import org.bukkit.entity.ItemDisplay
 import jp.contest.winter.display.PropModels
@@ -155,8 +159,8 @@ class TemperatureServiceImpl(
         tickTask = Bukkit.getScheduler().runTaskTimer(
             plugin,
             Runnable { tickLoop() },
-            10L,
-            10L
+            5L,
+            5L
         )
     }
 
@@ -242,10 +246,11 @@ class TemperatureServiceImpl(
         }
 
         val radiusSq = TemperatureLogic.HUDDLE_RADIUS * TemperatureLogic.HUDDLE_RADIUS
-        val nearbyUnfrozenCount = player.world.players.count { other ->
-            other.uniqueId != player.uniqueId &&
+        val nearbyUnfrozenCount = TickPlayers.inWorld(player.world).count { other ->
+            other.world == player.world && other.uniqueId != player.uniqueId &&
                 !isFrozen(other.uniqueId) &&
-                other.location.distanceSquared(player.location) <= radiusSq
+                other.gameMode != org.bukkit.GameMode.SPECTATOR &&
+                TickPlayers.at(other).distanceSquared(TickPlayers.at(player)) <= radiusSq
         }
 
         val vehicleBonus = extraPlayerResistanceProvider?.invoke(player) ?: 0.0
@@ -410,9 +415,9 @@ class TemperatureServiceImpl(
         val state = frozenStates[player.uniqueId]
         val frozen = state != null
         val nearestAllyDist = if (frozen) {
-            player.world.players
-                .filter { it.uniqueId != player.uniqueId && !isFrozen(it.uniqueId) }
-                .minOfOrNull { it.location.distance(player.location) }
+            TickPlayers.inWorld(player.world)
+                .filter { it.world == player.world && it.uniqueId != player.uniqueId && !isFrozen(it.uniqueId) }
+                .minOfOrNull { TickPlayers.at(it).distanceSquared(TickPlayers.at(player)) }?.let { kotlin.math.sqrt(it) }
         } else {
             null
         }
@@ -487,7 +492,7 @@ class TemperatureServiceImpl(
         player.freezeTicks = 0
         val location = player.location
         player.playSound(location, Sound.ITEM_TOTEM_USE, 0.85f, 1.1f)
-        player.world.spawnParticle(Particle.TOTEM_OF_UNDYING, location.add(0.0, 1.0, 0.0), 28, 0.4, 0.55, 0.4, 0.12)
+        player.world.nearParticle(Particle.TOTEM_OF_UNDYING, location.add(0.0, 1.0, 0.0), 28, 0.4, 0.55, 0.4, 0.12)
         hudService.pushToast(
             mm.deserialize("<light_purple><bold>${player.name}</bold>はお守りに氷漬けから守られた！</light_purple>"),
             ToastPriority.EVENT,
@@ -559,7 +564,7 @@ class TemperatureServiceImpl(
                 }
                 targetPlayer.freezeTicks = 0
                 val center = targetPlayer.location.add(0.0, 1.0, 0.0)
-                targetPlayer.world.spawnParticle(
+                targetPlayer.world.nearParticle(
                     Particle.BLOCK,
                     center,
                     24,
@@ -592,7 +597,7 @@ class TemperatureServiceImpl(
 
         if (targetPlayer != null) {
             val center = targetPlayer.location.add(0.0, 1.0, 0.0)
-            targetPlayer.world.spawnParticle(Particle.SNOWFLAKE, center, 8, 0.35, 0.45, 0.35, 0.03)
+            targetPlayer.world.nearParticle(Particle.SNOWFLAKE, center, 8, 0.35, 0.45, 0.35, 0.03)
             targetPlayer.world.playSound(center, Sound.BLOCK_GLASS_HIT, 0.9f, 1.15f)
             updateSosTextIfDirty(targetId, state)
         }
@@ -647,17 +652,19 @@ class TemperatureServiceImpl(
 
     private fun tickLoop() {
         if (isSessionPaused() || sessionService.springDisplay) return
-        tickCounter++
+        tickCounter += 5
         val activeSession = sessionService.phase == GamePhase.ACTIVE
         val participants = sessionService.getParticipants()
         val now = Bukkit.getCurrentTick()
+        val rescueTicks = if (frozenStates.isEmpty()) null else currentRequiredRescueTicks()
         handWarmers.expire(now)
-        if (activeSession) mapStageService.getWorld(sessionService.currentStage)?.let(::emitGeothermalSteam)
+        if (activeSession && tickCounter % 10L == 0L) mapStageService.getWorld(sessionService.currentStage)?.let(::emitGeothermalSteam)
 
         for (player in Bukkit.getOnlinePlayers()) {
             val id = player.uniqueId
+            if (!duePlayer(id, tickCounter / 5, 2)) continue
             if (handWarmers.bonus(id, now) > 0.0) {
-                player.world.spawnParticle(Particle.FLAME, player.location.add(0.0, 0.9, 0.0),
+                player.world.nearParticle(Particle.FLAME, player.location.add(0.0, 0.9, 0.0),
                     2, 0.25, 0.25, 0.25, 0.002)
             }
 
@@ -717,7 +724,7 @@ class TemperatureServiceImpl(
                 player.freezeTicks = 180
                 updateSosTextIfDirty(id, frozenState)
 
-                val reqTicks = currentRequiredRescueTicks()
+                val reqTicks = rescueTicks ?: currentRequiredRescueTicks()
                 if (frozenState.frozenElapsedTicks >= reqTicks) {
                     requestTownAssociationRescue(player)
                 }
@@ -745,10 +752,10 @@ class TemperatureServiceImpl(
             bodyTemperatures[id] = updated
 
             // 予兆1: 体温 < 60 かつ低下中 → 白い吐く息
-            if (updated < 60.0 && delta < 0.0 && tickCounter % 2L == 0L) {
+            if (updated < 60.0 && delta < 0.0 && tickCounter / 10 % 2L == 0L) {
                 val eye = player.eyeLocation
                 val breathPos = eye.clone().add(eye.direction.multiply(0.45)).add(0.0, -0.15, 0.0)
-                player.world.spawnParticle(Particle.CLOUD, breathPos, 1, 0.05, 0.03, 0.05, 0.008)
+                player.world.nearParticle(Particle.CLOUD, breathPos, 1, 0.05, 0.03, 0.05, 0.008)
             }
 
             // 予兆2: 体温 < 30 → 霜エフェクト + 軽い移動速度低下 + 初回警告トースト
@@ -773,7 +780,7 @@ class TemperatureServiceImpl(
             }
 
             // 予兆3: 体温 < 15 → 震え・心音SE
-            if (updated < 15.0 && tickCounter % 2L == 0L) {
+            if (updated < 15.0 && tickCounter / 10 % 2L == 0L) {
                 player.playSound(player.location, Sound.ENTITY_WARDEN_HEARTBEAT, 0.65f, 1.0f)
                 player.playSound(player.location, Sound.BLOCK_POWDER_SNOW_STEP, 0.45f, 0.8f)
             }
@@ -821,9 +828,9 @@ class TemperatureServiceImpl(
     private fun emitGeothermalSteam(world: World, cave: CaveArea) {
         val center = cave.core?.let(stagePoint)?.toLocation(world)?.add(0.0, 0.45, 0.0) ?: return
         if (!world.isChunkLoaded(center.blockX shr 4, center.blockZ shr 4) ||
-            world.players.none { it.location.distanceSquared(center) <= 32.0 * 32.0 }) return
-        world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, center, 3, 1.4, 0.18, 1.4, 0.004)
-        world.spawnParticle(Particle.FLAME, center, 1, 1.2, 0.15, 1.2, 0.002)
+            TickPlayers.inWorld(world).none { TickPlayers.at(it).distanceSquared(center) <= 32.0 * 32.0 }) return
+        world.nearParticle(Particle.CAMPFIRE_COSY_SMOKE, center, 3, 1.4, 0.18, 1.4, 0.004)
+        world.nearParticle(Particle.FLAME, center, 1, 1.2, 0.15, 1.2, 0.002)
     }
 
     private fun handleWorldBlackout(targetStage: SeasonStage, targetWorld: World) {
@@ -1015,7 +1022,7 @@ class TemperatureServiceImpl(
             }, 2L)
         }
         player.world.playSound(player.location, Sound.BLOCK_GLASS_HIT, 0.9f, 0.7f)
-        player.world.spawnParticle(Particle.SNOWFLAKE, player.location.add(0.0, 1.0, 0.0), 6, 0.4, 0.4, 0.4, 0.02)
+        player.world.nearParticle(Particle.SNOWFLAKE, player.location.add(0.0, 1.0, 0.0), 6, 0.4, 0.4, 0.4, 0.02)
     }
 
     @EventHandler

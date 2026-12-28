@@ -1,5 +1,7 @@
 package jp.contest.winter.temp
 
+import jp.contest.winter.core.nearParticle
+
 import org.joml.Vector3f
 import jp.contest.winter.display.PropModels
 import io.papermc.paper.event.entity.EntityKnockbackEvent
@@ -142,7 +144,7 @@ class PlayerDownedService(
         val notice = mm.deserialize("<green>救助完了！ ${seconds}秒間無敵</green>")
         player.sendActionBar(notice)
         player.sendMessage(notice)
-        player.world.spawnParticle(Particle.TOTEM_OF_UNDYING, player.location.add(0.0, 1.0, 0.0), 8, 0.3, 0.4, 0.3, 0.04)
+        player.world.nearParticle(Particle.TOTEM_OF_UNDYING, player.location.add(0.0, 1.0, 0.0), 8, 0.3, 0.4, 0.3, 0.04)
     }
 
     fun getHudSnapshot(playerId: UUID): DownedHudSnapshot? {
@@ -203,7 +205,7 @@ class PlayerDownedService(
         val loc = player.location
         player.world.playSound(loc, Sound.ENTITY_PLAYER_BIG_FALL, 1.0f, 0.7f)
         player.world.playSound(loc, Sound.ENTITY_WARDEN_HEARTBEAT, 0.9f, 0.85f)
-        player.world.spawnParticle(Particle.DUST, loc.clone().add(0.0, 0.5, 0.0), 18, 0.45, 0.3, 0.45, 0.0, pinchDust)
+        player.world.nearParticle(Particle.DUST, loc.clone().add(0.0, 0.5, 0.0), 18, 0.45, 0.3, 0.45, 0.0, pinchDust)
 
         hudService.pushToast(
             mm.deserialize("<red><bold>⚠ ${player.name} がダウン！救助へ向かおう！</bold></red>"),
@@ -257,7 +259,7 @@ class PlayerDownedService(
             val pct = state.reviveProgress.roundToInt().coerceIn(0, 100)
             val pitch = (0.85f + (pct / 100.0f) * 0.7f).coerceIn(0.8f, 1.6f)
             val fxLoc = targetPlayer.location.clone().add(0.0, 0.7, 0.0)
-            targetPlayer.world.spawnParticle(Particle.HEART, fxLoc, 2, 0.3, 0.25, 0.3, 0.02)
+            targetPlayer.world.nearParticle(Particle.HEART, fxLoc, 2, 0.3, 0.25, 0.3, 0.02)
             targetPlayer.world.playSound(fxLoc, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, pitch)
             helper?.sendActionBar(mm.deserialize("<green>仲間を救助中... <yellow>${pct}%</yellow></green>"))
             updateOverheadTextIfDirty(targetId, state, countCapableResponders())
@@ -290,7 +292,7 @@ class PlayerDownedService(
         grantReviveProtection(player)
 
         val fxLoc = player.location.clone().add(0.0, 1.0, 0.0)
-        player.world.spawnParticle(Particle.HEART, fxLoc, 8, 0.45, 0.4, 0.45, 0.05)
+        player.world.nearParticle(Particle.HEART, fxLoc, 8, 0.45, 0.4, 0.45, 0.05)
         player.world.playSound(fxLoc, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.25f)
         player.world.playSound(fxLoc, Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.3f)
 
@@ -391,7 +393,7 @@ class PlayerDownedService(
                 player.health = DownedBalance.DOWNED_FIXED_HP
             }
             if (player.fireTicks > 0) player.fireTicks = 0
-            player.world.spawnParticle(
+            player.world.nearParticle(
                 Particle.DUST,
                 player.location.clone().add(0.0, 0.35, 0.0),
                 4,
@@ -403,7 +405,7 @@ class PlayerDownedService(
             )
 
             // 近接スニーク救助の検出
-            val sneakingHelper = player.world.players
+            val sneakingHelper = jp.contest.winter.core.TickPlayers.inWorld(player.world)
                 .asSequence()
                 .filter { other ->
                     other.uniqueId != id &&

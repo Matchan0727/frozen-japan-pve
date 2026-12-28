@@ -9,6 +9,8 @@ import jp.contest.winter.core.RecoveryLockCoordinator
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.event.block.Action
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when` as whenever
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -64,6 +66,56 @@ class WorldBlockServiceTest {
 
     @AfterEach
     fun closeJournals() = games.forEach { it.shutdown() }
+
+    @Test
+    fun `一段と二段の柵を共同破壊し記録から復旧する`() {
+        val game = service()
+        game.awaitRecovery()
+        val id = UUID.randomUUID()
+        game.include(id)
+        val world = mock(org.bukkit.World::class.java)
+        whenever(world.uid).thenReturn(id)
+        whenever(world.minHeight).thenReturn(-64)
+        whenever(world.maxHeight).thenReturn(320)
+        val hits = jp.contest.winter.combat.SiegeHits()
+        val expected = mutableMapOf<WorldBlock, String>()
+        for (height in 1..2) {
+            val from = jp.contest.winter.api.AnchorPoint(-0.1, 65.0, height + 0.5)
+            val goal = from.copy(x = 9.0)
+            val fence = (0 until height).map { BlockPos(2, 65 + it, height) }.toMutableSet()
+            fun next() = jp.contest.winter.combat.SiegeCombat.obstruction(from, goal, fence::contains)
+            repeat(height) { level ->
+                val pos = requireNotNull(next())
+                assertEquals(65 + level, pos.y)
+                val key = WorldBlock(id, pos)
+                expected[key] = "minecraft:oak_fence"
+                val threshold = height + 1
+                repeat(threshold - 1) {
+                    assertTrue(hits.hit(pos, threshold) { error("破壊が早い") } > 0f)
+                }
+                assertEquals(0f, hits.hit(pos, threshold) {
+                    val block = mock(org.bukkit.block.Block::class.java)
+                    val state = mock(org.bukkit.block.BlockState::class.java)
+                    val data = mock(org.bukkit.block.data.BlockData::class.java)
+                    whenever(block.world).thenReturn(world)
+                    whenever(block.x).thenReturn(pos.x)
+                    whenever(block.y).thenReturn(pos.y)
+                    whenever(block.z).thenReturn(pos.z)
+                    whenever(block.state).thenReturn(state)
+                    whenever(state.world).thenReturn(world)
+                    whenever(state.y).thenReturn(pos.y)
+                    whenever(state.blockData).thenReturn(data)
+                    whenever(data.asString).thenReturn(expected.getValue(key))
+                    assertTrue(game.recordDestruction(listOf(block)))
+                    blocks[key] = "minecraft:air"
+                    fence.remove(pos)
+                })
+            }
+            assertNull(next())
+        }
+        game.finishAndRecover()
+        assertEquals(expected, blocks)
+    }
 
     @Test
     fun restoresAllStageChangesInOneWorld() {

@@ -70,7 +70,7 @@ object CombatBalance {
     const val SNOW_ONI_STOMP_PLAYER_DAMAGE: Double = 11.0
     const val SNOW_ONI_SWEEP_HEARTH_DAMAGE: Double = 24.0
     const val SNOW_ONI_STOMP_HEARTH_DAMAGE: Double = 20.0
-    const val SNOW_ONI_MELEE_COOLDOWN_TICKS: Long = 6L
+    const val SNOW_ONI_MELEE_COOLDOWN_TICKS: Long = 3L
     const val SNOW_ONI_MODEL_SCALE_DEFAULT: Double = 1.5
     const val SNOW_ONI_ENTITY_SCALE_OVERRIDE_DEFAULT: Double = 5.1
     const val SNOW_ONI_STEP_HEIGHT: Double = 2.2
@@ -81,7 +81,7 @@ object CombatBalance {
     const val SNOW_ONI_REACH_STOMP: Double = 7.2
     const val SNOW_ONI_REACH_OBSTACLE_HIT: Double = 7.5
     const val SNOW_ONI_BOULDER_INITIAL_COOLDOWN_TICKS: Long = 30L
-    const val SNOW_ONI_BOULDER_COOLDOWN_TICKS: Long = 55L
+    const val SNOW_ONI_BOULDER_COOLDOWN_TICKS: Long = 40L
     const val SNOW_ONI_QUICK_THROW_WINDUP_TICKS: Long = 12L
     const val SNOW_ONI_BOULDER_SPEED: Double = 2.35
     const val SNOW_ONI_BOULDER_HEARTH_DAMAGE: Double = 16.0

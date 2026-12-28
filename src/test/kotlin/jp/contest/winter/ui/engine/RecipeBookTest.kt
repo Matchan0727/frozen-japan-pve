@@ -65,6 +65,29 @@ class RecipeBookTest {
         assertNull(RecipeBook.pageFor("custom"))
     }
 
+    @Test fun `ずんだ餅を含む全料理の選択欄は生成フォントで四行以内に収まる`() {
+        assertTrue(recipes.any { it.resultItem == ItemId.ZUNDA_MOCHI })
+        for (recipe in recipes) {
+            val screen = screens.getValue(requireNotNull(RecipeBook.pageFor(recipe.id)))
+            val fields = RecipeBook.fields(screen, title(recipe), recipe, recipe.ingredients, 3, false, null, title(recipe))
+            val lines = RecipeDescription.lines(recipe.description, screen.slots.getValue("effect0").maxWidth)
+            assertTrue(lines.size in 1..4)
+            val values = mutableMapOf("dish" to "${title(recipe)} ×${recipe.resultAmount}")
+            lines.forEachIndexed { i, line -> values["effect$i"] = line }
+            recipe.ingredients.keys.forEachIndexed { i, item -> values["material$i"] = item.displayName }
+            for ((key, text) in values) {
+                val slot = screen.slots.getValue(key)
+                val field = fields.first { it.row == slot.y / 9 && it.text == text }
+                assertTrue(field.guideFont, text)
+                assertTrue(text.all { it in guideAdvances && it in guideNaturalAdvances }, text)
+                assertTrue(guideTextWidth(text) <= slot.maxWidth, text)
+                assertTrue(field.x >= slot.x && field.x + guideTextWidth(text) <= slot.x + slot.maxWidth)
+                assertTrue(field.row in screen.rows.indices)
+                assertTrue(field.x + guideTextWidth(text) <= 300)
+            }
+        }
+    }
+
     @Test fun customizedAmmoUsesLiveCostsAndPersonalLevelOnlyForDirectCraft() {
         val recipe = recipes.first { it.resultItem == ItemId.FRESH_MOCHI }.copy(
             requiredLevel = 3, ingredients = mapOf(ItemId.BEAR_MEAT to 2), description = "特製の弾", resultAmount = 4

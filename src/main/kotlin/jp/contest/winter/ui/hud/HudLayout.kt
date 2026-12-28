@@ -17,7 +17,7 @@ object HudLayout {
     val BOSSBAR_OVERLAY: BossBar.Overlay = BossBar.Overlay.PROGRESS
     const val BOSSBAR_PROGRESS: Float = 0.0f
 
-    const val ACTIONBAR_REFRESH_INTERVAL_TICKS: Long = 20L
+    const val ACTIONBAR_REFRESH_INTERVAL_TICKS: Long = 50L
     const val REPAIR_POOL_DISPLAY_CAP: Int = 50
     const val HUD_TICK_INTERVAL: Long = 5L
 

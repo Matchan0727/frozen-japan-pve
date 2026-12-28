@@ -1,5 +1,7 @@
 package jp.contest.winter.display
 
+import jp.contest.winter.core.nearParticle
+
 import kotlin.math.ceil
 import org.bukkit.event.player.PlayerItemHeldEvent
 import org.bukkit.event.Listener
@@ -426,12 +428,12 @@ class HearthVisualService(
         val fxCenter = Location(world, center.x, baseY + 0.65 * fp.heightScale, center.z)
         val spreadX = fp.innerX * 0.42
         val spreadZ = fp.innerZ * 0.42
-        world.spawnParticle(Particle.FLAME, fxCenter, 55, spreadX, 0.75 * fp.heightScale, spreadZ, 0.07)
-        world.spawnParticle(Particle.LAVA, fxCenter, 16, spreadX * 0.7, 0.5, spreadZ * 0.7, 0.05)
-        world.spawnParticle(Particle.END_ROD, fxCenter.clone().add(0.0, 0.4, 0.0), 30, spreadX, 0.7, spreadZ, 0.06)
+        world.nearParticle(Particle.FLAME, fxCenter, 55, spreadX, 0.75 * fp.heightScale, spreadZ, 0.07)
+        world.nearParticle(Particle.LAVA, fxCenter, 16, spreadX * 0.7, 0.5, spreadZ * 0.7, 0.05)
+        world.nearParticle(Particle.END_ROD, fxCenter.clone().add(0.0, 0.4, 0.0), 30, spreadX, 0.7, spreadZ, 0.06)
         if (newLevel >= 4) {
-            world.spawnParticle(Particle.SOUL_FIRE_FLAME, fxCenter, 36, spreadX * 0.8, 0.9 * fp.heightScale, spreadZ * 0.8, 0.06)
-            world.spawnParticle(Particle.TOTEM_OF_UNDYING, fxCenter.clone().add(0.0, 0.5, 0.0), 32, spreadX, 0.7, spreadZ, 0.14)
+            world.nearParticle(Particle.SOUL_FIRE_FLAME, fxCenter, 36, spreadX * 0.8, 0.9 * fp.heightScale, spreadZ * 0.8, 0.06)
+            world.nearParticle(Particle.TOTEM_OF_UNDYING, fxCenter.clone().add(0.0, 0.5, 0.0), 32, spreadX, 0.7, spreadZ, 0.14)
         }
         world.playSound(fxCenter, Sound.ITEM_FIRECHARGE_USE, 1.0f, 1.0f)
         world.playSound(fxCenter, Sound.ENTITY_PLAYER_LEVELUP, 0.9f, 1.1f)
@@ -1347,7 +1349,7 @@ class HearthVisualService(
         val region = baseDefenseService.hearthRegion
         val fp = HearthVisualLayout.computeFootprint(region)
         val at = hearthBase(world, region).add(0.0, 0.45 * fp.heightScale, 0.0)
-        world.spawnParticle(Particle.FLAME, at, 14, fp.innerX * 0.12, 0.2, fp.innerZ * 0.12, 0.02)
+        world.nearParticle(Particle.FLAME, at, 14, fp.innerX * 0.12, 0.2, fp.innerZ * 0.12, 0.02)
         repeat(16) { spark(world, at, fp, speed = 0.13, wind = frame.wind) }
         world.playSound(at, Sound.ITEM_FIRECHARGE_USE, 0.5f, 0.9f)
         world.playSound(at, Sound.BLOCK_CAMPFIRE_CRACKLE, 1.0f, 0.9f)
@@ -1362,8 +1364,8 @@ class HearthVisualService(
         val region = baseDefenseService.hearthRegion
         val fp = HearthVisualLayout.computeFootprint(region)
         val at = hearthBase(world, region).add(0.0, 0.5 * fp.heightScale, 0.0)
-        world.spawnParticle(Particle.CLOUD, at, 6, fp.innerX * 0.18, 0.2, fp.innerZ * 0.18, 0.03)
-        world.spawnParticle(Particle.SNOWFLAKE, at, 10, fp.innerX * 0.2, 0.25, fp.innerZ * 0.2, 0.05)
+        world.nearParticle(Particle.CLOUD, at, 6, fp.innerX * 0.18, 0.2, fp.innerZ * 0.18, 0.03)
+        world.nearParticle(Particle.SNOWFLAKE, at, 10, fp.innerX * 0.2, 0.25, fp.innerZ * 0.2, 0.05)
         world.playSound(at, Sound.BLOCK_FIRE_EXTINGUISH, 0.8f, 0.9f)
     }
 
@@ -1371,7 +1373,7 @@ class HearthVisualService(
         val x = at.x + (Random.nextDouble() - 0.5) * fp.innerX * 0.34
         val z = at.z + (Random.nextDouble() - 0.5) * fp.innerZ * 0.34
         // count=0 では偏差が速度になる。上へ昇りながら消える
-        world.spawnParticle(
+        world.nearParticle(
             Particle.SMALL_FLAME, x, at.y + Random.nextDouble() * 0.3, z, 0,
             (Random.nextDouble() - 0.5) * 0.3 + wind * 3.0, 0.5 + Random.nextDouble() * 0.7, (Random.nextDouble() - 0.5) * 0.3,
             speed * (0.5 + Random.nextDouble() * 0.6)
@@ -1442,7 +1444,7 @@ class HearthVisualService(
         if (Random.nextFloat() < frame.smoke * (if (indoor) 0.35f else 1f)) {
             val top = HearthVisualLayout.computeFlamePeakOffset(level, fp.heightScale) * frame.height.coerceIn(0.25f, 1f)
             repeat(if (frame.tier == HearthFireTier.OUT) 2 else 1) {
-                world.spawnParticle(
+                world.nearParticle(
                     Particle.WHITE_SMOKE,
                     c.x + (Random.nextDouble() - 0.5) * 0.4, base.y + top, c.z + (Random.nextDouble() - 0.5) * 0.4,
                     0, 0.25 * frame.sway.coerceAtLeast(0.6f), 1.0, 0.08, 0.045
@@ -1457,7 +1459,7 @@ class HearthVisualService(
             val angle = (tickStep % 16) * (PI / 8.0)
             repeat(4) { i ->
                 val a = angle + i * (PI / 2.0)
-                world.spawnParticle(
+                world.nearParticle(
                     Particle.END_ROD,
                     c.x + cos(a) * (fp.outerX * 0.5 + 0.22), base.y + 0.60 * fp.heightScale,
                     c.z + sin(a) * (fp.outerZ * 0.5 + 0.22), 1, 0.0, 0.04, 0.0, 0.008

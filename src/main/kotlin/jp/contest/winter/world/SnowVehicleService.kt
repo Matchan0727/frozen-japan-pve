@@ -1,5 +1,7 @@
 package jp.contest.winter.world
 
+import jp.contest.winter.core.nearParticle
+
 import jp.contest.winter.core.springDisplay
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.EnemyType
@@ -70,6 +72,7 @@ class SnowVehicleService(
     private val temperatureService: TemperatureService,
     private val skillService: SkillServiceImpl,
     private val hudService: HudService,
+    private val enemies: (World) -> List<LivingEntity>,
     private val onBumperHit: (LivingEntity, Location, Player?) -> Unit
 ) : WinterService, Listener {
 
@@ -242,8 +245,8 @@ class SnowVehicleService(
         view.spawn(world, sessionProvider().sessionId, state)
 
         val fxLoc = safeLoc.clone().add(0.0, 0.7, 0.0)
-        world.spawnParticle(Particle.CLOUD, fxLoc, 16, 0.8, 0.4, 0.8, 0.03)
-        world.spawnParticle(Particle.SNOWFLAKE, fxLoc, 14, 0.8, 0.4, 0.8, 0.04)
+        world.nearParticle(Particle.CLOUD, fxLoc, 16, 0.8, 0.4, 0.8, 0.03)
+        world.nearParticle(Particle.SNOWFLAKE, fxLoc, 14, 0.8, 0.4, 0.8, 0.04)
         world.playSound(fxLoc, Sound.BLOCK_ANVIL_PLACE, 0.75f, 1.15f)
         world.playSound(fxLoc, Sound.ENTITY_MINECART_RIDING, 0.65f, 0.9f)
 
@@ -605,10 +608,10 @@ class SnowVehicleService(
                 val rz = fx
                 val rearLeft = Location(world, state.x - fx * 0.72 + rx * 0.62, state.y + 0.15, state.z - fz * 0.72 + rz * 0.62)
                 val rearRight = Location(world, state.x - fx * 0.72 - rx * 0.62, state.y + 0.15, state.z - fz * 0.72 - rz * 0.62)
-                world.spawnParticle(Particle.SNOWFLAKE, rearLeft, 2, 0.12, 0.08, 0.12, 0.03)
-                world.spawnParticle(Particle.SNOWFLAKE, rearRight, 2, 0.12, 0.08, 0.12, 0.03)
-                world.spawnParticle(Particle.CLOUD, rearLeft, 1, 0.10, 0.05, 0.10, 0.02)
-                world.spawnParticle(Particle.CLOUD, rearRight, 1, 0.10, 0.05, 0.10, 0.02)
+                world.nearParticle(Particle.SNOWFLAKE, rearLeft, 2, 0.12, 0.08, 0.12, 0.03)
+                world.nearParticle(Particle.SNOWFLAKE, rearRight, 2, 0.12, 0.08, 0.12, 0.03)
+                world.nearParticle(Particle.CLOUD, rearLeft, 1, 0.10, 0.05, 0.10, 0.02)
+                world.nearParticle(Particle.CLOUD, rearRight, 1, 0.10, 0.05, 0.10, 0.02)
 
                 if (fxTickCounter % 6L == 0L) {
                     val pitch = (0.70f + (abs(state.speed) / VehicleBalance.MAX_FORWARD_SPEED).toFloat() * 0.75f)
@@ -619,7 +622,7 @@ class SnowVehicleService(
             if (headlightActive && fxTickCounter % 4L == 0L) {
                 val (fx, fz) = VehiclePhysicsLogic.forwardVectorXZ(state.yaw)
                 val beamPos = Location(world, state.x + fx * 2.4, state.y + 0.75, state.z + fz * 2.4)
-                world.spawnParticle(Particle.END_ROD, beamPos, 1, 0.25, 0.08, 0.25, 0.0)
+                world.nearParticle(Particle.END_ROD, beamPos, 1, 0.25, 0.08, 0.25, 0.0)
             }
         }
     }
@@ -733,7 +736,7 @@ class SnowVehicleService(
                             state.collisionSoundCooldownTicks = VehicleBalance.COLLISION_SOUND_COOLDOWN_TICKS
                             val hitLoc = Location(world, probeX, state.y + 0.6, probeZ)
                             world.playSound(hitLoc, Sound.BLOCK_ANVIL_LAND, 0.55f, 0.85f)
-                            world.spawnParticle(Particle.CLOUD, hitLoc, 6, 0.25, 0.2, 0.25, 0.03)
+                            world.nearParticle(Particle.CLOUD, hitLoc, 6, 0.25, 0.2, 0.25, 0.03)
                         }
                         state.speed = 0.0
                         break
@@ -783,8 +786,8 @@ class SnowVehicleService(
         if (plowedCount > 0) {
             val (fx, fz) = VehiclePhysicsLogic.forwardVectorXZ(state.yaw)
             val fxLoc = Location(world, state.x + fx * 1.45, state.y + 0.45, state.z + fz * 1.45)
-            world.spawnParticle(Particle.SNOWFLAKE, fxLoc, (plowedCount * 2).coerceAtMost(8), 0.55, 0.2, 0.55, 0.05)
-            world.spawnParticle(
+            world.nearParticle(Particle.SNOWFLAKE, fxLoc, (plowedCount * 2).coerceAtMost(8), 0.55, 0.2, 0.55, 0.05)
+            world.nearParticle(
                 Particle.BLOCK,
                 fxLoc,
                 (plowedCount * 2).coerceAtMost(6),
@@ -916,9 +919,9 @@ class SnowVehicleService(
             state.z + fz * VehicleBalance.BUMPER_REACH_FORWARD
         )
         val radius = VehicleBalance.BUMPER_HIT_RADIUS
-        for (entity in world.getNearbyEntities(bumperCenter, radius, 1.2, radius)) {
-            val living = entity as? LivingEntity ?: continue
-            if (living.isDead) continue
+        val bounds = org.bukkit.util.BoundingBox.of(bumperCenter, radius, 1.2, radius)
+        for (living in enemies(world)) {
+            if (living.isDead || !bounds.overlaps(living.boundingBox)) continue
             val enemyType = resolveEnemyType(living) ?: continue
             if (!VehiclePhysicsLogic.canTriggerBumperHit(state.speed, enemyType, living.uniqueId, state.bumperCooldowns)) {
                 continue
@@ -930,8 +933,8 @@ class SnowVehicleService(
             state.speed *= 0.82
             val fxLoc = living.location.clone().add(0.0, 0.8, 0.0)
             world.playSound(fxLoc, Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1.0f, 0.9f)
-            world.spawnParticle(Particle.CRIT, fxLoc, 10, 0.3, 0.3, 0.3, 0.12)
-            world.spawnParticle(Particle.SNOWFLAKE, fxLoc, 12, 0.4, 0.3, 0.4, 0.08)
+            world.nearParticle(Particle.CRIT, fxLoc, 10, 0.3, 0.3, 0.3, 0.12)
+            world.nearParticle(Particle.SNOWFLAKE, fxLoc, 12, 0.4, 0.3, 0.4, 0.08)
         }
     }
 

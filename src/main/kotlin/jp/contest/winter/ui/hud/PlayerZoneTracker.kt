@@ -18,6 +18,13 @@ internal enum class ZoneDisplayMeta(val title: String, val short: String, val co
 internal class PlayerZoneTracker {
     var current = ZoneDisplayMeta.FIELD
         private set
+    private var lastCheck = -10L
+    fun shouldCheck(tick: Long, contextChanged: Boolean): Boolean {
+        if (!contextChanged && tick - lastCheck < 10L) return false
+        lastCheck = tick
+        return true
+    }
+
     private var initialized = false
     private var pending: ZoneDisplayMeta? = null
     private var since = 0L

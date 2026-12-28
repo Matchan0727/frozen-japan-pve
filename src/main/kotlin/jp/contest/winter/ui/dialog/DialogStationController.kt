@@ -1,5 +1,7 @@
 package jp.contest.winter.ui.dialog
 
+import jp.contest.winter.core.nearParticle
+
 import jp.contest.winter.core.springDisplay
 import jp.contest.winter.combat.BeanMachineGunHandler
 import jp.contest.winter.combat.MochiLauncherHandler
@@ -375,7 +377,7 @@ class DialogStationController(
                     }
                     baseDefense.awardHearthDelivery(player, outcome)
                     val fxLoc = baseDefense.hearthRegion.center().toLocation(player.world)
-                    player.world.spawnParticle(Particle.FLAME, fxLoc, 10, 0.4, 0.3, 0.4, 0.03)
+                    player.world.nearParticle(Particle.FLAME, fxLoc, 10, 0.4, 0.3, 0.4, 0.03)
                     player.playSound(fxLoc, Sound.ITEM_FIRECHARGE_USE, 0.8f, 1.15f)
                     val remainText = baseDefense.getRequiredCostsForNextLevel().entries.joinToString(", ") { (c, r) ->
                         "${c.displayName}${baseDefense.hearthUpgradeTracker.getDelivered(c)}/$r"

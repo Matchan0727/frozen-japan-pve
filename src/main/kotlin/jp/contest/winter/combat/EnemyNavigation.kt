@@ -13,7 +13,7 @@ import java.util.UUID
 import kotlin.math.ceil
 import kotlin.math.floor
 
-internal class EnemyPathBudget {
+internal class EnemyPathBudget(val defer: Boolean = false) {
     private val searched = mutableSetOf<UUID>()
 
     fun canSearch(enemy: UUID) = searched.size < 2 && enemy !in searched
@@ -22,11 +22,33 @@ internal class EnemyPathBudget {
 }
 
 internal class EnemyNavigation(private val type: EnemyType) {
+    val breach = Breach()
+    var pathFailed = false
+        private set
+
+    fun openedPassage(now: Long) {
+        nextPlanTick = now
+        nextCandidate = 0
+        pending = null
+        pathFailed = false
+        replan()
+    }
+
     val stall = EnemyStall()
     private val visited = mutableSetOf<AnchorPoint>()
     private var waypoint: AnchorPoint? = null
     private var lastDestination: Location? = null
     private var nextPlanTick = 0L
+    private class Request(val due: Long, val goal: Location, val routes: List<AnchorPoint>,
+                          val speed: Double, val range: AttributeInstance?)
+    private var pending: Request? = null
+
+    fun flush(mob: Mob, now: Long, budget: EnemyPathBudget) {
+        val request = pending ?: return
+        if (now < request.due || !budget.canSearch(mob.uniqueId)) return
+        pending = null
+        steer(mob, request.goal, request.routes, request.speed, now, budget, followRange = request.range)
+    }
     private var pathSpeed = 0.0
     private var nextCandidate = 0
     private var directDestination: Location? = null
@@ -35,6 +57,7 @@ internal class EnemyNavigation(private val type: EnemyType) {
     val isSteeringDirectly: Boolean get() = directDestination != null
 
     fun stop(mob: Mob) {
+        pending = null
         directDestination = null
         if (type == EnemyType.SNOW_ONI) {
             mob.velocity = Vector(0.0, mob.velocity.y, 0.0)
@@ -61,6 +84,14 @@ internal class EnemyNavigation(private val type: EnemyType) {
             tickDirect(mob, jump)
             return
         }
+        if (budget.defer) {
+            // 2tick の共有ループで各個体の位相に合わせる。混雑した枠は次回へ持ち越す。
+            val earliest = maxOf(now, nextPlanTick)
+            val due = pending?.due ?: if (nextPlanTick > 0 && nextPlanTick >= now) nextPlanTick
+                else earliest + Math.floorMod(mob.entityId.toLong() - earliest, PLAN_INTERVAL_TICKS)
+            pending = Request(due, destination.clone(), waypoints, speed, followRange)
+            return
+        }
         val origin = mob.location
         val world = mob.world
         if (destination.world != world) return
@@ -80,7 +111,7 @@ internal class EnemyNavigation(private val type: EnemyType) {
         val pathfinder = mob.pathfinder
         val previous = lastDestination
         if (previous != null && previous.world == world &&
-            previous.distanceSquared(destination) < 4.0 && pathfinder.hasPath()) return
+            previous.distanceSquared(destination) < 2.25 && pathfinder.hasPath()) return
 
         // Paper 26.3 は目標距離とは別に FOLLOW_RANGE（下限 16）+ 8 の領域を参照する。
         val range = followRange ?: return
@@ -114,11 +145,13 @@ internal class EnemyNavigation(private val type: EnemyType) {
             if (!budget.tryAcquire(mob.uniqueId)) return
             val path = reachablePath(pathfinder, land)
             if (path != null && pathfinder.moveTo(path, speed)) {
+                pathFailed = false
                 waypoint = point.takeIf { it != direct }
                 lastDestination = destination.clone()
                 nextCandidate = 0
                 nextPlanTick = now + PLAN_INTERVAL_TICKS
             } else {
+                pathFailed = true
                 nextCandidate = index + 1
                 nextPlanTick = now + FAILED_PLAN_TICKS
             }

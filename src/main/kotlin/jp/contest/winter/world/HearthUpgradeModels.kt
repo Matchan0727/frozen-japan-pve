@@ -175,7 +175,7 @@ data class HearthUpgradeConfig(
                 level = 2,
                 displayName = "堅牢な囲炉裏",
                 maxHp = 1100.0,
-                healOnUpgrade = 250.0,
+                healOnUpgrade = 165.0,
                 heatRadiusBonus = 3.0,
                 heatRadiusResistBonus = 2.0,
                 townWideResistBonus = 1.5,
@@ -189,7 +189,7 @@ data class HearthUpgradeConfig(
                 level = 3,
                 displayName = "賑わいの大囲炉裏",
                 maxHp = 1450.0,
-                healOnUpgrade = 350.0,
+                healOnUpgrade = 217.5,
                 heatRadiusBonus = 6.0,
                 heatRadiusResistBonus = 4.0,
                 townWideResistBonus = 4.0,
@@ -207,7 +207,7 @@ data class HearthUpgradeConfig(
                 level = 4,
                 displayName = "不滅の御神火",
                 maxHp = 1850.0,
-                healOnUpgrade = 500.0,
+                healOnUpgrade = 277.5,
                 passiveRegenPerSec = 3.0,
                 passiveRegenCombatDelaySec = 10,
                 heatRadiusBonus = 10.0,
@@ -351,13 +351,17 @@ data class HearthUpgradeConfig(
                 }
             }
 
+            // 旧配布版の強化回復は人数補正で大きくなる前の基礎HPを基準に引き締める。
+            if (levels.values.map { it.healOnUpgrade } == listOf(0.0, 250.0, 350.0, 500.0)) {
+                levels.replaceAll { lv, spec -> spec.copy(healOnUpgrade = DEFAULT_LEVELS.getValue(lv).healOnUpgrade) }
+            }
             val limitSec = section.getConfigurationSection("heal-limit")
             val base = HearthHealLimit()
             val healLimit = HearthHealLimit(
                 windowSeconds = (limitSec?.getInt("window-seconds", base.windowSeconds) ?: base.windowSeconds)
                     .coerceIn(1, 600),
                 maxHpRatio = finiteOr(limitSec?.getDouble("max-hp-ratio", base.maxHpRatio) ?: base.maxHpRatio,
-                    base.maxHpRatio).coerceIn(0.01, 1.0),
+                    base.maxHpRatio).coerceIn(0.01, base.maxHpRatio),
                 maxAmount = finiteOr(limitSec?.getDouble("max-amount", base.maxAmount) ?: base.maxAmount,
                     base.maxAmount).coerceAtLeast(0.0)
             )

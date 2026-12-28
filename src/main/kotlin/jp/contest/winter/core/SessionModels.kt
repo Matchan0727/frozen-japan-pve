@@ -31,8 +31,13 @@ enum class UnsleptTimeoutPolicy {
 data class CoreRuntimeSettings(
     val sleepNoticeRemainingSeconds: Int = 40,
     val unsleptTimeoutPolicy: UnsleptTimeoutPolicy = UnsleptTimeoutPolicy.STAY_IN_PLACE,
+    val maxActivePlayers: Int = 10,
+    val scalingPlayerCap: Int = 8,
     val emptyGraceSeconds: Int = 60
 ) {
+    fun spectatorAt(index: Int) = maxActivePlayers > 0 && index >= maxActivePlayers
+    fun scaled(count: Int) = count.coerceIn(1, scalingPlayerCap)
+
     companion object {
         fun load(plugin: JavaPlugin): CoreRuntimeSettings {
             val file = File(plugin.dataFolder, GameConfig.PRESETS_RESOURCE_PATH)
@@ -41,6 +46,8 @@ data class CoreRuntimeSettings(
             return CoreRuntimeSettings(
                 sleepNoticeRemainingSeconds = yaml.getInt("sleep-notice-remaining-seconds", 40).coerceAtLeast(0),
                 unsleptTimeoutPolicy = UnsleptTimeoutPolicy.fromString(yaml.getString("unslept-timeout-policy")),
+                maxActivePlayers = yaml.getInt("max-active-players", 10).coerceAtLeast(0),
+                scalingPlayerCap = yaml.getInt("scaling-player-cap", 8).coerceAtLeast(1),
                 emptyGraceSeconds = yaml.getInt("empty-session-grace-seconds", 60).coerceAtLeast(1)
             )
         }

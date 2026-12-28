@@ -1,5 +1,7 @@
 package jp.contest.winter.shrine
 
+import jp.contest.winter.core.nearParticle
+
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.PdcKeys
 import net.kyori.adventure.text.Component
@@ -216,16 +218,16 @@ internal class ShrineBoxView(anchor: AnchorPoint, val world: World, private val 
                 sound(Sound.BLOCK_NOTE_BLOCK_CHIME, 0.85f, 1.55f)
             }
             ShrineCelebration.GOOD -> {
-                world.spawnParticle(Particle.HAPPY_VILLAGER, at, 9, 0.32, 0.26, 0.12, 0.02)
+                world.nearParticle(Particle.HAPPY_VILLAGER, at, 9, 0.32, 0.26, 0.12, 0.02)
                 sound(Sound.BLOCK_NOTE_BLOCK_CHIME, 0.72f, 1.2f)
             }
             ShrineCelebration.MODEST -> {
-                world.spawnParticle(Particle.END_ROD, at, 4, 0.24, 0.16, 0.12, 0.015)
+                world.nearParticle(Particle.END_ROD, at, 4, 0.24, 0.16, 0.12, 0.015)
                 sound(Sound.BLOCK_NOTE_BLOCK_HAT, 0.55f, 1.1f)
             }
             ShrineCelebration.BAD -> {
-                world.spawnParticle(Particle.SMOKE, at, 12, 0.25, 0.22, 0.12, 0.02)
-                world.spawnParticle(Particle.SNOWFLAKE, at.add(0.0, 0.55, 0.0), 22, 0.44, 0.1, 0.12, 0.035)
+                world.nearParticle(Particle.SMOKE, at, 12, 0.25, 0.22, 0.12, 0.02)
+                world.nearParticle(Particle.SNOWFLAKE, at.add(0.0, 0.55, 0.0), 22, 0.44, 0.1, 0.12, 0.035)
                 sound(Sound.BLOCK_NOTE_BLOCK_BASS, 0.95f, 0.55f)
             }
         }
@@ -248,7 +250,7 @@ internal class ShrineBoxView(anchor: AnchorPoint, val world: World, private val 
                     isShadowed = false
                     text(Component.text("✦", TextColor.color(0xFFE34F), TextDecoration.BOLD))
                 }
-                world.spawnParticle(Particle.END_ROD, at, 2, 0.018, 0.09, 0.01, 0.012)
+                world.nearParticle(Particle.END_ROD, at, 2, 0.018, 0.09, 0.01, 0.012)
             }
         }
     }

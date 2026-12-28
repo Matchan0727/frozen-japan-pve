@@ -1,5 +1,7 @@
 package jp.contest.winter.cooking
 
+import jp.contest.winter.core.nearParticle
+
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.PdcKeys
 import jp.contest.winter.ui.hud.UiGlyphs
@@ -162,13 +164,13 @@ class MochiUsuView(val anchor: AnchorPoint, private val spring: Boolean = false)
         } else {
             loc.world.playSound(loc, Sound.BLOCK_HONEY_BLOCK_PLACE, 0.8f, 1.3f)
         }
-        loc.world.spawnParticle(Particle.SNOWFLAKE, loc, 12, 0.25, 0.10, 0.25, 0.02)
+        loc.world.nearParticle(Particle.SNOWFLAKE, loc, 12, 0.25, 0.10, 0.25, 0.02)
     }
 
     fun playComplete() {
         val loc = interaction?.location?.add(0.0, 1.0, 0.0) ?: return
         loc.world.playSound(loc, Sound.BLOCK_BELL_USE, 0.9f, 1.35f)
-        loc.world.spawnParticle(Particle.END_ROD, loc, 18, 0.34, 0.32, 0.34, 0.04)
+        loc.world.nearParticle(Particle.END_ROD, loc, 18, 0.34, 0.32, 0.34, 0.04)
     }
 
     private fun renderStatus(key: StatusKey, progress: Double): Component {

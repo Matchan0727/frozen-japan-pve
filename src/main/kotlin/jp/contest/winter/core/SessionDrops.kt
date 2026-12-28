@@ -105,7 +105,14 @@ internal class SessionDrops(
 
         // 戦闘終了で消す通常の戦利品と、次の節へ引き継ぐ報酬を区別する。
         private val enemyKey = NamespacedKey(PdcKeys.NAMESPACE, "winter_enemy_drop")
-        private fun isEnemyDrop(item: Item) = item.persistentDataContainer.has(enemyKey, PersistentDataType.BYTE)
+        internal fun isEnemyDrop(item: Item) = item.persistentDataContainer.has(enemyKey, PersistentDataType.BYTE)
+
+        fun dropCarriedLoot(world: World, location: Location, stack: ItemStack, sessionId: String) {
+            world.dropItem(location, stack) { item ->
+                tagOverflow(item, sessionId)
+                item.persistentDataContainer.set(enemyKey, PersistentDataType.BYTE, 1.toByte())
+            }
+        }
 
         fun dropEnemyItem(world: World, location: Location, stack: ItemStack, sessionId: String) {
             world.dropItemNaturally(location, stack) { item ->
@@ -145,7 +152,7 @@ internal class SessionDrops(
 
         fun clearEnemyDrops(world: World, sessionId: String?): Int {
             val drops = world.getEntitiesByClass(Item::class.java).filter {
-                isEnemyDrop(it) && (sessionId == null || sessionOf(it) == sessionId)
+                isEnemyDrop(it) && !isOverflow(it) && (sessionId == null || sessionOf(it) == sessionId)
             }
             drops.forEach(Item::remove)
             return drops.size

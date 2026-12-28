@@ -109,7 +109,7 @@ class EnemyTacticsTest {
 
         val boss = EnemyActionClock(boss = true)
         repeat(19) { assertFalse(boss.beanImpact(it * 2L)) }
-        assertTrue(boss.beanImpact(38))
+        assertFalse(boss.beanImpact(38))
         boss.tick(64)
         assertEquals(EnemyActionState.NORMAL, boss.state)
         repeat(19) { assertFalse(boss.beanImpact(100L + it * 2)) }
@@ -170,8 +170,8 @@ class EnemyTacticsTest {
         boss.attack(EnemyStrike.LEFT, 0)
         assertFalse(boss.impact(1, blownAway = false))
         boss.tick(20)
-        assertTrue(boss.impact(21, blownAway = false))
-        assertEquals(161L, boss.flinchImmunityUntilTick)
+        assertFalse(boss.impact(21, blownAway = false))
+        assertTrue(boss.resistsFlinch(161L))
         assertTrue(boss.shockwave(22))
         assertEquals(EnemyActionState.BLOWN_AWAY, boss.state)
         boss.tick(110)

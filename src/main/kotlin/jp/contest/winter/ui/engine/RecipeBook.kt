@@ -100,6 +100,10 @@ internal object RecipeBook {
         screen.field("count$index", "${if (have > 99) "99+" else have.toString()}/$need",
             if (have >= need) 0x238452 else 0xC04021)
 
+    // 同梱レシピの文字は生成済みの幅で描く。独自設定で未収録文字があれば通常フォントを使う。
+    private fun UiScreen.recipeField(key: String, text: String) =
+        field(key, text, guideFont = text.all { it in guideAdvances })
+
     fun fields(
         screen: UiScreen, label: String, recipe: RecipeEntry?, counts: Map<ItemId, Int>,
         level: Int, direct: Boolean, issue: NabeTransferIssue?,
@@ -113,15 +117,15 @@ internal object RecipeBook {
             add(screen.field("effect0", "全一覧で設定を確認"))
             return@buildList
         }
-        add(screen.field("dish", "$title ×${recipe.resultAmount}"))
+        add(screen.recipeField("dish", "$title ×${recipe.resultAmount}"))
         add(levelField(screen, recipe, level))
         val effectWidth = screen.slots.getValue("effect0").maxWidth
         RecipeDescription.lines(recipe.description, effectWidth).forEachIndexed { i, line ->
-            add(screen.field("effect$i", line))
+            add(screen.recipeField("effect$i", line))
         }
         recipe.ingredients.entries.forEachIndexed { i, (item, need) ->
             val have = counts[item] ?: 0
-            add(screen.field("material$i", item.displayName))
+            add(screen.recipeField("material$i", item.displayName))
             sources[item]?.let { add(screen.field("source$i", it.short, 0x295572)) }
             add(countField(screen, i, have, need))
         }

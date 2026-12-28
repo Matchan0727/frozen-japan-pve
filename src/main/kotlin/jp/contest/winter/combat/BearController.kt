@@ -1,5 +1,7 @@
 package jp.contest.winter.combat
 
+import jp.contest.winter.core.nearParticle
+
 import jp.contest.winter.api.ZoneId
 import jp.contest.winter.api.MapAnchorsConfig
 import org.bukkit.Bukkit
@@ -31,6 +33,7 @@ internal class BearController(
     private val stats: () -> EnemyStats,
     private val navigation: EnemyNavigation,
     private val territory: (Location) -> Boolean,
+    private val players: () -> List<Player>,
     private val defender: (Player) -> Boolean,
     private val animate: (String, Float) -> Unit,
     private val alert: (Boolean) -> Unit,
@@ -92,7 +95,7 @@ internal class BearController(
         }
         if (brain.returning && now - brain.returnStarted >= 800) return false
         if (!brain.returning && (tracked == null || !inside || fromHome > tuning.leashRange)) {
-            val nearest = mob.world.players.asSequence().filter(defender)
+            val nearest = players().asSequence().filter(defender)
                 .map { it to it.location }
                 .filter { (_, point) -> territory(point) && point.distanceSquared(home) <= tuning.leashRange * tuning.leashRange }
                 .filter { (player, point) -> point.distanceSquared(here) <= tuning.noticeRange * tuning.noticeRange && mob.hasLineOfSight(player) }
@@ -202,7 +205,7 @@ internal class BearController(
         val both = action == BearAction.ATTACK_BOTH
         val origin = mob.location
         if (both) impact(origin.clone().add(facing.clone().multiply(1.3)), 24, 0.65f)
-        for (player in mob.world.players) {
+        for (player in players()) {
             if (!both && player.uniqueId != lockedTarget) continue
             val point = player.location
             val dot = EnemyNavigation.forward(origin, point)?.dot(facing) ?: 1.0
@@ -216,7 +219,7 @@ internal class BearController(
     private fun impact(at: Location, count: Int, pitch: Float) {
         val world = mob.world
         world.playSound(at, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 1f, pitch)
-        world.spawnParticle(Particle.SNOWFLAKE, at.clone().add(0.0, 0.25, 0.0), count, 0.65, 0.18, 0.65, 0.08)
+        world.nearParticle(Particle.SNOWFLAKE, at.clone().add(0.0, 0.25, 0.0), count, 0.65, 0.18, 0.65, 0.08)
     }
 
     private fun movementEffects(now: Long) {
@@ -226,9 +229,9 @@ internal class BearController(
                 nextSnow = now + 4L
                 val feet = mob.location.subtract(facing.clone().multiply(0.8)).add(0.0, 0.18, 0.0)
                 if (action == BearAction.CHARGE_START) {
-                    mob.world.spawnParticle(Particle.BLOCK, feet, 6, 0.38, 0.08, 0.38, 0.1, snowDust)
+                    mob.world.nearParticle(Particle.BLOCK, feet, 6, 0.38, 0.08, 0.38, 0.1, snowDust)
                 } else {
-                    mob.world.spawnParticle(Particle.SNOWFLAKE, feet, 8, 0.42, 0.22, 0.42, 0.17)
+                    mob.world.nearParticle(Particle.SNOWFLAKE, feet, 8, 0.42, 0.22, 0.42, 0.17)
                 }
             }
         }
@@ -245,7 +248,7 @@ internal class BearController(
         damage(player, amount)
         if (player.isDead || player.health + player.absorptionAmount >= before) return
         if (push > 0) player.velocity = facing.clone().multiply(push).setY(0.32)
-        player.world.spawnParticle(Particle.CRIT, player.location.add(0.0, 0.85, 0.0), 7, 0.3, 0.25, 0.3, 0.05)
+        player.world.nearParticle(Particle.CRIT, player.location.add(0.0, 0.85, 0.0), 7, 0.3, 0.25, 0.3, 0.05)
     }
 
     private fun charge(now: Long) {
@@ -283,7 +286,7 @@ internal class BearController(
     private fun sweep(previous: Location, here: Location) {
         val from = previous.toAnchor()
         val to = here.toAnchor()
-        for (player in mob.world.players) {
+        for (player in players()) {
             val distance = brain.charge.distance(from, to, player.location.toAnchor())
             if (distance <= tuning.chargeRadius && canHit(player) && brain.chargeHit(player.uniqueId, distance)) {
                 hit(player, tuning.chargeDamage, 0.95)

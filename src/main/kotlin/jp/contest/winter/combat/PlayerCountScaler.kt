@@ -3,7 +3,7 @@ package jp.contest.winter.combat
 internal data class PlayerCountScaler(
     val maxConcurrentBase: Int = 8,
     val maxConcurrentPerExtraPlayer: Int = 2,
-    val maxConcurrentHardCap: Int = 18,
+    val maxConcurrentHardCap: Int = 12,
     val minionExtraPerTwoPlayers: Int = 1
 ) {
     fun extraPlayers(playerCount: Int): Int = playerCount.coerceAtLeast(1) - 1

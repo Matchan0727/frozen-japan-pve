@@ -11,6 +11,7 @@ import java.util.UUID
  * 未導入サーバーでも `NoClassDefFoundError` が発生しないよう、`kr.toxicity.model.*` の型は一切露出しない。
  */
 interface ModelBridge {
+    val trackerCount: Int get() = 0
     val isAvailable: Boolean
 
     fun isModelLoaded(modelId: String): Boolean

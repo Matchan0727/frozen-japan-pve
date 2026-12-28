@@ -324,9 +324,9 @@ class EnemyOverhaulLogicTest {
         assertTrue(tuning.snowOniBoulderWindupTicks <= 15L)
 
         // 雪鬼の通常攻撃と大技
-        assertEquals(10.0, EnemyProfile.SNOW_ONI.defaults.attackDamage)
+        assertEquals(15.0, EnemyProfile.SNOW_ONI.defaults.attackDamage)
         assertTrue(tuning.snowOniAttackDamageSweep >= 14.0)
-        assertEquals(16.0, EnemyProfile.SNOW_ONI.defaults.hearthDamage)
+        assertEquals(24.0, EnemyProfile.SNOW_ONI.defaults.hearthDamage)
         assertTrue(tuning.snowOniBoulderPlayerDamage >= 10.0)
         assertTrue(tuning.snowOniBoulderHearthDamage >= 14.0)
 
@@ -335,7 +335,7 @@ class EnemyOverhaulLogicTest {
         assertTrue(tuning.mouthOpen.bossCooldownTicks.first >= 520L)
 
         assertEquals(8, PlayerCountScaler().concurrentLimit(1))
-        assertEquals(18, PlayerCountScaler().concurrentLimit(6))
+        assertEquals(12, PlayerCountScaler().concurrentLimit(6))
     }
 
     @Test

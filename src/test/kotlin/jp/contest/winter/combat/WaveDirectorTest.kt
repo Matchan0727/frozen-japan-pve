@@ -65,7 +65,7 @@ class WaveDirectorTest {
         assertEquals(listOf(4..6,6..8,7..9,8..10,9..11,11..13), ranges(SeasonStage.SHOGATSU))
         assertEquals(listOf(5..7,7..9,8..10,10..12,11..13,13..15), ranges(SeasonStage.SETSUBUN))
         assertEquals(listOf(2,2,3,3,4,4), counts.map { scaler.summonCount(2, it) })
-        assertEquals(listOf(8,10,12,14,16,18), counts.map(scaler::concurrentLimit))
+        assertEquals(listOf(8,10,12,12,12,12), counts.map(scaler::concurrentLimit))
         assertEquals(listOf(45,30,25), rules.values.map { it.grace })
         assertEquals(listOf(30,25,25), rules.values.map { it.rest })
     }
@@ -143,10 +143,10 @@ class WaveDirectorTest {
             winter_bandit: {max-hp: 42}
         """.trimIndent())
         val loaded = EnemySettings.parse(yaml)
-        assertEquals(300.0, loaded[EnemyProfile.SNOW_ONI].maxHp)
+        assertEquals(320.0, loaded[EnemyProfile.SNOW_ONI].maxHp)
         assertEquals(42.0, loaded[EnemyProfile.BANDIT].maxHp)
         assertEquals(8, loaded.spawning.concurrentLimit(1))
-        assertEquals(18, loaded.spawning.concurrentLimit(8))
+        assertEquals(12, loaded.spawning.concurrentLimit(8))
         val hearth = YamlConfiguration()
         hearth.loadFromString("""
             levels:

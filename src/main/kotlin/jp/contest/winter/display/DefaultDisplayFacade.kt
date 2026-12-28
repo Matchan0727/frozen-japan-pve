@@ -1,5 +1,7 @@
 package jp.contest.winter.display
 
+import jp.contest.winter.core.nearParticle
+
 import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.DisplayFacade
@@ -178,6 +180,7 @@ class DefaultDisplayFacade(
     private val overheadPlates = linkedMapOf<UUID, Component>()
     private val activeMochis = linkedMapOf<UUID, ActiveMochiTether>()
     private val bossLastTetherMillis = mutableMapOf<UUID, Long>()
+    internal val projectiles = jp.contest.winter.combat.ProjectileRegistry(::removeProjectileDisplay)
     private val projectileVisuals = linkedMapOf<UUID, ProjectileVisual>()
     private val projectilePropVisuals = linkedMapOf<UUID, ProjectilePropVisual>()
     private val mochiSplatKeys = linkedMapOf<UUID, Pair<String, String>>() // targetId -> (propKey, sessionId)
@@ -287,6 +290,7 @@ class DefaultDisplayFacade(
     }
 
     override fun onDisable() {
+        projectiles.sweep(clear = true)
         stopInterpolationTask()
         clearCombatDisplays()
         despawnAllStations()
@@ -429,7 +433,7 @@ class DefaultDisplayFacade(
         }
 
         world.playSound(anchorLoc, Sound.ENTITY_SLIME_JUMP, 0.8f, 1.25f)
-        world.spawnParticle(Particle.SNOWFLAKE, anchorLoc.clone().add(0.0, 0.25, 0.0), 6, 0.18, 0.15, 0.18, 0.02)
+        world.nearParticle(Particle.SNOWFLAKE, anchorLoc.clone().add(0.0, 0.25, 0.0), 6, 0.18, 0.15, 0.18, 0.02)
     }
 
     /**
@@ -627,6 +631,7 @@ class DefaultDisplayFacade(
     @EventHandler
     fun onEntityRemoveFromWorld(event: EntityRemoveFromWorldEvent) {
         val uid = event.entity.uniqueId
+        projectiles.forget(uid)
         if (projectileVisuals.containsKey(uid) || projectilePropVisuals.containsKey(uid)) {
             removeProjectileDisplay(uid)
         }
@@ -811,6 +816,7 @@ class DefaultDisplayFacade(
 
     private fun tickTwoTickLoop() {
         updateStretchingMochis()
+        projectiles.sweep()
         updateProjectileVisuals()
         updateEnemyAlertPlates()
         updateMochiCheeks()
@@ -896,8 +902,8 @@ class DefaultDisplayFacade(
                     )
                     val pitch = (1.2f + ((tf.distance - 2.2) * 0.15).toFloat()).coerceIn(1.15f, 1.7f)
                     world.playSound(mid, Sound.ENTITY_SLIME_JUMP, 0.75f, pitch)
-                    world.spawnParticle(Particle.CLOUD, mid, 2, 0.12, 0.12, 0.12, 0.01)
-                    world.spawnParticle(Particle.SNOWFLAKE, mid, 3, 0.15, 0.15, 0.15, 0.02)
+                    world.nearParticle(Particle.CLOUD, mid, 2, 0.12, 0.12, 0.12, 0.01)
+                    world.nearParticle(Particle.SNOWFLAKE, mid, 3, 0.15, 0.15, 0.15, 0.02)
                 }
             }
         }
@@ -916,16 +922,16 @@ class DefaultDisplayFacade(
                 }
                 modelBridge.movePropModel(vis.propKey, proj.location, proj.location.yaw)
                 if (vis.trailSnow) {
-                    proj.world.spawnParticle(Particle.SNOWFLAKE, proj.location, 2, 0.08, 0.08, 0.08, 0.01)
-                    proj.world.spawnParticle(Particle.CLOUD, proj.location, 1, 0.04, 0.04, 0.04, 0.005)
+                    proj.world.nearParticle(Particle.SNOWFLAKE, proj.location, 2, 0.08, 0.08, 0.08, 0.01)
+                    proj.world.nearParticle(Particle.CLOUD, proj.location, 1, 0.04, 0.04, 0.04, 0.005)
                 }
                 if (vis.trailFlame) {
-                    proj.world.spawnParticle(Particle.FLAME, proj.location, 2, 0.06, 0.06, 0.06, 0.01)
-                    proj.world.spawnParticle(Particle.SMOKE, proj.location, 1, 0.04, 0.04, 0.04, 0.005)
+                    proj.world.nearParticle(Particle.FLAME, proj.location, 2, 0.06, 0.06, 0.06, 0.01)
+                    proj.world.nearParticle(Particle.SMOKE, proj.location, 1, 0.04, 0.04, 0.04, 0.005)
                 }
                 if (vis.trailZunda) {
-                    proj.world.spawnParticle(Particle.DUST, proj.location, 2, 0.08, 0.08, 0.08, 0.0, zundaDustOptions)
-                    proj.world.spawnParticle(Particle.ITEM_SLIME, proj.location, 1, 0.05, 0.05, 0.05, 0.01)
+                    proj.world.nearParticle(Particle.DUST, proj.location, 2, 0.08, 0.08, 0.08, 0.0, zundaDustOptions)
+                    proj.world.nearParticle(Particle.ITEM_SLIME, proj.location, 1, 0.05, 0.05, 0.05, 0.01)
                 }
             }
         }
@@ -960,16 +966,16 @@ class DefaultDisplayFacade(
                 )
             }
             if (vis.trailSnow) {
-                proj.world.spawnParticle(Particle.SNOWFLAKE, proj.location, 2, 0.08, 0.08, 0.08, 0.01)
-                proj.world.spawnParticle(Particle.CLOUD, proj.location, 1, 0.04, 0.04, 0.04, 0.005)
+                proj.world.nearParticle(Particle.SNOWFLAKE, proj.location, 2, 0.08, 0.08, 0.08, 0.01)
+                proj.world.nearParticle(Particle.CLOUD, proj.location, 1, 0.04, 0.04, 0.04, 0.005)
             }
             if (vis.trailFlame) {
-                proj.world.spawnParticle(Particle.FLAME, proj.location, 2, 0.06, 0.06, 0.06, 0.01)
-                proj.world.spawnParticle(Particle.SMOKE, proj.location, 1, 0.04, 0.04, 0.04, 0.005)
+                proj.world.nearParticle(Particle.FLAME, proj.location, 2, 0.06, 0.06, 0.06, 0.01)
+                proj.world.nearParticle(Particle.SMOKE, proj.location, 1, 0.04, 0.04, 0.04, 0.005)
             }
             if (vis.trailZunda) {
-                proj.world.spawnParticle(Particle.DUST, proj.location, 2, 0.08, 0.08, 0.08, 0.0, zundaDustOptions)
-                proj.world.spawnParticle(Particle.ITEM_SLIME, proj.location, 1, 0.05, 0.05, 0.05, 0.01)
+                proj.world.nearParticle(Particle.DUST, proj.location, 2, 0.08, 0.08, 0.08, 0.0, zundaDustOptions)
+                proj.world.nearParticle(Particle.ITEM_SLIME, proj.location, 1, 0.05, 0.05, 0.05, 0.01)
             }
         }
     }
@@ -1065,6 +1071,15 @@ class DefaultDisplayFacade(
     /**
      * 設置物（鍋・布団・修復資材置き場等）を残したまま、戦闘用の伸びるお餅・飛び道具 Display のみを一括削除する。
      */
+    internal fun combatDisplayIds(): Set<UUID> = buildSet {
+        activeMochis.values.forEach { add(it.displayId) }
+        projectileVisuals.values.forEach { add(it.displayId) }
+        zundaZoneVisuals.values.forEach { addAll(it.fallbackDisplayIds) }
+        enemyNameplates.values.forEach { add(it.display.uniqueId) }
+        enemyAlertPlates.values.forEach { add(it.displayId) }
+        mochiCheeks.values.forEach { add(it.leftDisplayId); add(it.rightDisplayId) }
+    }
+
     fun clearCombatDisplays(sessionId: String? = null): Int {
         var removed = 0
 

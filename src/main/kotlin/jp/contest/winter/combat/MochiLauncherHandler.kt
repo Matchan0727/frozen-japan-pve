@@ -1,5 +1,7 @@
 package jp.contest.winter.combat
 
+import jp.contest.winter.core.nearParticle
+
 import jp.contest.winter.core.springDisplay
 import jp.contest.winter.api.HudService
 import jp.contest.winter.api.ItemId
@@ -154,6 +156,7 @@ class MochiLauncherHandler(
             return true
         }
 
+        if (!displayFacade.projectiles.reserve()) return true
         val ammoType = selection.ammoType
         if (selection.check == AmmoCheckResult.FIRE_CONSUME_ONE) {
             if (!skillService.consumeItem(player, ammoType.itemId, 1)) {
@@ -219,6 +222,7 @@ class MochiLauncherHandler(
             )
         }
 
+        displayFacade.projectiles.track(snowball, 60, 88.0)
         when (ammoType) {
             MochiAmmoType.ROASTED -> {
                 displayFacade.attachProjectileDisplay(
@@ -269,12 +273,12 @@ class MochiLauncherHandler(
         when (ammoType) {
             MochiAmmoType.ROASTED -> {
                 player.world.playSound(player.location, Sound.ENTITY_BLAZE_SHOOT, 0.45f, 1.5f)
-                player.world.spawnParticle(Particle.FLAME, muzzleLoc, 5, 0.06, 0.06, 0.06, 0.015)
-                player.world.spawnParticle(Particle.SMOKE, muzzleLoc, 3, 0.05, 0.05, 0.05, 0.01)
+                player.world.nearParticle(Particle.FLAME, muzzleLoc, 5, 0.06, 0.06, 0.06, 0.015)
+                player.world.nearParticle(Particle.SMOKE, muzzleLoc, 3, 0.05, 0.05, 0.05, 0.01)
             }
             MochiAmmoType.ZUNDA -> {
                 player.world.playSound(player.location, Sound.ENTITY_SLIME_SQUISH, 0.65f, 1.25f)
-                player.world.spawnParticle(
+                player.world.nearParticle(
                     Particle.DUST,
                     muzzleLoc,
                     6,
@@ -284,10 +288,10 @@ class MochiLauncherHandler(
                     0.0,
                     Particle.DustOptions(Color.fromRGB(0x88E040), 1.0f)
                 )
-                player.world.spawnParticle(Particle.ITEM_SLIME, muzzleLoc, 4, 0.06, 0.06, 0.06, 0.015)
+                player.world.nearParticle(Particle.ITEM_SLIME, muzzleLoc, 4, 0.06, 0.06, 0.06, 0.015)
             }
             MochiAmmoType.FRESH -> {
-                player.world.spawnParticle(Particle.CLOUD, muzzleLoc, 4, 0.06, 0.06, 0.06, 0.015)
+                player.world.nearParticle(Particle.CLOUD, muzzleLoc, 4, 0.06, 0.06, 0.06, 0.015)
             }
         }
 

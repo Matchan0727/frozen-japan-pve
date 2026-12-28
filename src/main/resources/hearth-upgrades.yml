@@ -15,8 +15,8 @@ scaling:
 # レベルアップ時の回復、Lv.4 の自然回復、おみくじの回復はこの枠に含めない。
 heal-limit:
   window-seconds: 30
-  # 最大HPに対する割合（Lv.1 の 800 HP なら 200 HP / 30秒、Lv.4 の 1850 HP なら 約462 HP / 30秒）
-  max-hp-ratio: 0.25
+  # 最大HPに対する割合（Lv.1 の 800 HP なら 120 HP / 30秒、Lv.4 の 1850 HP なら 277.5 HP / 30秒）
+  max-hp-ratio: 0.15
   # 0 より大きい値を入れると、割合の上限に加えて実数でも抑える
   max-amount: 0
 
@@ -60,7 +60,7 @@ levels:
   "2":
     display-name: "堅牢な囲炉裏"
     max-hp: 1100.0
-    heal-on-upgrade: 250.0
+    heal-on-upgrade: 165.0
     passive-regen-per-sec: 0.0
     passive-regen-combat-delay-sec: 10
     heat-radius-bonus: 3.0
@@ -80,7 +80,7 @@ levels:
   "3":
     display-name: "賑わいの大囲炉裏"
     max-hp: 1450.0
-    heal-on-upgrade: 350.0
+    heal-on-upgrade: 217.5
     passive-regen-per-sec: 0.0
     passive-regen-combat-delay-sec: 10
     heat-radius-bonus: 6.0
@@ -102,7 +102,7 @@ levels:
   "4":
     display-name: "不滅の御神火"
     max-hp: 1850.0
-    heal-on-upgrade: 500.0
+    heal-on-upgrade: 277.5
     passive-regen-per-sec: 3.0
     passive-regen-combat-delay-sec: 10
     heat-radius-bonus: 10.0

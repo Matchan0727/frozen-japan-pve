@@ -28,6 +28,9 @@ internal class SessionParticipantTracker(private val nowNanos: () -> Long = Syst
     val ids get() = records.keys.toSet()
 
     fun isRegistered(id: UUID): Boolean = id in records
+    fun <T : Any> online(resolve: (UUID) -> T?): List<T> = records.mapNotNull { (id, record) ->
+        if (record.online) resolve(id) else null
+    }
     fun isOnline(id: UUID): Boolean = records[id]?.online == true
     fun hasOnlineParticipants(): Boolean = records.values.any { it.online }
 

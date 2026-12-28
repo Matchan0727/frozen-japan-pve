@@ -1,5 +1,7 @@
 package jp.contest.winter.world
 
+import jp.contest.winter.core.nearParticle
+
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.BoundingBox3i
 import jp.contest.winter.api.FadeStyle
@@ -345,10 +347,10 @@ class MapStageServiceImpl(
             plugin,
             Runnable {
                 val hearthLoc = hearth.toLocation(world).add(0.0, 5.0, 0.0)
-                world.spawnParticle(Particle.CHERRY_LEAVES, hearthLoc, 10, 8.0, 3.0, 8.0, 0.02)
+                world.nearParticle(Particle.CHERRY_LEAVES, hearthLoc, 10, 8.0, 3.0, 8.0, 0.02)
                 for (player in world.players) {
                     val pLoc = player.location.add(0.0, 4.0, 0.0)
-                    world.spawnParticle(Particle.CHERRY_LEAVES, pLoc, 6, 5.0, 2.0, 5.0, 0.02)
+                    world.nearParticle(Particle.CHERRY_LEAVES, pLoc, 6, 5.0, 2.0, 5.0, 0.02)
                 }
             },
             10L,

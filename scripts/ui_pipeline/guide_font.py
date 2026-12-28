@@ -13,6 +13,9 @@ BASELINE = 7
 def guide_font(provider):
     source = ROOT / "src/main/kotlin/jp/contest/winter/ui/dialog/RuleBookDialog.kt"
     text = source.read_text(encoding="utf-8").split("internal class RuleBookDialog", 1)[0]
+    # レシピ選択時も実測の送り幅を使う。説明・料理名・材料名を同じアトラスに収録する。
+    hub = (ROOT / "ui-src/hub.js").read_text(encoding="utf-8")
+    text += "×" + hub.split("const recipeInfo=", 1)[1].split("\nconst book=", 1)[0]
     # 動的な設定値は ASCII の数字と記号で構成される。
     chars = {chr(code) for code in range(33, 127)} | {c for c in text if ord(c) > 127 and not c.isspace()}
     font = ImageFont.truetype(ROOT / "ui-src/fonts/MPLUSRounded1c-Medium.ttf", 8 * SCALE)

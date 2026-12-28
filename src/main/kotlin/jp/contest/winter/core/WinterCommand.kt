@@ -141,6 +141,12 @@ object WinterCommand {
                     .then(ruleBookToggle("on", true, mapConfigManager))
                     .then(ruleBookToggle("off", false, mapConfigManager))
             )
+            .then(Commands.literal("perf")
+                .requires { WinterPermissions.hasAdmin(it) }
+                .executes { ctx ->
+                    ctx.source.sender.sendMessage(Component.text(combatImpl.perf()))
+                    Command.SINGLE_SUCCESS
+                })
             .then(modelCommand)
             .then(
                 Commands.literal("status")

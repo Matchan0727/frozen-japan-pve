@@ -1,5 +1,7 @@
 package jp.contest.winter.shrine
 
+import jp.contest.winter.core.nearParticle
+
 import jp.contest.winter.api.BaseDefenseService
 import jp.contest.winter.api.SkillId
 import jp.contest.winter.api.TemperatureService
@@ -140,7 +142,7 @@ internal class ShrineRewardRegistry(parseItem: (Any?) -> ShrineItem?) {
         fun snowfall(ctx: ShrineRewardContext, loss: Double) {
             val player = ctx.player
             val snow = (player?.eyeLocation ?: ctx.box.clone().add(0.0, 1.3, 0.0)).add(0.0, 0.55, 0.0)
-            snow.world.spawnParticle(Particle.SNOWFLAKE, snow, 34, 0.24, 0.4, 0.24, 0.04)
+            snow.world.nearParticle(Particle.SNOWFLAKE, snow, 34, 0.24, 0.4, 0.24, 0.04)
             snow.world.playSound(snow, Sound.BLOCK_SNOW_BREAK, 1.0f, 0.85f)
             val current = ctx.temperature.getBodyTemperature(ctx.owner)
             if (current > SAFE_TEMPERATURE) {

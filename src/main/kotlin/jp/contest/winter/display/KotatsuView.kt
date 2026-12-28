@@ -1,5 +1,7 @@
 package jp.contest.winter.display
 
+import jp.contest.winter.core.nearParticle
+
 import jp.contest.winter.api.PdcKeys
 import jp.contest.winter.combat.KotatsuTrapBalance
 import jp.contest.winter.combat.KotatsuTrapState
@@ -150,14 +152,14 @@ class KotatsuView(
 
     fun spawnWarmthParticles(world: World, state: KotatsuTrapState) {
         val loc = state.anchor.toLocation(world).add(0.0, 0.55, 0.0)
-        world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, loc, 1, 0.35, 0.12, 0.35, 0.008)
-        world.spawnParticle(Particle.FLAME, loc, 2, 0.45, 0.15, 0.45, 0.005)
+        world.nearParticle(Particle.CAMPFIRE_COSY_SMOKE, loc, 1, 0.35, 0.12, 0.35, 0.008)
+        world.nearParticle(Particle.FLAME, loc, 2, 0.45, 0.15, 0.45, 0.005)
     }
 
     fun playExpireEffects(world: World, state: KotatsuTrapState, destroyedByOni: Boolean) {
         val loc = state.anchor.toLocation(world).add(0.0, 0.45, 0.0)
         if (destroyedByOni) {
-            world.spawnParticle(
+            world.nearParticle(
                 Particle.BLOCK,
                 loc,
                 28,
@@ -167,7 +169,7 @@ class KotatsuView(
                 0.15,
                 Material.RED_WOOL.createBlockData()
             )
-            world.spawnParticle(
+            world.nearParticle(
                 Particle.BLOCK,
                 loc,
                 18,
@@ -177,11 +179,11 @@ class KotatsuView(
                 0.12,
                 Material.OAK_PLANKS.createBlockData()
             )
-            world.spawnParticle(Particle.EXPLOSION, loc, 1, 0.1, 0.1, 0.1, 0.0)
+            world.nearParticle(Particle.EXPLOSION, loc, 1, 0.1, 0.1, 0.1, 0.0)
             world.playSound(loc, Sound.ENTITY_ZOMBIE_BREAK_WOODEN_DOOR, 1.0f, 0.75f)
             world.playSound(loc, Sound.BLOCK_WOOL_BREAK, 1.0f, 0.8f)
         } else {
-            world.spawnParticle(
+            world.nearParticle(
                 Particle.BLOCK,
                 loc,
                 18,
@@ -191,7 +193,7 @@ class KotatsuView(
                 0.08,
                 Material.RED_WOOL.createBlockData()
             )
-            world.spawnParticle(Particle.CLOUD, loc, 8, 0.45, 0.25, 0.45, 0.02)
+            world.nearParticle(Particle.CLOUD, loc, 8, 0.45, 0.25, 0.45, 0.02)
             world.playSound(loc, Sound.BLOCK_WOOL_BREAK, 0.9f, 1.0f)
         }
     }

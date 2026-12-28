@@ -152,9 +152,7 @@ class SessionServiceImpl(
     )
     private val sleepingPlayers: MutableSet<UUID> = linkedSetOf()
 
-    internal fun onlineParticipants(): List<Player> = Bukkit.getOnlinePlayers().filter {
-        participantTracker.isOnline(it.uniqueId)
-    }
+    internal fun onlineParticipants(): List<Player> = participantTracker.online(Bukkit::getPlayer)
 
     internal fun onlineTransitionPlayers(): List<Player> = Bukkit.getOnlinePlayers().filter {
         participantTracker.isOnline(it.uniqueId) || it.uniqueId in lateJoinSpectators
@@ -162,7 +160,7 @@ class SessionServiceImpl(
 
     internal fun activeParticipants(): List<Player> = onlineParticipants().filter { it.gameMode != GameMode.SPECTATOR }
 
-    internal fun activePlayerCount(): Int = activeParticipants().size.coerceAtLeast(1)
+    internal fun activePlayerCount(): Int = runtimeSettings.scaled(activeParticipants().size)
 
     internal fun isPluginLateSpectator(player: Player): Boolean =
         lateSpectatorTracker.isPluginSpectator(
@@ -267,9 +265,10 @@ class SessionServiceImpl(
 
         // プラグイン起因の観戦者が残っていた場合は先に戻してから参加判定
         restoreLateJoinSpectators()
-        val eligiblePlayers = Bukkit.getOnlinePlayers().filter {
+        val candidates = Bukkit.getOnlinePlayers().filter {
             SessionParticipationPolicy.isEligibleForStart(it.gameMode)
         }
+        val eligiblePlayers = candidates.take(runtimeSettings.maxActivePlayers.takeIf { it > 0 } ?: candidates.size)
         if (eligiblePlayers.isEmpty()) {
             broadcast("<red>参加対象（サバイバル／アドベンチャー）のプレイヤーがいないため、ゲームを開始できません。</red>")
             return false
@@ -341,6 +340,7 @@ class SessionServiceImpl(
             }
         }
 
+        candidates.drop(eligiblePlayers.size).forEach { joinLateSpectator(it, full = true) }
         baseDefenseService.startAutoRepairTask()
         eligiblePlayers.forEach { player ->
             onRemoveLobbyItems?.invoke(player)
@@ -388,6 +388,7 @@ class SessionServiceImpl(
             sessionDrops?.cleanup()
         }
         displayFacade.cleanupSessionEntities(sessionId)
+        (combatService as? jp.contest.winter.combat.CombatServiceImpl)?.index?.sweep(sessionId, emptySet(), ending = true)
         hudService.clearAll()
         mapStageService.stopCherryParticles()
         mapStageService.clearAllWorldsWeather()
@@ -484,6 +485,9 @@ class SessionServiceImpl(
                 } else {
                     displayFacade.cleanupSessionEntities(sessionId)
                 }
+                (combatService as? jp.contest.winter.combat.CombatServiceImpl)?.index?.sweep(
+                    sessionId, emptySet(), ending = resultPhase != GamePhase.FAILED
+                )
             } finally {
                 resetParticipantInventories()
                 sessionDrops?.cleanup()
@@ -544,7 +548,7 @@ class SessionServiceImpl(
         if (!clear) {
             mapStageService.getWorld(currentStage)?.let { world ->
                 val hearth = config.mapAnchors.hearth.toLocation(world).add(0.0, 0.8, 0.0)
-                world.spawnParticle(Particle.SMOKE, hearth, 30, 0.6, 0.5, 0.6, 0.05)
+                world.nearParticle(Particle.SMOKE, hearth, 30, 0.6, 0.5, 0.6, 0.05)
             }
         }
         for (player in result.players.mapNotNull { Bukkit.getPlayer(it.id) }) {
@@ -552,7 +556,7 @@ class SessionServiceImpl(
             player.showTitle(Title.title(mm.deserialize(title), mm.deserialize(subtitle), times))
             if (clear) {
                 player.playSound(location, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.15f)
-                player.world.spawnParticle(Particle.CHERRY_LEAVES, location.add(0.0, 3.0, 0.0), 30, 2.8, 1.4, 2.8, 0.04)
+                player.world.nearParticle(Particle.CHERRY_LEAVES, location.add(0.0, 3.0, 0.0), 30, 2.8, 1.4, 2.8, 0.04)
             } else {
                 player.playSound(location, Sound.BLOCK_FIRE_EXTINGUISH, 0.9f, 0.8f)
             }
@@ -788,13 +792,14 @@ class SessionServiceImpl(
         }
     }
 
-    private fun joinLateSpectator(player: Player) {
+    private fun joinLateSpectator(player: Player, full: Boolean = false) {
+        val reason = if (full) "参加上限のため観戦で参加します。" else SessionParticipationPolicy.LATE_JOIN_SPECTATOR_MESSAGE
         markLateSpectator(player)
         player.gameMode = GameMode.SPECTATOR
         val base = safeStageBase()
         joinAt(player, base, sessionId) {
             player.sendMessage(
-                mm.deserialize("<aqua>[観戦モード]</aqua> <white>${SessionParticipationPolicy.LATE_JOIN_SPECTATOR_MESSAGE}</white>")
+                mm.deserialize("<aqua>[観戦モード]</aqua> <white>$reason</white>")
             )
             hudService.attachPlayer(player)
         }
@@ -822,6 +827,10 @@ class SessionServiceImpl(
 
     private fun joinBattle(player: Player) {
         val id = player.uniqueId
+        if (!participantTracker.isOnline(id) && runtimeSettings.spectatorAt(activeParticipants().size)) {
+            joinLateSpectator(player, full = true)
+            return
+        }
         val arrival = participantTracker.arrive(id, currentStage) ?: return
         unmarkLateSpectator(player)
         markParticipant(player)

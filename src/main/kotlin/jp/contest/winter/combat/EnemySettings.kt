@@ -21,6 +21,9 @@ internal data class EnemyStats(
 ) {
     fun hpMultiplier(extraPlayers: Int) = 1.0 + playerCountHpStep * extraPlayers.coerceAtLeast(0)
 
+    fun healthScale(extraPlayers: Int, actualMaxHp: Double) =
+        (maxHp * hpMultiplier(extraPlayers) / actualMaxHp.coerceAtLeast(1.0)).coerceAtLeast(1.0)
+
     fun applyTo(entity: LivingEntity, multiplier: Double, healthFraction: Double = 1.0) {
         entity.getAttribute(Attribute.MAX_HEALTH)?.let { attribute ->
             attribute.baseValue = maxHp * multiplier
@@ -40,11 +43,11 @@ internal data class EnemyStats(
 internal enum class EnemyProfile(val key: String, val defaults: EnemyStats) {
     WINTER_BEAR("winter_bear", EnemyStats(70.0, 0.25, 6.0, 0.0,
         kotlin.math.sqrt(0.67 / 43.0), kotlin.math.sqrt(5.0 / 43.0), 0.80, 1.0)),
-    BANDIT("winter_bandit", EnemyStats(24.0, 0.25, 4.5, 4.5, 0.31, 0.43, 0.0, 1.0)),
-    BANDIT_FIREWOOD("winter_bandit_firewood", EnemyStats(30.0, 0.25, 5.0, 5.0, 0.29, 0.40, 0.12, 1.0)),
-    BANDIT_FOOD("winter_bandit_food", EnemyStats(20.0, 0.25, 4.0, 4.0, 0.33, 0.45, 0.0, 1.0)),
-    ONI_MINION("oni_minion", EnemyStats(16.0, 0.25, 3.5, 4.0, 0.39, 0.46, 0.0, 0.85, 0.78)),
-    SNOW_ONI("snow_oni", EnemyStats(300.0, 0.45, 10.0, 16.0, 0.29, 0.38, 0.80, 1.5, 9.0));
+    BANDIT("winter_bandit", EnemyStats(24.0, 0.25, 4.5, 6.75, 0.31, 0.43, 0.0, 1.0)),
+    BANDIT_FIREWOOD("winter_bandit_firewood", EnemyStats(30.0, 0.25, 5.0, 7.5, 0.29, 0.40, 0.12, 1.0)),
+    BANDIT_FOOD("winter_bandit_food", EnemyStats(20.0, 0.25, 4.0, 6.0, 0.33, 0.45, 0.0, 1.0)),
+    ONI_MINION("oni_minion", EnemyStats(16.0, 0.25, 3.5, 6.0, 0.39, 0.46, 0.0, 0.85, 0.78)),
+    SNOW_ONI("snow_oni", EnemyStats(320.0, 0.90, 15.0, 24.0, 0.29, 0.38, 0.90, 1.5, 9.0));
 
     companion object {
         fun resolve(type: EnemyType, modelId: String?) = when (type) {
@@ -64,7 +67,8 @@ internal class EnemySettings(
     private val profiles: Map<EnemyProfile, EnemyStats> = emptyMap(),
     val spawning: PlayerCountScaler = PlayerCountScaler(),
     val waves: Map<SeasonStage, WaveRules> = WaveRules.defaults,
-    private val loot: Map<EnemyProfile, EnemyLoot> = emptyMap()
+    private val loot: Map<EnemyProfile, EnemyLoot> = emptyMap(),
+    val directLoot: Boolean = true
 ) {
     operator fun get(profile: EnemyProfile) = profiles[profile] ?: profile.defaults
 
@@ -83,6 +87,16 @@ internal class EnemySettings(
 
         // 旧配布版の数値が一式そのまま残っている場合だけ、新しい既定値で読み込む。
         private fun previousBalance(yaml: YamlConfiguration, profile: EnemyProfile): Boolean {
+            val values = balanceKeys.map { yaml.getDouble(profile.key + "." + it) }
+            val previous = when (profile) {
+                EnemyProfile.BANDIT -> listOf(24.0, 0.25, 4.5, 4.5)
+                EnemyProfile.BANDIT_FIREWOOD -> listOf(30.0, 0.25, 5.0, 5.0)
+                EnemyProfile.BANDIT_FOOD -> listOf(20.0, 0.25, 4.0, 4.0)
+                EnemyProfile.ONI_MINION -> listOf(16.0, 0.25, 3.5, 4.0)
+                EnemyProfile.SNOW_ONI -> listOf(300.0, 0.45, 10.0, 16.0)
+                EnemyProfile.WINTER_BEAR -> return false
+            }
+            if (values == previous) return true
             if (yaml.contains("spawning-scaling.waves")) return false
             val old = when (profile) {
                 EnemyProfile.BANDIT -> listOf(28.0, 0.25, 5.5, 5.5)
@@ -92,7 +106,7 @@ internal class EnemySettings(
                 EnemyProfile.SNOW_ONI -> listOf(600.0, 0.17, 13.0, 20.0)
                 EnemyProfile.WINTER_BEAR -> return false
             }
-            return balanceKeys.map { yaml.getDouble(profile.key + "." + it) } == old
+            return values == old
         }
 
         private val balanceKeys = listOf("max-hp", "player-count-hp-step", "attack-damage", "hearth-damage")
@@ -115,7 +129,7 @@ internal class EnemySettings(
                 hearthDamage = number("hearth-damage", defaults.hearthDamage, 0.0, 2048.0),
                 walkSpeed = number("walk-speed", defaults.walkSpeed, 0.0, 2.0),
                 runSpeed = number("run-speed", defaults.runSpeed, 0.0, 2.0),
-                knockbackResistance = number("knockback-resistance", defaults.knockbackResistance, 0.0, 1.0),
+                knockbackResistance = if (legacy && profile == EnemyProfile.SNOW_ONI && yaml.getDouble("snow_oni.knockback-resistance") == 0.8) defaults.knockbackResistance else number("knockback-resistance", defaults.knockbackResistance, 0.0, 1.0),
                 scale = scale,
                 fallbackScale = number("fallback-scale", defaults.fallbackScale * scale / defaults.scale, 0.0625, 16.0)
                     .coerceIn(0.0625, 16.0)
@@ -134,7 +148,7 @@ internal class EnemySettings(
             rules
         }, EnemyLoot.bundled + EnemyProfile.entries.mapNotNull { profile ->
             EnemyLoot.read(yaml, profile)?.let { profile to it }
-        })
+        }, yaml.getBoolean("direct-loot", true))
 
         private fun parseSpawning(yaml: YamlConfiguration): PlayerCountScaler {
             val defaults = PlayerCountScaler()
@@ -155,7 +169,7 @@ internal class EnemySettings(
             return PlayerCountScaler(
                 maxConcurrentBase = if (legacy) defaults.maxConcurrentBase else integer("max-concurrent-base", defaults.maxConcurrentBase, 1),
                 maxConcurrentPerExtraPlayer = integer("max-concurrent-per-extra-player", defaults.maxConcurrentPerExtraPlayer, 0),
-                maxConcurrentHardCap = integer("max-concurrent-hard-cap", defaults.maxConcurrentHardCap, 1).coerceAtMost(18),
+                maxConcurrentHardCap = integer("max-concurrent-hard-cap", defaults.maxConcurrentHardCap, 1).coerceAtMost(12),
                 minionExtraPerTwoPlayers = integer("snow-oni-minion-extra-per-two-players", defaults.minionExtraPerTwoPlayers, 0)
             )
         }

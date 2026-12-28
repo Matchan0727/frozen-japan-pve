@@ -1,5 +1,8 @@
 package jp.contest.winter.combat
 
+import jp.contest.winter.core.nearParticle
+import jp.contest.winter.core.TickPlayers
+
 import jp.contest.winter.core.springDisplay
 import jp.contest.winter.world.stageDelta
 import jp.contest.winter.api.AnchorPoint
@@ -160,11 +163,11 @@ class AllySummonService(
 
         val fxLoc = safeLoc.clone().add(0.0, 0.8, 0.0)
         if (type == AllyType.SNOWMAN) {
-            world.spawnParticle(Particle.SNOWFLAKE, fxLoc, 18, 0.45, 0.5, 0.45, 0.05)
+            world.nearParticle(Particle.SNOWFLAKE, fxLoc, 18, 0.45, 0.5, 0.45, 0.05)
             world.playSound(fxLoc, Sound.BLOCK_SNOW_PLACE, 1.0f, 1.0f)
             world.playSound(fxLoc, Sound.BLOCK_ANVIL_PLACE, 0.6f, 1.4f)
         } else {
-            world.spawnParticle(Particle.HEART, fxLoc, 6, 0.35, 0.3, 0.35, 0.02)
+            world.nearParticle(Particle.HEART, fxLoc, 6, 0.35, 0.3, 0.35, 0.02)
             world.playSound(fxLoc, Sound.ENTITY_WOLF_AMBIENT, 1.0f, 1.1f)
         }
 
@@ -255,8 +258,8 @@ class AllySummonService(
             view?.updateStatusIfDirty(state)
             view?.getBaseEntity()?.let { entity ->
                 val fxLoc = entity.location.clone().add(0.0, 1.2, 0.0)
-                entity.world.spawnParticle(Particle.HEART, fxLoc, 4, 0.3, 0.25, 0.3, 0.02)
-                entity.world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, fxLoc, 3, 0.25, 0.2, 0.25, 0.01)
+                entity.world.nearParticle(Particle.HEART, fxLoc, 4, 0.3, 0.25, 0.3, 0.02)
+                entity.world.nearParticle(Particle.CAMPFIRE_COSY_SMOKE, fxLoc, 3, 0.25, 0.2, 0.25, 0.01)
             }
             extended++
         }
@@ -286,15 +289,18 @@ class AllySummonService(
 
     /**
      * CombatServiceImpl の 10tick 共有スケジューラから呼び出される味方更新処理。
-     * [sharedEnemies] が渡された場合は world.livingEntities の再走査を省略して共有スナップショットを使う。
+     * 敵と回収対象アイテムの一覧を同じ周期の味方で共有する。
      */
     fun tickAllies(
         deltaTicks: Long = CombatBalance.AI_TICK_INTERVAL,
-        sharedEnemies: List<LivingEntity>? = null
+        sharedEnemies: List<LivingEntity>,
+        drops: (World) -> List<Item>
     ) {
         if (states.isEmpty()) return
         val stage = sessionProvider().currentStage
         var countsChanged = false
+        val items = mutableMapOf<World, List<Item>>()
+        val audience = Bukkit.getOnlinePlayers()
 
         val iterator = states.entries.iterator()
         while (iterator.hasNext()) {
@@ -308,8 +314,8 @@ class AllySummonService(
             val allyDecayMult = baseDefenseService.currentLevelSpec.allyWarmthDecayMultiplier
             if (AllySummonLogic.tickWarmth(state, stage, deltaTicks, allyDecayMult)) {
                 val loc = view?.getBaseEntity()?.location ?: state.anchor.toLocation(world)
-                world.spawnParticle(Particle.SNOWFLAKE, loc.clone().add(0.0, 1.0, 0.0), 16, 0.4, 0.4, 0.4, 0.04)
-                world.spawnParticle(Particle.CLOUD, loc.clone().add(0.0, 0.8, 0.0), 10, 0.35, 0.3, 0.35, 0.02)
+                world.nearParticle(Particle.SNOWFLAKE, loc.clone().add(0.0, 1.0, 0.0), 16, 0.4, 0.4, 0.4, 0.04)
+                world.nearParticle(Particle.CLOUD, loc.clone().add(0.0, 0.8, 0.0), 10, 0.35, 0.3, 0.35, 0.02)
                 world.playSound(loc, Sound.BLOCK_SNOW_BREAK, 0.9f, 0.9f)
                 view?.despawn()
                 views.remove(allyId)
@@ -322,7 +328,7 @@ class AllySummonService(
                     ToastPriority.INFO,
                     60L
                 )
-                Bukkit.getOnlinePlayers().forEach { p ->
+                audience.forEach { p ->
                     p.sendMessage(mm.deserialize("<aqua>[味方帰還]</aqua> ${state.type.displayName} は寒くなって帰還した！"))
                 }
                 continue
@@ -338,7 +344,7 @@ class AllySummonService(
                 AllyType.DOG -> {
                     val dogView = view as? RescueDogView
                     if (dogView != null) {
-                        tickRescueDog(state, dogView, world, deltaTicks, sharedEnemies)
+                        tickRescueDog(state, dogView, world, deltaTicks, sharedEnemies, items.getOrPut(world) { drops(world) })
                     }
                 }
             }
@@ -356,7 +362,7 @@ class AllySummonService(
         view: KarakuriSnowmanView,
         world: World,
         deltaTicks: Long,
-        sharedEnemies: List<LivingEntity>?
+        sharedEnemies: List<LivingEntity>
     ) {
         state.fireCooldownTicks -= deltaTicks
         if (state.fireCooldownTicks > 0L) return
@@ -366,8 +372,7 @@ class AllySummonService(
         val entityMap = mutableMapOf<UUID, LivingEntity>()
         val candidates = mutableListOf<SnowmanTargetCandidate>()
 
-        val scanList = sharedEnemies ?: world.livingEntities
-        for (entity in scanList) {
+        for (entity in sharedEnemies) {
             if (entity.isDead || entity.world != world) continue
             val enemyType = resolveEnemyType(entity) ?: continue
             val distToTurret = entity.location.distance(turretLoc)
@@ -409,6 +414,7 @@ class AllySummonService(
 
         val sessionId = sessionProvider().sessionId
         val launchLoc = origin.clone().add(raw.clone().normalize().multiply(0.65))
+        if (!displayFacade.projectiles.reserve()) return
         val snowball = world.spawn(launchLoc, Snowball::class.java) { proj ->
             proj.item = ItemFactory.createItem(ItemId.FRESH_MOCHI)
             proj.velocity = velocity
@@ -425,6 +431,7 @@ class AllySummonService(
                 MochiAmmoType.FRESH.name
             )
         }
+        displayFacade.projectiles.track(snowball, 60, 88.0)
         displayFacade.attachProjectileDisplay(
             projectile = snowball,
             blockData = Material.WHITE_CONCRETE.createBlockData(),
@@ -434,7 +441,7 @@ class AllySummonService(
             trailFlame = false
         )
         world.playSound(origin, Sound.ENTITY_SNOW_GOLEM_SHOOT, 0.85f, 1.25f)
-        world.spawnParticle(Particle.CLOUD, launchLoc, 3, 0.08, 0.08, 0.08, 0.01)
+        world.nearParticle(Particle.CLOUD, launchLoc, 3, 0.08, 0.08, 0.08, 0.01)
     }
 
     private fun tickRescueDog(
@@ -442,7 +449,8 @@ class AllySummonService(
         view: RescueDogView,
         world: World,
         deltaTicks: Long,
-        sharedEnemies: List<LivingEntity>?
+        sharedEnemies: List<LivingEntity>,
+        items: List<Item>
     ) {
         val wolf = view.getBaseEntity() as? Wolf ?: return
         if (!wolf.isValid || wolf.isDead) return
@@ -455,7 +463,7 @@ class AllySummonService(
         state.barkCooldownTicks = (state.barkCooldownTicks - deltaTicks).coerceAtLeast(0L)
 
         // 1. 氷漬け・ダウン中の味方候補
-        val frozenCandidates = world.players
+        val frozenCandidates = TickPlayers.inWorld(world)
             .filter { p ->
                 !p.isDead &&
                     p.gameMode != GameMode.SPECTATOR &&
@@ -471,7 +479,7 @@ class AllySummonService(
         // 2. ドロップ資材候補
         val dropEntities = mutableMapOf<UUID, Item>()
         val dropCandidates = mutableListOf<DroppedResourceCandidate>()
-        for (itemEntity in world.getEntitiesByClass(Item::class.java)) {
+        for (itemEntity in items) {
             if (!itemEntity.isValid || itemEntity.isDead) continue
             val itemId = skillService.identifyItem(itemEntity.itemStack) ?: continue
             val pts = AllySummonLogic.repairPointsForDrop(itemId)
@@ -491,8 +499,7 @@ class AllySummonService(
 
         // 3. 周囲 20m 以内の敵
         val scoutSq = AllySummonBalance.DOG_SCOUT_RADIUS * AllySummonBalance.DOG_SCOUT_RADIUS
-        val scanList = sharedEnemies ?: world.livingEntities
-        val nearbyEnemies = scanList.filter { entity ->
+        val nearbyEnemies = sharedEnemies.filter { entity ->
             !entity.isDead &&
                 entity.world == world &&
                 resolveEnemyType(entity) != null &&
@@ -516,8 +523,8 @@ class AllySummonService(
                     view.rescuing = true
                     val fxLoc = targetPlayer.location.clone().add(0.0, 1.0, 0.0)
                     world.playSound(dogLoc, Sound.ENTITY_WOLF_AMBIENT, 1.0f, 1.15f)
-                    world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, fxLoc, 6, 0.35, 0.3, 0.35, 0.015)
-                    world.spawnParticle(Particle.HEART, fxLoc.clone().add(0.0, 0.4, 0.0), 3, 0.25, 0.2, 0.25, 0.02)
+                    world.nearParticle(Particle.CAMPFIRE_COSY_SMOKE, fxLoc, 6, 0.35, 0.3, 0.35, 0.015)
+                    world.nearParticle(Particle.HEART, fxLoc.clone().add(0.0, 0.4, 0.0), 3, 0.25, 0.2, 0.25, 0.02)
                     if (downedService?.isDowned(targetPlayer.uniqueId) == true) {
                         downedService?.contributeDogRevive(
                             targetId = targetPlayer.uniqueId,
@@ -548,9 +555,9 @@ class AllySummonService(
                         val totalPool = baseDefenseService.addRepairMaterial(totalPoints, state.summonerId)
                         world.playSound(dogLoc, Sound.ENTITY_ITEM_PICKUP, 0.85f, 1.3f)
                         world.playSound(dogLoc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.4f)
-                        world.spawnParticle(Particle.HEART, dogLoc.clone().add(0.0, 1.0, 0.0), 2, 0.2, 0.15, 0.2, 0.01)
+                        world.nearParticle(Particle.HEART, dogLoc.clone().add(0.0, 1.0, 0.0), 2, 0.2, 0.15, 0.2, 0.01)
                         val itemName = itemId?.displayName ?: "資材"
-                        for (p in world.players) {
+                        for (p in TickPlayers.inWorld(world)) {
                             p.sendActionBar(
                                 mm.deserialize(
                                     "<gold>救助犬</gold> <green>が ${itemName}×${stack.amount} を自動回収納品！</green> " +
@@ -569,10 +576,10 @@ class AllySummonService(
                 view.playOnce("bark", 16)
                 world.playSound(dogLoc, Sound.ENTITY_WOLF_AMBIENT, 1.0f, 0.85f)
                 world.playSound(dogLoc, Sound.ENTITY_WOLF_AMBIENT, 0.9f, 1.25f)
-                world.spawnParticle(Particle.NOTE, dogLoc.clone().add(0.0, 1.3, 0.0), 5, 0.4, 0.3, 0.4, 0.1)
+                world.nearParticle(Particle.NOTE, dogLoc.clone().add(0.0, 1.3, 0.0), 5, 0.4, 0.3, 0.4, 0.1)
                 val highlighted = nearbyEnemies.count(highlightScoutedEnemy)
                 val detail = if (highlighted > 0) "（$highlighted 体を4秒間強調）" else ""
-                for (p in world.players) {
+                for (p in TickPlayers.inWorld(world)) {
                     p.sendActionBar(
                         mm.deserialize("<gold>ワン！救助犬の索敵吠え！</gold> <yellow>周囲に敵 ${nearbyEnemies.size}体$detail</yellow>")
                     )
@@ -735,8 +742,8 @@ class AllySummonService(
         val view = views[allyId]
         view?.updateStatusIfDirty(state)
         val fxLoc = (view?.getBaseEntity()?.location ?: event.rightClicked.location).clone().add(0.0, 1.15, 0.0)
-        fxLoc.world?.spawnParticle(Particle.HEART, fxLoc, 6, 0.35, 0.3, 0.35, 0.02)
-        fxLoc.world?.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, fxLoc, 6, 0.3, 0.25, 0.3, 0.015)
+        fxLoc.world?.nearParticle(Particle.HEART, fxLoc, 6, 0.35, 0.3, 0.35, 0.02)
+        fxLoc.world?.nearParticle(Particle.CAMPFIRE_COSY_SMOKE, fxLoc, 6, 0.3, 0.25, 0.3, 0.015)
         if (state.type == AllyType.DOG) {
             fxLoc.world?.playSound(fxLoc, Sound.ENTITY_WOLF_AMBIENT, 1.0f, 1.35f)
         } else {

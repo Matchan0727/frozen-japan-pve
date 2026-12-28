@@ -7,7 +7,7 @@ import kotlin.math.ceil
  */
 data class HearthHealLimit(
     val windowSeconds: Int = 30,
-    val maxHpRatio: Double = 0.25,
+    val maxHpRatio: Double = 0.15,
     val maxAmount: Double = 0.0
 ) {
     fun capFor(maxHp: Double): Double {

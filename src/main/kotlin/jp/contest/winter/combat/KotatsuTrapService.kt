@@ -1,5 +1,7 @@
 package jp.contest.winter.combat
 
+import jp.contest.winter.core.nearParticle
+
 import jp.contest.winter.core.springDisplay
 import jp.contest.winter.world.stageDelta
 import io.papermc.paper.entity.TeleportFlag
@@ -182,7 +184,7 @@ class KotatsuTrapService(
         val placeLoc = anchor.toLocation(targetBlock.world).add(0.0, 0.4, 0.0)
         targetBlock.world.playSound(placeLoc, Sound.BLOCK_WOOD_PLACE, 0.95f, 0.9f)
         targetBlock.world.playSound(placeLoc, Sound.BLOCK_WOOL_PLACE, 0.95f, 1.05f)
-        targetBlock.world.spawnParticle(Particle.CLOUD, placeLoc, 10, 0.45, 0.2, 0.45, 0.03)
+        targetBlock.world.nearParticle(Particle.CLOUD, placeLoc, 10, 0.45, 0.2, 0.45, 0.03)
         val placedMsg = mm.deserialize(
             "<red><bold>魔性のこたつ</bold></red> <gold>を設置しました！</gold> " +
                 "<gray>(${states.size}/${KotatsuTrapBalance.MAX_ACTIVE_TRAPS_PER_TEAM})</gray>"
@@ -248,7 +250,7 @@ class KotatsuTrapService(
 
                 if (playPeriodicFx) {
                     val headLoc = mob.eyeLocation.clone().add(0.0, 0.25, 0.0)
-                    world.spawnParticle(Particle.CLOUD, headLoc, 2, 0.15, 0.1, 0.15, 0.01)
+                    world.nearParticle(Particle.CLOUD, headLoc, 2, 0.15, 0.1, 0.15, 0.01)
                     world.playSound(headLoc, Sound.BLOCK_CAMPFIRE_CRACKLE, 0.35f, 1.1f)
                     world.playSound(headLoc, Sound.ENTITY_CAT_PURREOW, 0.2f, 0.85f)
                 }
@@ -318,7 +320,7 @@ class KotatsuTrapService(
                 sessionProvider().sessionId
             )
             world.playSound(seatLoc, Sound.BLOCK_WOOL_PLACE, 0.7f, 1.2f)
-            world.spawnParticle(Particle.HEART, seatLoc.clone().add(0.0, 1.2, 0.0), 3, 0.25, 0.2, 0.25, 0.02)
+            world.nearParticle(Particle.HEART, seatLoc.clone().add(0.0, 1.2, 0.0), 3, 0.25, 0.2, 0.25, 0.02)
             views[trap.trapId]?.updateStatusIfDirty(trap)
             return true
         }
@@ -438,7 +440,7 @@ class KotatsuTrapService(
         if (startled) {
             entity.velocity = Vector(0.0, 0.32, 0.0)
             entity.world.playSound(entity.location, Sound.ENTITY_VILLAGER_NO, 0.7f, 1.35f)
-            entity.world.spawnParticle(Particle.CRIT, entity.eyeLocation, 6, 0.25, 0.2, 0.25, 0.05)
+            entity.world.nearParticle(Particle.CRIT, entity.eyeLocation, 6, 0.25, 0.2, 0.25, 0.05)
         }
     }
 

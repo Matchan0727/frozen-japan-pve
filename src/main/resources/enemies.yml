@@ -8,6 +8,9 @@
 #   extras : 枠とは別に確率で付くおまけ
 # 門前交渉のおまけ対象になった野盗は、枠数・個数が最大になり extras も必ず落とします。
 # drops を省いた敵には、プラグイン同梱の表を使います。
+# 撃破者を優先して直接付与。満杯時は余りだけ足元へ。false で地面に落とします。
+direct-loot: true
+
 spawning-scaling:
   waves:
     shiwasu: {grace-seconds: 45, intermission-seconds: 30, min: 2, max: 4, per-extra-player: 1.0}
@@ -15,14 +18,14 @@ spawning-scaling:
     setsubun: {grace-seconds: 25, intermission-seconds: 25, min: 5, max: 7, per-extra-player: 1.5}
   max-concurrent-base: 8
   max-concurrent-per-extra-player: 2
-  max-concurrent-hard-cap: 18
+  max-concurrent-hard-cap: 12  # 1〜12。超過した部隊は補充待ち
   snow-oni-minion-extra-per-two-players: 1
 
 winter_bandit:
   max-hp: 24
   player-count-hp-step: 0.25
   attack-damage: 4.5
-  hearth-damage: 4.5
+  hearth-damage: 6.75
   walk-speed: 0.31
   run-speed: 0.43
   knockback-resistance: 0.0
@@ -42,7 +45,7 @@ winter_bandit_firewood:
   max-hp: 30
   player-count-hp-step: 0.25
   attack-damage: 5
-  hearth-damage: 5
+  hearth-damage: 7.5
   walk-speed: 0.29
   run-speed: 0.40
   knockback-resistance: 0.12
@@ -63,7 +66,7 @@ winter_bandit_food:
   max-hp: 20
   player-count-hp-step: 0.25
   attack-damage: 4
-  hearth-damage: 4
+  hearth-damage: 6
   walk-speed: 0.33
   run-speed: 0.45
   knockback-resistance: 0.0
@@ -83,7 +86,7 @@ oni_minion:
   max-hp: 16
   player-count-hp-step: 0.25
   attack-damage: 3.5
-  hearth-damage: 4
+  hearth-damage: 6
   walk-speed: 0.39
   run-speed: 0.46
   knockback-resistance: 0.0
@@ -97,13 +100,13 @@ oni_minion:
       food: {weight: 3, items: {SNOW_VEGETABLE: 2-3, RIVER_FISH: 2-3, RICE: 2-3, WILD_MUSHROOM: 2-3}}
       roasted: {weight: 1, items: {ROASTED_MOCHI: 2-4}}
 snow_oni:
-  max-hp: 300
-  player-count-hp-step: 0.45
-  attack-damage: 10
-  hearth-damage: 16
+  max-hp: 320
+  player-count-hp-step: 0.90
+  attack-damage: 15
+  hearth-damage: 24
   walk-speed: 0.29
   run-speed: 0.38
-  knockback-resistance: 0.80
+  knockback-resistance: 0.90
   scale: 1.5
   # 雪鬼の報酬。拾い残した分は立春へ移るときに参加者へ配られる
   drops:

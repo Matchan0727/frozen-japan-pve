@@ -41,11 +41,14 @@ class BetterModelBridge(
         val key: String,
         val modelId: String,
         var worldName: String,
+        var position: Location,
         val tracker: DummyTracker
     )
 
     private val entityTrackers = linkedMapOf<UUID, EntityEntry>()
     private val propTrackers = linkedMapOf<String, PropEntry>()
+    override val trackerCount get() = entityTrackers.values.count { !it.tracker.isClosed } +
+        propTrackers.values.count { !it.tracker.isClosed }
     private val playback = AnimationPlaybackTracker()
 
     /*
@@ -159,6 +162,7 @@ class BetterModelBridge(
                 key = key,
                 modelId = modelId,
                 worldName = world.name,
+                position = loc,
                 tracker = tracker
             )
             // DummyTracker は生成直後に明示的に spawn(player) を送らないとクライアントに表示されない
@@ -188,8 +192,10 @@ class BetterModelBridge(
         }
         try {
             val loc = Location(world, location.x, location.y, location.z, yaw, 0f)
-            entry.worldName = world.name
+            if (entry.position == loc) return
             entry.tracker.location(BukkitAdapter.adapt(loc))
+            entry.position = loc
+            entry.worldName = world.name
         } catch (_: Throwable) {
             // Ignore transient world unload moves safely
         }
@@ -280,6 +286,8 @@ class BetterModelBridge(
         forceRestart: Boolean,
         speed: Float
     ): Boolean {
+        if (!forceRestart && loop == true && playback.getActiveMode(targetKey) == PlaybackLoopMode.LOOP &&
+            playback.getActiveAnimation(targetKey) == animationName) return false
         val anim = tracker.renderer().animation(animationName).orElse(null)
         if (anim == null) {
             if (playback.shouldWarnMissing(modelId, animationName)) {

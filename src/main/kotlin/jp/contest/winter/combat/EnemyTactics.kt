@@ -13,7 +13,6 @@ internal object EnemyTactics {
     const val LOST_SIGHT_TICKS = 80L
     const val DISCOVERY_SOUND_TICKS = 80L
     const val FLINCH_IMMUNITY_TICKS = 80L
-    const val BOSS_FLINCH_IMMUNITY_TICKS = 140L
     const val ROASTED_FLINCH_TICKS = 8L
     const val BOSS_BLOWAWAY_TICKS = 240L
     const val SHOCKWAVE_COOLDOWN_MS = 6_000L
@@ -38,23 +37,39 @@ internal object EnemyTactics {
 
 internal enum class EnemyTravel(val animation: String) { MARCHING("walk"), CHASING_PLAYER("run") }
 
-internal class EnemyPursuit {
+internal class EnemyPursuit(private val lockTicks: Long = 0L) {
+    private var lockedUntil = 0L
+    fun locked(now: Long) = target != null && now < lockedUntil
+
+    fun clear() {
+        target = null
+        lockedUntil = 0L
+    }
+
     var target: UUID? = null
         private set
     private var visibleAt = 0L
     val travel get() = if (target == null) EnemyTravel.MARCHING else EnemyTravel.CHASING_PLAYER
 
-    fun acquire(player: UUID, now: Long, distance: Double, visible: Boolean, attacked: Boolean = false): Boolean {
-        if (!attacked && (!visible || distance > EnemyTactics.DISCOVERY_RANGE)) return false
+    fun acquire(player: UUID, now: Long, distance: Double, visible: Boolean, attacked: Boolean = false) =
+        acquireSquared(player, now, distance * distance, visible, attacked)
+
+    fun acquireSquared(player: UUID, now: Long, distanceSquared: Double, visible: Boolean, attacked: Boolean): Boolean {
+        if (locked(now)) return false
+        if (!attacked && (!visible || distanceSquared > EnemyTactics.DISCOVERY_RANGE * EnemyTactics.DISCOVERY_RANGE)) return false
         target = player
+        lockedUntil = now + lockTicks
         visibleAt = now
         return true
     }
 
-    fun retain(now: Long, distance: Double, visible: Boolean): Boolean {
+    fun retain(now: Long, distance: Double, visible: Boolean) = retainSquared(now, distance * distance, visible)
+
+    fun retainSquared(now: Long, distanceSquared: Double, visible: Boolean): Boolean {
         if (target == null) return false
+        if (locked(now)) return true
         if (visible) visibleAt = now
-        if (distance > EnemyTactics.CHASE_RANGE || now - visibleAt >= EnemyTactics.LOST_SIGHT_TICKS) target = null
+        if (distanceSquared > EnemyTactics.CHASE_RANGE * EnemyTactics.CHASE_RANGE || now - visibleAt >= EnemyTactics.LOST_SIGHT_TICKS) target = null
         return target != null
     }
 }
@@ -92,10 +107,10 @@ internal enum class EnemyStrike(
 ) {
     LIGHT("attack", 12, 6, 22, 11),
     HEAVY("attack_heavy", 20, 11, 38, 21),
-    LEFT("attack_left", 20, 10, 38, 19),
-    RIGHT("attack_right", 20, 10, 38, 19),
-    SWEEP("attack_sweep", 22, 9, 44, 18),
-    STOMP("stomp", 20, 9, 38, 18);
+    LEFT("attack_left", 16, 8, 38, 19),
+    RIGHT("attack_right", 16, 8, 38, 19),
+    SWEEP("attack_sweep", 17, 7, 44, 18),
+    STOMP("stomp", 16, 8, 38, 18);
 
     val animationSpeed: Float
         get() = (modelDuration.toFloat() / duration.toFloat()).coerceIn(0.5f, 4.0f)
@@ -134,8 +149,8 @@ internal class EnemyActionClock(private val boss: Boolean) {
     }
 
     // 口開き中は怯まない。吹き飛ばしだけが口開きを中断できる。
-    fun resistsFlinch(now: Long): Boolean = now < flinchImmunityUntilTick || state == EnemyActionState.MOUTH_OPEN ||
-        state == EnemyActionState.ATTACKING && (boss || strike?.let { now - started >= it.hitTick } == true)
+    fun resistsFlinch(now: Long): Boolean = boss || now < flinchImmunityUntilTick || state == EnemyActionState.MOUTH_OPEN ||
+        state == EnemyActionState.ATTACKING && strike?.let { now - started >= it.hitTick } == true
 
     fun impact(now: Long, blownAway: Boolean, flinchTicks: Long = if (boss) 26L else 18L): Boolean {
         if (state == EnemyActionState.MOUTH_STUFFED_STUN || state == EnemyActionState.BLOWN_AWAY ||
@@ -148,7 +163,7 @@ internal class EnemyActionClock(private val boss: Boolean) {
         } else {
             set(EnemyActionState.KNOCKBACK)
             endsAtTick = now + flinchTicks
-            flinchImmunityUntilTick = now + if (boss) EnemyTactics.BOSS_FLINCH_IMMUNITY_TICKS else EnemyTactics.FLINCH_IMMUNITY_TICKS
+            flinchImmunityUntilTick = now + EnemyTactics.FLINCH_IMMUNITY_TICKS
         }
         return true
     }
@@ -157,9 +172,6 @@ internal class EnemyActionClock(private val boss: Boolean) {
         val playBlownAway = !boss || (now >= nextBlowaway && state != EnemyActionState.BLOWN_AWAY)
         if (playBlownAway) {
             startBlownAway(now)
-        } else {
-            set(EnemyActionState.KNOCKBACK)
-            endsAtTick = now + MochiShockwave.STEERING_LOCK_TICKS
         }
         return playBlownAway
     }
@@ -176,12 +188,13 @@ internal class EnemyActionClock(private val boss: Boolean) {
         damageAndCanFlinch() && impact(now, blownAway = false, flinchTicks = EnemyTactics.ROASTED_FLINCH_TICKS)
 
     fun beanImpact(now: Long): Boolean {
+        if (boss) return false
         if (beanHits == 0 || now - firstBeanAt >= EnemyTactics.BEAN_WINDOW_TICKS) {
             firstBeanAt = now
             beanHits = 0
         }
         beanHits++
-        if (beanHits < if (boss) 20 else 10) return false
+        if (beanHits < 10) return false
         beanHits = 0
         return impact(now, false)
     }

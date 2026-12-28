@@ -19,6 +19,7 @@ internal class BearSpawner(
     private val hud: HudService,
     private val eligible: (Player) -> Boolean,
     private val territory: (Location) -> Boolean,
+    private val enemies: (org.bukkit.World) -> List<LivingEntity>,
     private val spawn: (Location) -> LivingEntity?
 ) {
     private var session: String? = null
@@ -39,7 +40,7 @@ internal class BearSpawner(
         if (!rules.check(config, stage, elapsed, now, bears.size)) return
         val locations = points()
         if (locations.isEmpty()) return
-        val players = world.players
+        val players = jp.contest.winter.core.TickPlayers.inWorld(world)
         val mountain = players.filter { territory(it.location) }
         val defenders = mountain.filter(eligible)
         if (defenders.isEmpty()) return
@@ -59,12 +60,13 @@ internal class BearSpawner(
     fun near(origin: Location): LivingEntity? {
         if (!origin.isWorldLoaded) return null
         val world = origin.world ?: return null
+        val occupied = (jp.contest.winter.core.TickPlayers.inWorld(world) + enemies(world)).map { it.location }
         val offsets = (-10..10).flatMap { x -> (-10..10).map { z -> x to z } }
             .filter { (x, z) -> x * x + z * z in 36..100 }.shuffled()
         for ((dx, dz) in offsets) {
             for (dy in listOf(0, 1, -1, 2, -2, 3, -3, 4, -4)) {
                 val loc = Location(world, origin.blockX + dx + 0.5, origin.blockY + dy.toDouble(), origin.blockZ + dz + 0.5)
-                if (!territory(loc) || !clear(loc) || world.getNearbyLivingEntities(loc, 1.6).isNotEmpty()) continue
+                if (!territory(loc) || !clear(loc) || occupied.any { it.distanceSquared(loc) <= 2.56 }) continue
                 val bear = spawn(loc)
                 if (bear != null) return bear
             }

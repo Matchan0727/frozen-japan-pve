@@ -69,7 +69,11 @@ class HearthUpgradeAndInteractionTest {
         // 6人（×2.25）でも人数倍率どおりに切り上げる。
         assertEquals(14, config.computeScaledCostsForNextLevel(2, TimePreset.STANDARD, 6)[HearthCostCategory.FIREWOOD])
         assertEquals(18, config.computeScaledCostsForNextLevel(3, TimePreset.STANDARD, 6)[HearthCostCategory.FIREWOOD])
-        assertEquals(HearthHealLimit(30, 0.25, 0.0), config.healLimit)
+        assertEquals(HearthHealLimit(30, 0.15, 0.0), config.healLimit)
+        for (level in 2..4) {
+            val spec = config.levelSpec(level)
+            assertEquals(spec.maxHp * 0.15, spec.healOnUpgrade, 1e-6)
+        }
 
         val tracker = HearthUpgradeTracker(maxLevel = 4).apply { setLevel(2) }
         for (costs in listOf(lv3, lv4)) {

@@ -105,18 +105,34 @@ class EnemyNavigationTest {
     }
 
     @Test
-    fun installsAndReusesPathUntilDestinationMovesTwoBlocks() {
+    fun installsAndReusesPathUntilDestinationMovesOneAndAHalfBlocks() {
         val enemy = Enemy(1)
         enemy.steer(100)
         assertSame(enemy.path, enemy.installed.single())
 
-        enemy.goal.z += 1.5
+        enemy.goal.z += 1.0
         enemy.steer(120)
         assertEquals(1, enemy.searches.size)
 
         enemy.goal.z += 0.5
         enemy.steer(130)
         assertEquals(2, enemy.searches.size)
+    }
+
+    @Test
+    fun deferredSearchUsesEntityPhaseAndStopCancelsQueuedMovement() {
+        val enemy = Enemy(6)
+        val queue = EnemyPathBudget(defer = true)
+        enemy.steer(100, queue)
+        enemy.navigation.flush(enemy.mob, 104, EnemyPathBudget())
+        assertTrue(enemy.searches.isEmpty())
+        enemy.navigation.flush(enemy.mob, 106, EnemyPathBudget())
+        assertEquals(1, enemy.searches.size)
+        enemy.goal.z += 3.0
+        enemy.steer(110, queue)
+        enemy.navigation.stop(enemy.mob)
+        enemy.navigation.flush(enemy.mob, 126, EnemyPathBudget())
+        assertEquals(1, enemy.searches.size)
     }
 
     private class Enemy(id: Long, type: EnemyType = EnemyType.BANDIT) {
@@ -191,6 +207,7 @@ class EnemyNavigationTest {
                 "getLocation" -> origin.clone()
                 "getWorld" -> world
                 "getPathfinder" -> pathfinder.also { check(type != EnemyType.SNOW_ONI) }
+                "getEntityId" -> id.toInt()
                 "getUniqueId" -> UUID(0, id)
                 "getVelocity" -> motion.clone()
                 "setVelocity" -> {

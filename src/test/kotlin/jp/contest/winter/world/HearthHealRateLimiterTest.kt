@@ -4,6 +4,21 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class HearthHealRateLimiterTest {
+    @Test fun `八人が交代で納品しても全体で三十秒十五パーセントまで`() {
+        val shared = HearthHealRateLimiter()
+        val limit = HearthHealLimit()
+        var total = 0.0
+        repeat(8) { player ->
+            val now = player * 1000L
+            val healed = minOf(50.0, shared.remaining(limit, 1600.0, now))
+            shared.record(healed, now)
+            total += healed
+        }
+        assertEquals(240.0, total)
+        assertEquals(0.0, shared.remaining(limit, 1600.0, 29999))
+        assertEquals(50.0, shared.remaining(limit, 1600.0, 30000))
+    }
+
     private val limit = HearthHealLimit(windowSeconds = 30, maxHpRatio = 0.25)
 
     @Test

@@ -309,6 +309,9 @@ class WinterPlugin : JavaPlugin() {
         mapConfigManager.onGateNegotiationChanged = combatService::setGateNegotiationEnabled
         combatService.combatTuning = jp.contest.winter.combat.CombatTuning.load(this)
         combatService.baseDefenseImpl = baseDefenseService
+        combatService.extraProtectedAnchors = {
+            listOfNotNull(mapConfigManager.dashboardAnchor, mapConfigManager.garageAnchor).map(mapConfigManager.placement::shift)
+        }
         combatService.mochiUsusProvider = { mapConfigManager.mochiUsus.map(mapConfigManager.placement::shift) }
         combatService.shrineBoxesProvider = { mapConfigManager.shrineBoxes.map(mapConfigManager.placement::shift) }
         combatService.modelBridge = modelBridge
@@ -347,6 +350,7 @@ class WinterPlugin : JavaPlugin() {
             temperatureService = temperatureService,
             skillService = skillService,
             hudService = hudService,
+            enemies = combatService::managedEnemies,
             onBumperHit = { target, origin, driver ->
                 combatService.damageEnemy(target, VehicleBalance.BUMPER_DAMAGE, driver)
                 combatService.applyEnemyImpact(target, origin, blownAway = true)
@@ -504,7 +508,6 @@ class WinterPlugin : JavaPlugin() {
             mapStageService.getWorld(sessionImpl.currentStage)
         }
         mapStageService.registerBlackoutHook("snow_scan", 110) { _, _, _ -> snowControl.reset() }
-        mapStageService.registerBlackoutHook("winter_hearth_heal_limit", 110) { _, _, _ -> baseDefenseService.resetHealLimit() }
         mapConfigManager.onSpawnsChanged = setupWandController.visualizer::refresh
         mapConfigManager.onConfigChanged = { _ ->
             snowControl.reset()

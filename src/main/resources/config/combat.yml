@@ -22,7 +22,7 @@ oni-minion:
 
 snow-oni:
   step-height: 2.2
-  melee-cooldown-ticks: 6
+  melee-cooldown-ticks: 3
   attack-damage-sweep: 14.5
   attack-damage-stomp: 11.0
   hearth-damage-sweep: 24.0
@@ -33,7 +33,7 @@ snow-oni:
   reach-sweep: 9.0
   reach-stomp: 7.2
   reach-obstacle-hit: 7.5
-  boulder-cooldown-ticks: 55
+  boulder-cooldown-ticks: 40
   boulder-windup-ticks: 12
   boulder-speed: 2.35
   boulder-player-damage: 11.0

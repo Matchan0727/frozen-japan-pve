@@ -9,7 +9,7 @@ class PlayerCountScalerTest {
     fun `参加者1人から10人までのウェーブと雪鬼の召喚を計算する`() {
         val scaler = PlayerCountScaler()
         val counts = listOf(1, 3, 5, 10)
-        assertEquals(listOf(8, 12, 16, 18), counts.map(scaler::concurrentLimit))
+        assertEquals(listOf(8, 12, 12, 12), counts.map(scaler::concurrentLimit))
         assertEquals(listOf(1, 2, 3, 5), counts.map { scaler.summonCount(1, it) })
         assertEquals(8, scaler.concurrentLimit(0))
         assertEquals(3.25, EnemyProfile.BANDIT.defaults.hpMultiplier(scaler.extraPlayers(10)))

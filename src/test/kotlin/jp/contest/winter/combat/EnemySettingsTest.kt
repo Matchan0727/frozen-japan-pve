@@ -12,11 +12,26 @@ import java.util.UUID
 
 class EnemySettingsTest {
     @Test
-    fun bundledDefaultsCoverEveryProfileAndScaleBossHealthWithinDefaultServerLimit() {
+    fun `旧配布版の雪鬼と攻城ダメージを移行し独自調整を保持する`() {
+        val yaml = YamlConfiguration().apply {
+            loadFromString("""
+                snow_oni: {max-hp: 300, player-count-hp-step: 0.45, attack-damage: 10, hearth-damage: 16, knockback-resistance: 0.80}
+                winter_bandit: {max-hp: 24, player-count-hp-step: 0.25, attack-damage: 4.5, hearth-damage: 4.5}
+                oni_minion: {max-hp: 16, player-count-hp-step: 0.25, attack-damage: 3.5, hearth-damage: 9}
+            """.trimIndent())
+        }
+        val migrated = EnemySettings.parse(yaml)
+        assertEquals(EnemyProfile.SNOW_ONI.defaults, migrated[EnemyProfile.SNOW_ONI])
+        assertEquals(6.75, migrated[EnemyProfile.BANDIT].hearthDamage)
+        assertEquals(9.0, migrated[EnemyProfile.ONI_MINION].hearthDamage)
+    }
+
+    @Test
+    fun bundledDefaultsCoverEveryProfileAndScaleBossHealthBeforeAttributeClamp() {
         val resource = checkNotNull(javaClass.getResourceAsStream("/enemies.yml"))
         val yaml = resource.reader(Charsets.UTF_8).use(YamlConfiguration::loadConfiguration)
         val settings = EnemySettings.parse(yaml)
-        assertEquals(EnemyProfile.entries.map { it.key }.toSet() + "spawning-scaling", yaml.getKeys(false))
+        assertEquals(EnemyProfile.entries.map { it.key }.toSet() + "spawning-scaling" + "direct-loot", yaml.getKeys(false))
         assertEquals(PlayerCountScaler(), settings.spawning)
         assertEquals(WaveRules.defaults, settings.waves)
         for (profile in EnemyProfile.entries) {
@@ -24,8 +39,8 @@ class EnemySettingsTest {
             assertEquals(profile.defaults.maxHp, settings[profile].maxHp * settings[profile].hpMultiplier(0))
         }
         val boss = settings[EnemyProfile.SNOW_ONI]
-        assertEquals(300.0, boss.maxHp)
-        assertEquals(975.0, boss.maxHp * boss.hpMultiplier(5), 1e-6)
+        assertEquals(320.0, boss.maxHp)
+        assertEquals(1760.0, boss.maxHp * boss.hpMultiplier(5), 1e-6)
         assertEquals(EnemyProfile.BANDIT_FIREWOOD, EnemyProfile.resolve(EnemyType.BANDIT, "winter_bandit_firewood"))
         assertEquals(EnemyProfile.BANDIT_FOOD, EnemyProfile.resolve(EnemyType.BANDIT, "winter_bandit_food"))
     }

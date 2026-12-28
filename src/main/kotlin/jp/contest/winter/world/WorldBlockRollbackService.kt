@@ -168,6 +168,17 @@ class WorldBlockRollbackService internal constructor(
     /** 変更前スナップショットを必ず記録する（`beforeReplace` と同一管理）。 */
     fun recordBeforeChange(block: Block) = beforeReplace(block)
 
+    /** 一部でも保護できなければ、敵の破壊はまとめて見送る。 */
+    internal fun recordDestruction(blocks: List<Block>): Boolean {
+        for (block in blocks) {
+            if (!tracks(block)) return false
+            record(block)
+            if (WorldBlock(block) !in recorded) return false
+        }
+        blocks.forEach { playerPlacedBlocks.remove(WorldBlock(it)) }
+        return true
+    }
+
     internal fun finish() {
         if (!active) return
         pendingRecovery = true

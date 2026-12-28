@@ -1,5 +1,7 @@
 package jp.contest.winter.world
 
+import jp.contest.winter.core.nearParticle
+
 import com.destroystokyo.paper.event.block.BlockDestroyEvent
 import jp.contest.winter.api.AnchorPoint
 import jp.contest.winter.api.BlockPos
@@ -196,7 +198,7 @@ internal class WorldBlockListener(
                 if (rule.pickaxeRequired) {
                     val center = block.location.add(0.5, 0.5, 0.5)
                     block.world.playSound(center, Sound.BLOCK_STONE_HIT, 1.0f, 1.0f)
-                    block.world.spawnParticle(Particle.BLOCK, center, 14, 0.35, 0.35, 0.35, 0.04, original)
+                    block.world.nearParticle(Particle.BLOCK, center, 14, 0.35, 0.35, 0.35, 0.04, original)
                 }
             },
             awardTechXp = { xp ->

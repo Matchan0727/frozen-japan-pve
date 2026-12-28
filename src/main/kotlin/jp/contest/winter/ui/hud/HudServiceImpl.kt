@@ -206,10 +206,11 @@ class HudServiceImpl(
         tickCounter += HudLayout.HUD_TICK_INTERVAL
         if (playerStates.isEmpty()) return
         for ((uuid, state) in playerStates.toMap()) {
+            if (!jp.contest.winter.core.duePlayer(uuid, tickCounter / HudLayout.HUD_TICK_INTERVAL, 2)) continue
             val player = Bukkit.getPlayer(uuid) ?: continue
             if (state.previousBoard != null && tickCounter >= state.previewUntil) detachPlayer(player)
             else {
-                val (active, started) = state.queue.tick(HudLayout.HUD_TICK_INTERVAL)
+                val (active, started) = state.queue.tick(HudLayout.HUD_TICK_INTERVAL * 2)
                 if (started && active != null && active.toast !== state.entry) playToastSound(player, active)
                 renderPlayer(player, state)
             }
@@ -301,7 +302,8 @@ class HudServiceImpl(
         val silent = session.phase != GamePhase.ACTIVE || state.zoneContext != context
         state.zoneContext = context.takeIf { session.phase == GamePhase.ACTIVE }
         val previous = state.tracker.current
-        val notify = state.tracker.observe((zoneProvider ?: { loc: Location -> config.zoneAt(loc) })(player.location), tickCounter, silent)
+        val notify = state.tracker.shouldCheck(tickCounter, silent) &&
+            state.tracker.observe((zoneProvider ?: { loc: Location -> config.zoneAt(loc) })(player.location), tickCounter, silent)
         val zone = state.tracker.current
         if (silent || previous != zone) {
             state.entry?.let(state.queue::discard)
@@ -429,8 +431,7 @@ class HudServiceImpl(
             val pct = downed.reviveProgressPercent
             val sec = downed.emergencyCountdownSecondsRemaining
             val key = "downed|$pct|$sec"
-            if (key == state.lastActionBarKey &&
-                tickCounter - state.lastActionBarSentTick < HudLayout.ACTIONBAR_REFRESH_INTERVAL_TICKS) return
+            if (!actionBarDue(key, state.lastActionBarKey, tickCounter - state.lastActionBarSentTick)) return
             val suffix = if (sec != null) " <gold>(救急搬送まで ${sec}秒)</gold>" else ""
             player.sendActionBar(
                 net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize(
@@ -489,8 +490,7 @@ class HudServiceImpl(
         val warmerSeconds = if (frozen) 0 else
             (temperature as? TemperatureServiceImpl)?.handWarmerSeconds(player.uniqueId) ?: 0
         val key = "$warmerSeconds|$pct|$badge|${handler?.weaponItemId?.key}|${ammo?.name}|$label|$flash"
-        if (key == state.lastActionBarKey &&
-            tickCounter - state.lastActionBarSentTick < HudLayout.ACTIONBAR_REFRESH_INTERVAL_TICKS) return
+        if (!actionBarDue(key, state.lastActionBarKey, tickCounter - state.lastActionBarSentTick)) return
         player.sendActionBar(TemperatureActionBar.build(pct, badge, label, flash, ammo, isBeanGun, warmerSeconds))
         state.lastActionBarKey = key
         state.lastActionBarSentTick = tickCounter
@@ -509,6 +509,10 @@ class HudServiceImpl(
         sidebar(state, previous.dropLast(skills.size) + skills)
     }
 
+    private var sidebarTick = -1
+    private var brokenCount = 0
+    private var sleepLabel = ""
+
     private fun renderSidebar(
         player: Player,
         state: PlayerHudState,
@@ -516,14 +520,19 @@ class HudServiceImpl(
         baseDefense: BaseDefenseService
     ) {
         val pool = baseDefense.repairMaterialPool
-        val broken = baseDefense.getBrokenBlocks().size
-        val sleep = session.getSleepStatus()
+        val now = Bukkit.getCurrentTick()
+        if (sidebarTick != now) {
+            sidebarTick = now
+            brokenCount = baseDefense.getBrokenBlocks().size
+            val sleep = session.getSleepStatus()
+            sleepLabel = "${sleep.sleepingCount}/${sleep.requiredCount}人"
+        }
         val sleepNotice = (session as? SessionServiceImpl)?.isSleepNoticeActive == true
         val stage = session.currentStage
 
         val (snow, dog) = allyCountProvider()
         sidebar(state, sidebarRows(
-            state.tracker.current, pool, broken, snow, dog, "${sleep.sleepingCount}/${sleep.requiredCount}人",
+            state.tracker.current, pool, brokenCount, snow, dog, sleepLabel,
             sleepNotice, waveStatus() ?: stageObjectiveText(stage),
             skillService.getSkillProgress(player.uniqueId, SkillId.COOKING),
             skillService.getSkillProgress(player.uniqueId, SkillId.TECH)
@@ -577,3 +586,7 @@ class HudServiceImpl(
         detachPlayer(event.player)
     }
 }
+
+// クライアントで表示が消える直前にだけ有効期限を更新する。
+internal fun actionBarDue(next: String, previous: String, elapsed: Long) =
+    next != previous || elapsed >= HudLayout.ACTIONBAR_REFRESH_INTERVAL_TICKS

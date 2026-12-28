@@ -1,5 +1,7 @@
 package jp.contest.winter.combat
 
+import jp.contest.winter.core.nearParticle
+
 import jp.contest.winter.core.springDisplay
 import jp.contest.winter.display.PropModels
 import jp.contest.winter.api.EnemyType
@@ -203,7 +205,7 @@ class BeanMachineGunHandler(
 
     private val mm = MiniMessage.miniMessage()
     private val burstTracker = BeanBurstTracker()
-    private val activeBeanProjectiles = linkedMapOf<UUID, Int>()
+
     private val lastDryFireNoticeMillis = mutableMapOf<UUID, Long>()
     private val beanDustOptions = Particle.DustOptions(Color.fromRGB(0xE8C060), 0.7f)
     // 飛ぶ弾は豆1粒の見た目。所持品の「煎り豆」アイコンは升ごとなので使わない
@@ -244,7 +246,6 @@ class BeanMachineGunHandler(
      * [DefaultDisplayFacade] の共有 2tick ループから呼ばれる連射駆動処理。
      */
     fun tickTwoTick() {
-        tickActiveBeanProjectiles()
         val shooters = burstTracker.tick(CombatBalance.BEAN_FIRE_INTERVAL_TICKS)
         if (shooters.isEmpty()) return
 
@@ -267,24 +268,6 @@ class BeanMachineGunHandler(
         }
     }
 
-    private fun tickActiveBeanProjectiles() {
-        if (activeBeanProjectiles.isEmpty()) return
-        val iter = activeBeanProjectiles.entries.iterator()
-        while (iter.hasNext()) {
-            val entry = iter.next()
-            val proj = Bukkit.getEntity(entry.key)
-            val nextRem = entry.value - CombatBalance.BEAN_FIRE_INTERVAL_TICKS.toInt()
-            if (proj == null || !proj.isValid || proj.isDead || nextRem <= 0) {
-                if (proj != null && proj.isValid && !proj.isDead) {
-                    proj.remove()
-                }
-                iter.remove()
-            } else {
-                entry.setValue(nextRem)
-            }
-        }
-    }
-
     private fun fireSingleBean(player: Player) {
         val id = player.uniqueId
         val check = checkAmmo(player)
@@ -293,6 +276,7 @@ class BeanMachineGunHandler(
             handleDryFire(player)
             return
         }
+        if (!displayFacade.projectiles.reserve()) return
         if (check == AmmoCheckResult.FIRE_CONSUME_ONE) {
             if (!skillService.consumeItem(player, ItemId.ROASTED_BEANS, 1)) {
                 burstTracker.stop(id)
@@ -349,7 +333,7 @@ class BeanMachineGunHandler(
             )
         }
 
-        activeBeanProjectiles[proj.uniqueId] = CombatBalance.BEAN_PROJECTILE_MAX_LIFETIME_TICKS
+        displayFacade.projectiles.track(proj, CombatBalance.BEAN_PROJECTILE_MAX_LIFETIME_TICKS, 64.0)
 
         val muzzleLoc = eye.clone()
             .add(forward.clone().multiply(1.25))
@@ -358,8 +342,8 @@ class BeanMachineGunHandler(
         val pitch = 1.45f + rng.nextFloat() * 0.25f
         player.world.playSound(player.location, Sound.BLOCK_WOODEN_BUTTON_CLICK_ON, 0.6f, pitch)
         player.world.playSound(player.location, Sound.ENTITY_CHICKEN_EGG, 0.32f, 1.75f + rng.nextFloat() * 0.2f)
-        player.world.spawnParticle(Particle.SMOKE, muzzleLoc, 1, 0.05, 0.05, 0.05, 0.01)
-        player.world.spawnParticle(Particle.DUST, muzzleLoc, 2, 0.06, 0.06, 0.06, 0.0, beanDustOptions)
+        player.world.nearParticle(Particle.SMOKE, muzzleLoc, 1, 0.05, 0.05, 0.05, 0.01)
+        player.world.nearParticle(Particle.DUST, muzzleLoc, 2, 0.06, 0.06, 0.06, 0.0, beanDustOptions)
 
         refreshShooterHud(player)
     }
@@ -402,12 +386,5 @@ class BeanMachineGunHandler(
     fun resetAll() {
         burstTracker.clear()
         lastDryFireNoticeMillis.clear()
-        activeBeanProjectiles.keys.forEach { projId ->
-            val proj = Bukkit.getEntity(projId)
-            if (proj != null && proj.isValid && !proj.isDead) {
-                proj.remove()
-            }
-        }
-        activeBeanProjectiles.clear()
     }
 }
